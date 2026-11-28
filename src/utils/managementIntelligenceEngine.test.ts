@@ -43,6 +43,7 @@ function makeMockWorkspace(role: WorkspaceData['user']['role'] = 'principal'): W
     homeVisitRecords: db.homeVisitRecords.filter((v) => v.schoolId === school.id),
     careerRequests: db.careerRequests,
     feeTransactions: db.feeTransactions.filter((f) => f.schoolId === school.id),
+    feeAccounts: (db.feeAccounts || []).filter((f) => f.schoolId === school.id),
     operations: db.operations.filter((o) => o.schoolId === school.id),
     parentComplaints: (db.parentComplaints || []).filter((c) => c.schoolId === school.id),
     blogArticles: db.blogArticles,

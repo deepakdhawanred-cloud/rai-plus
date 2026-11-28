@@ -90,6 +90,16 @@ export interface SchoolGalleryItem {
   tag: string;
 }
 
+export interface SchoolDailyUpdateItem {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  summary: string;
+  category: 'Campus News' | 'Achievement' | 'Circular' | 'Event Highlight' | 'Parent Notice';
+  photoUrl?: string;
+  postedBy: string;
+}
+
 export interface SchoolWebsiteCampusStat {
   label: string;
   value: number;
@@ -118,6 +128,7 @@ export interface SchoolWebsiteProfile {
   hbseSchoolCode?: string;
   curriculum?: string;
   streams?: string[];
+  dailyUpdates?: SchoolDailyUpdateItem[];
   prePrimaryConfigurable?: boolean;
   affiliationNote: string;
   heroImageUrl: string;

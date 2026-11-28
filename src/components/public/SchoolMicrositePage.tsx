@@ -1073,6 +1073,51 @@ export const SchoolMicrositePage: React.FC<SchoolMicrositePageProps> = ({
                 </div>
               </div>
 
+              {/* Daily Campus Updates & Notices (Managed by Principal / Deputy Director / Admin) */}
+              {profile.dailyUpdates && profile.dailyUpdates.length > 0 && (
+                <div className="mb-10 rounded-2xl border border-[#D6B66D]/50 bg-[#FAF6EE] p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#937024]">
+                        Latest Campus News &amp; Circulars
+                      </span>
+                      <h3 className={`font-display text-xl font-extrabold ${theme.primaryText}`}>
+                        Daily School Updates
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {profile.dailyUpdates.slice(0, 6).map((upd) => (
+                      <div
+                        key={upd.id}
+                        className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs flex flex-col"
+                      >
+                        {upd.photoUrl && (
+                          <img
+                            src={upd.photoUrl}
+                            alt={upd.title}
+                            loading="lazy"
+                            className="h-36 w-full object-cover"
+                          />
+                        )}
+                        <div className="p-4 space-y-1.5 flex-1">
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="rounded-full bg-[#142B46]/10 px-2 py-0.5 font-bold text-[#142B46]">
+                              {upd.category}
+                            </span>
+                            <span className="font-mono text-slate-500">{upd.date}</span>
+                          </div>
+                          <h4 className={`font-display text-sm font-extrabold ${theme.primaryText}`}>
+                            {upd.title}
+                          </h4>
+                          <p className="text-xs text-slate-600 leading-relaxed">{upd.summary}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredGallery.map((item, idx) => (
                   <StaggerCard

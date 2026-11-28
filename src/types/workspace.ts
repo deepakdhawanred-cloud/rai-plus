@@ -234,6 +234,8 @@ export type WorkspaceTab =
   | 'assessments'
   | 'academic_resources'
   | 'academics'
+  | 'seating_plan'
+  | 'board_preboard_plan'
   | 'admissions'
   | 'transport'
   | 'operations';

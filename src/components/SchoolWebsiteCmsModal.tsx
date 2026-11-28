@@ -8,13 +8,17 @@ import {
   Eye,
   EyeOff,
   Globe,
+  ImagePlus,
+  Megaphone,
   Plus,
   Save,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
   SchoolAccentTheme,
+  SchoolDailyUpdateItem,
   SchoolGalleryCategory,
   SchoolWebsiteProfile,
 } from '../types/schoolWebsite';
@@ -42,8 +46,45 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'identity' | 'features' | 'management' | 'gallery' | 'verification'
+    'identity' | 'daily_updates' | 'features' | 'management' | 'gallery' | 'verification'
   >('identity');
+  const [uploadingPhotoKey, setUploadingPhotoKey] = useState<string | null>(null);
+
+  // Daily Campus Update state
+  const [newUpdateTitle, setNewUpdateTitle] = useState('');
+  const [newUpdateCategory, setNewUpdateCategory] =
+    useState<SchoolDailyUpdateItem['category']>('Campus News');
+  const [newUpdateSummary, setNewUpdateSummary] = useState('');
+  const [newUpdatePhotoUrl, setNewUpdatePhotoUrl] = useState('');
+
+  async function uploadPhotoFile(file: File, key: string): Promise<string | null> {
+    if (!canEdit) return null;
+    setUploadingPhotoKey(key);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await apiRequest<{ url: string }>(
+        '/api/school-website/upload-photo',
+        {
+          method: 'POST',
+          body: JSON.stringify({ dataUrl, fileName: file.name }),
+        },
+        token || undefined,
+      );
+      setMessage(`Photo uploaded (${file.name}). Click "Save & Publish Profile" to push live.`);
+      return res.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload photo.');
+      return null;
+    } finally {
+      setUploadingPhotoKey(null);
+    }
+  }
 
   // Quick-add gallery state
   const [newPhotoTitle, setNewPhotoTitle] = useState('');
@@ -199,9 +240,10 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
                 {(
                   [
                     ['identity', 'Identity & Contact'],
+                    ['daily_updates', `Daily Updates (${(profile.dailyUpdates || []).length})`],
                     ['features', `School USPs (${profile.salientFeatures.length})`],
                     ['management', `Leadership (${profile.managementTeam.length})`],
-                    ['gallery', `Gallery (${profile.gallery.length})`],
+                    ['gallery', `Photo Gallery (${profile.gallery.length})`],
                     [
                       'verification',
                       `Admin Approvals${pendingVerificationCount > 0 ? ` (${pendingVerificationCount})` : ''}`,
@@ -630,16 +672,130 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
               </div>
             )}
 
-            {activeTab === 'gallery' && (
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-h-72 overflow-y-auto pr-1">
-                  {profile.gallery.map((g) => (
-                    <div key={g.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <img src={g.imageUrl} alt={g.title} className="h-28 w-full object-cover" />
-                      <div className="p-2.5 flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 truncate">{g.title}</p>
-                          <p className="text-[10px] text-slate-500">{g.category}</p>
+            {activeTab === 'daily_updates' && (
+              <div className="space-y-4 text-xs" data-testid="school-website-daily-updates-tab">
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-blue-950 flex items-start gap-2.5">
+                  <Megaphone className="h-4 w-4 text-blue-800 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>Daily School Website Updates:</strong> Post campus news, achievements, circulars, or event photos directly from Principal, Deputy Director, or Admin portals. Saved updates appear immediately on <strong>/school/{profile.slug}</strong>.
+                  </p>
+                </div>
+
+                {canEdit && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                    <p className="font-bold text-[#142B46]">Post New Daily Update</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        value={newUpdateTitle}
+                        onChange={(e) => setNewUpdateTitle(e.target.value)}
+                        placeholder="Headline (e.g. Science Exhibition Winners)"
+                        className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2"
+                      />
+                      <select
+                        value={newUpdateCategory}
+                        onChange={(e) =>
+                          setNewUpdateCategory(e.target.value as SchoolDailyUpdateItem['category'])
+                        }
+                        className="rounded-lg border border-slate-300 px-3 py-2 font-semibold"
+                      >
+                        <option value="Campus News">Campus News</option>
+                        <option value="Achievement">Achievement</option>
+                        <option value="Circular">Circular</option>
+                        <option value="Event Highlight">Event Highlight</option>
+                        <option value="Parent Notice">Parent Notice</option>
+                      </select>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={newUpdateSummary}
+                      onChange={(e) => setNewUpdateSummary(e.target.value)}
+                      placeholder="Write a crisp campus update for parents & visitors..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={newUpdatePhotoUrl}
+                        onChange={(e) => setNewUpdatePhotoUrl(e.target.value)}
+                        placeholder="Optional image URL or upload photo →"
+                        className="flex-1 min-w-[200px] rounded-lg border border-slate-300 px-3 py-1.5"
+                      />
+                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadingPhotoKey === 'daily-new' ? 'Uploading…' : 'Upload Photo'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            void uploadPhotoFile(f, 'daily-new').then((url) => {
+                              if (url) setNewUpdatePhotoUrl(url);
+                            });
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newUpdateTitle.trim() || !newUpdateSummary.trim()) return;
+                          const item: SchoolDailyUpdateItem = {
+                            id: `upd-${Date.now()}`,
+                            date: new Date().toISOString().slice(0, 10),
+                            title: newUpdateTitle.trim(),
+                            summary: newUpdateSummary.trim(),
+                            category: newUpdateCategory,
+                            ...(newUpdatePhotoUrl.trim() ? { photoUrl: newUpdatePhotoUrl.trim() } : {}),
+                            postedBy: 'School Leadership',
+                          };
+                          setProfile({
+                            ...profile,
+                            dailyUpdates: [item, ...(profile.dailyUpdates || [])],
+                          });
+                          setNewUpdateTitle('');
+                          setNewUpdateSummary('');
+                          setNewUpdatePhotoUrl('');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-3.5 py-1.5 font-bold text-white hover:bg-[#1E3B5C]"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Daily Update
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {(profile.dailyUpdates || []).length === 0 ? (
+                    <p className="text-center text-slate-500 py-6">
+                      No daily campus updates posted yet. Add your first update above and click Save &amp; Publish.
+                    </p>
+                  ) : (
+                    (profile.dailyUpdates || []).map((upd) => (
+                      <div
+                        key={upd.id}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {upd.photoUrl && (
+                            <img
+                              src={upd.photoUrl}
+                              alt={upd.title}
+                              className="h-14 w-20 rounded-lg object-cover border border-slate-200 shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full bg-blue-100 text-blue-900 px-2 py-0.5 text-[10px] font-bold">
+                                {upd.category}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-500">{upd.date}</span>
+                            </div>
+                            <p className="font-bold text-slate-900 mt-1">{upd.title}</p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{upd.summary}</p>
+                          </div>
                         </div>
                         {canEdit && (
                           <button
@@ -647,13 +803,134 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
                             onClick={() =>
                               setProfile({
                                 ...profile,
-                                gallery: profile.gallery.filter((x) => x.id !== g.id),
+                                dailyUpdates: (profile.dailyUpdates || []).filter(
+                                  (x) => x.id !== upd.id,
+                                ),
                               })
                             }
-                            className="text-slate-400 hover:text-rose-600 p-1"
+                            className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'gallery' && (
+              <div className="space-y-4 text-xs" data-testid="school-website-gallery-tab">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
+                  {profile.gallery.map((g, gIdx) => (
+                    <div key={g.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 flex flex-col">
+                      <div className="relative h-28 w-full bg-slate-200">
+                        <img src={g.imageUrl} alt={g.title} className="h-full w-full object-cover" />
+                        {canEdit && (
+                          <label className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md bg-[#142B46]/90 px-2 py-1 text-[10px] font-bold text-white hover:bg-[#142B46] cursor-pointer">
+                            <ImagePlus className="h-3 w-3 text-[#D6B66D]" />
+                            {uploadingPhotoKey === g.id ? 'Uploading…' : 'Change Photo'}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                void uploadPhotoFile(f, g.id).then((url) => {
+                                  if (!url) return;
+                                  setProfile((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          gallery: prev.gallery.map((x) =>
+                                            x.id === g.id ? { ...x, imageUrl: url } : x,
+                                          ),
+                                        }
+                                      : prev,
+                                  );
+                                });
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <div className="p-2.5 space-y-1.5 flex-1">
+                        {canEdit ? (
+                          <>
+                            <input
+                              type="text"
+                              value={g.title}
+                              onChange={(e) =>
+                                setProfile({
+                                  ...profile,
+                                  gallery: profile.gallery.map((x) =>
+                                    x.id === g.id ? { ...x, title: e.target.value } : x,
+                                  ),
+                                })
+                              }
+                              className="w-full rounded border border-slate-300 bg-white px-2 py-1 font-bold text-slate-900 text-[11px]"
+                            />
+                            <div className="flex items-center justify-between gap-1.5">
+                              <select
+                                value={g.category}
+                                onChange={(e) =>
+                                  setProfile({
+                                    ...profile,
+                                    gallery: profile.gallery.map((x) =>
+                                      x.id === g.id
+                                        ? {
+                                            ...x,
+                                            category: e.target.value as SchoolGalleryCategory,
+                                            tag: e.target.value,
+                                          }
+                                        : x,
+                                    ),
+                                  })
+                                }
+                                className="flex-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
+                              >
+                                <option value="Campus">Campus</option>
+                                <option value="Classrooms">Classrooms</option>
+                                <option value="Labs & STEM">Labs &amp; STEM</option>
+                                <option value="Events & Culture">Events &amp; Culture</option>
+                                <option value="Sports & Guidance">Sports &amp; Guidance</option>
+                              </select>
+                              <button
+                                type="button"
+                                disabled={gIdx === 0}
+                                onClick={() => {
+                                  const next = [...profile.gallery];
+                                  [next[gIdx - 1], next[gIdx]] = [next[gIdx], next[gIdx - 1]];
+                                  setProfile({ ...profile, gallery: next });
+                                }}
+                                title="Move photo earlier"
+                                className="p-1 text-slate-500 hover:text-slate-900 disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProfile({
+                                    ...profile,
+                                    gallery: profile.gallery.filter((x) => x.id !== g.id),
+                                  })
+                                }
+                                title="Delete photo"
+                                className="text-slate-400 hover:text-rose-600 p-1"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">{g.title}</p>
+                            <p className="text-[10px] text-slate-500">{g.category}</p>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -661,7 +938,31 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
                 </div>
                 {canEdit && (
                   <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
-                    <p className="font-bold text-[#142B46]">Add Authentic School Photograph</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-[#142B46]">Add Authentic School Photograph</p>
+                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#142B46]/30 bg-[#FAF4EC] px-3 py-1 text-[11px] font-bold text-[#142B46] hover:bg-[#f2e5d2] cursor-pointer">
+                        <Upload className="h-3.5 w-3.5 text-[#937024]" />
+                        {uploadingPhotoKey === 'gallery-new' ? 'Uploading…' : 'Upload from Device'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            void uploadPhotoFile(f, 'gallery-new').then((url) => {
+                              if (url) {
+                                setNewPhotoUrl(url);
+                                if (!newPhotoTitle.trim()) {
+                                  setNewPhotoTitle(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+                                }
+                              }
+                            });
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <input
                         type="text"
@@ -685,7 +986,7 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
                         type="text"
                         value={newPhotoUrl}
                         onChange={(e) => setNewPhotoUrl(e.target.value)}
-                        placeholder="Image URL"
+                        placeholder="Image URL or uploaded path"
                         className="rounded-lg border border-slate-300 px-3 py-1.5"
                       />
                     </div>
@@ -719,7 +1020,7 @@ export const SchoolWebsiteCmsModal: React.FC<SchoolWebsiteCmsModalProps> = ({
                       }}
                       className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Add Photo
+                      <Plus className="h-3.5 w-3.5" /> Add Photo to Gallery
                     </button>
                   </div>
                 )}

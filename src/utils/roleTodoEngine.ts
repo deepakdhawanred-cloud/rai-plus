@@ -189,25 +189,47 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
     });
 
     items.push({
+      id: 'lead-board-preboard',
+      title: 'Monitor Class 10 & 12 Pre-Board Execution (Dec & Jan)',
+      detail: 'Verify 100% syllabus revision completion before Pre-Board 1 (last week Dec) and Pre-Board 2 (Jan).',
+      priority: 'critical',
+      estimatedMinutes: 5,
+      category: 'Board Readiness',
+      targetTab: 'board_preboard_plan',
+      actionLabel: 'Board Tracker',
+    });
+
+    items.push({
       id: 'lead-syllabus-monitor',
-      title: 'Audit Classes 6–12 Learning Portal in Class Learning Hub',
-      detail: 'Check chapters behind BSEH schedule across sections in the unified Class Learning Hub.',
+      title: 'Audit Learn & Play Studio (Chapters + Quick Revise)',
+      detail: 'Check chapters behind HBSE schedule and quick-revision activity across sections.',
       priority: 'normal',
       estimatedMinutes: 5,
-      category: 'Class Learning Hub',
+      category: 'Learn & Play Studio',
       targetTab: 'academics',
-      actionLabel: 'Open Learning Hub',
+      actionLabel: 'Open Studio',
     });
 
     items.push({
       id: 'lead-timetable-optimize',
-      title: 'Optimize teacher weekly timetable',
-      detail: 'Drag-and-drop periods to balance back-to-back teacher workloads.',
+      title: 'Optimize school timetable (Unscheduled Pool & Auto-Generate)',
+      detail: 'Stage lessons, drag-and-drop adjustments, and run clash-free Auto-Generate.',
       priority: 'normal',
       estimatedMinutes: 5,
       category: 'Timetable',
       targetTab: 'timetable_leave',
-      actionLabel: 'Optimize Timetable',
+      actionLabel: 'Timetable Studio',
+    });
+
+    items.push({
+      id: 'lead-seating-bus-review',
+      title: 'Review Class Visual Seating Plans & Bus Route Edits',
+      detail: 'Audit Brain-Testing seating plans (X-series reflective focus) and live Kapriwas bus stops/drivers.',
+      priority: 'normal',
+      estimatedMinutes: 4,
+      category: 'Campus Operations',
+      targetTab: 'seating_plan',
+      actionLabel: 'Seating Plans',
     });
   } else if (role === 'coordinator') {
     items.push({
@@ -281,62 +303,114 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
     const mySlots = (data.timetable || []).filter((s) =>
       teacherMatchesSlot(s.teacherName, data.user.name),
     );
-    const pendingNotebooks = (data.notebookEntries || []).filter(
-      (n) => n.workQuality === 'C',
+    const normCls = (c?: string | null) => (c || '').trim().toLowerCase().replace(/^class\s*/i, '');
+    const myClassSet = new Set<string>();
+    if (data.user.classTeacherOf) myClassSet.add(normCls(data.user.classTeacherOf));
+    mySlots.forEach((s) => myClassSet.add(normCls(s.classSection)));
+
+    const myStudents =
+      myClassSet.size > 0
+        ? students.filter((s) => myClassSet.has(normCls(s.classSection)))
+        : students;
+    const myStudentIds = new Set(myStudents.map((s) => s.id));
+    const myDocSummary = summarizeDocumentCompliance(myStudents, todayIso);
+    const myOnboarding = myStudents.filter(
+      (s) => s.onboarding && computeOnboardingProgress(s.onboarding).derivedStatus !== 'Completed',
+    );
+    const myDay1Pending = myOnboarding.filter(
+      (s) => s.onboarding && !computeOnboardingProgress(s.onboarding).day1Complete,
     ).length;
+    const myAttendanceMarked = new Set(
+      (data.attendance || [])
+        .filter((a) => a.date === todayIso && myStudentIds.has(a.studentId))
+        .map((a) => a.studentId),
+    ).size;
+    const myUnmarkedAttendance = Math.max(0, myStudents.length - myAttendanceMarked);
+    const pendingNotebooks = (data.notebookEntries || []).filter(
+      (n) => n.workQuality === 'C' && myStudentIds.has(n.studentId),
+    ).length;
+    const teachesBoardClass = Array.from(myClassSet).some((c) => /^10\b|^12\b/.test(c));
 
     items.push({
       id: 'teach-roll-call',
-      title: 'Complete One-Go daily class attendance',
+      title: data.user.classTeacherOf
+        ? `Complete One-Go attendance for Class ${data.user.classTeacherOf}`
+        : 'Complete One-Go daily class attendance',
       detail:
-        unmarkedAttendance > 0
-          ? `${unmarkedAttendance} student(s) pending roll call today.`
-          : 'Verify today’s attendance ledger is finalized.',
-      priority: unmarkedAttendance > 0 ? 'critical' : 'normal',
+        myUnmarkedAttendance > 0
+          ? `${myUnmarkedAttendance} student(s) in your class scope pending roll call today.`
+          : 'Verify today’s attendance ledger is finalized for your classes.',
+      priority: myUnmarkedAttendance > 0 ? 'critical' : 'normal',
       estimatedMinutes: 2,
       category: 'Daily Roll Call',
       targetTab: 'today_workspace',
       actionLabel: 'Mark Attendance',
-      countBadge: unmarkedAttendance > 0 ? unmarkedAttendance : undefined,
+      countBadge: myUnmarkedAttendance > 0 ? myUnmarkedAttendance : undefined,
     });
 
-    if (docSummary.pendingStudentsCount > 0) {
+    if (teachesBoardClass) {
+      items.push({
+        id: 'teach-board-preboard',
+        title: 'Update Class 10 / 12 Pre-Board Syllabus Tracker (Dec & Jan)',
+        detail: 'Track full-syllabus revision tasks & mock papers before Dec last week & Jan Pre-Boards.',
+        priority: 'critical',
+        estimatedMinutes: 5,
+        category: 'Board Readiness',
+        targetTab: 'board_preboard_plan',
+        actionLabel: 'Pre-Board Plan',
+      });
+    }
+
+    if (myDocSummary.pendingStudentsCount > 0) {
       items.push({
         id: 'teach-class-docs',
         title: 'Collect & verify pending documents in your classes',
-        detail: `${docSummary.pendingStudentsCount} student(s) in your class scope still have pending docs (${docSummary.overdueStudentsCount} overdue).`,
-        priority: docSummary.overdueStudentsCount > 0 ? 'critical' : 'high',
+        detail: `${myDocSummary.pendingStudentsCount} student(s) in your class scope have pending docs (${myDocSummary.overdueStudentsCount} overdue).`,
+        priority: myDocSummary.overdueStudentsCount > 0 ? 'critical' : 'high',
         estimatedMinutes: 4,
         category: 'Class Documents',
         targetTab: 'student_onboarding',
         actionLabel: 'Check Docs',
-        countBadge: docSummary.pendingStudentsCount,
+        countBadge: myDocSummary.pendingStudentsCount,
       });
     }
 
-    if (activeOnboardingStudents.length > 0) {
+    if (myOnboarding.length > 0) {
       items.push({
         id: 'teach-day1-monitoring',
         title: 'Log Day-1 / Week-1 settling checks for new students',
-        detail: `${activeOnboardingStudents.length} newly admitted student(s) in your class require buddy, comfort & baseline checks.`,
-        priority: day1PendingCount > 0 ? 'critical' : 'high',
+        detail: `${myOnboarding.length} newly admitted student(s) in your class require buddy, comfort & baseline checks.`,
+        priority: myDay1Pending > 0 ? 'critical' : 'high',
         estimatedMinutes: 3,
         category: 'Day-1 Onboarding',
         targetTab: 'student_onboarding',
         actionLabel: 'Day-1 Board',
-        countBadge: activeOnboardingStudents.length,
+        countBadge: myOnboarding.length,
       });
     }
 
     items.push({
       id: 'teach-learning-portal',
-      title: 'Update chapter status & lesson formats in Class Learning Hub',
-      detail: 'Mark completed chapters and configure Read/Watch/Lab modes for your students.',
+      title: 'Update chapter progress & quick revision in Learn & Play Studio',
+      detail: 'Mark completed chapters and push interactive Quick Revise challenges to your students.',
       priority: 'high',
       estimatedMinutes: 4,
-      category: 'Class Learning Hub',
+      category: 'Learn & Play Studio',
       targetTab: 'academics',
-      actionLabel: 'Open Hub',
+      actionLabel: 'Open Studio',
+    });
+
+    items.push({
+      id: 'teach-seating-plan',
+      title: data.user.classTeacherOf
+        ? `Review Visual Seating Plan for Class ${data.user.classTeacherOf}`
+        : 'Review Visual Class Seating Plan (Brain-Testing Layout)',
+      detail: 'Seat Reflective (X-series) & focus learners in front-center rows for 1-on-1 attention.',
+      priority: 'normal',
+      estimatedMinutes: 3,
+      category: 'Classroom Seating',
+      targetTab: 'seating_plan',
+      actionLabel: 'Seating Plan',
     });
 
     items.push({
@@ -344,7 +418,7 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
       title: 'Review student notebooks & homework submissions',
       detail:
         pendingNotebooks > 0
-          ? `${pendingNotebooks} notebook check(s) flagged for follow-up.`
+          ? `${pendingNotebooks} notebook check(s) in your classes flagged for follow-up.`
           : 'Log today’s notebook verification and push homework to families.',
       priority: pendingNotebooks > 0 ? 'high' : 'normal',
       estimatedMinutes: 6,
@@ -356,7 +430,7 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
 
     items.push({
       id: 'teach-timetable-check',
-      title: 'Check today’s periods & substitution alerts',
+      title: 'Check today’s 40-min periods & substitution alerts',
       detail: `${mySlots.length} weekly scheduled period(s) assigned to your timetable.`,
       priority: 'normal',
       estimatedMinutes: 2,
@@ -367,7 +441,7 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
 
     items.push({
       id: 'teach-marks-entry',
-      title: 'Update recent class test / UT marks',
+      title: 'Update recent /80 Theory & UT marks',
       detail: 'Keep student report cards and skill progress dashboards current.',
       priority: 'normal',
       estimatedMinutes: 8,
@@ -378,16 +452,32 @@ export function buildRoleOptimizedTodos(data: WorkspaceData): RoleTodoItem[] {
   } else if (role === 'student') {
     const linkedStudent = students[0];
     const pendingHw = (data.homeworkAssignments || []).length;
+    const isBoardStudent = linkedStudent
+      ? /^10\b|^12\b/.test(linkedStudent.classSection.trim())
+      : false;
+
+    if (isBoardStudent) {
+      items.push({
+        id: 'stu-board-preboard',
+        title: `Execute Pre-Board Syllabus Revision Plan (Class ${linkedStudent?.classSection})`,
+        detail: 'Complete Cycle 1 before Dec last-week Pre-Board & Cycle 2 before Jan Pre-Board.',
+        priority: 'critical',
+        estimatedMinutes: 15,
+        category: 'Board Pre-Boards',
+        targetTab: 'board_preboard_plan',
+        actionLabel: 'Open Board Plan',
+      });
+    }
 
     items.push({
       id: 'stu-learning-portal-chapter',
-      title: `Study today’s interactive chapter (${linkedStudent ? `Class ${linkedStudent.classSection}` : 'Class Learning Hub'})`,
-      detail: 'Complete 1 concept check + interactive visual/3D model in your Class Learning Hub.',
+      title: `Study & revise in Learn & Play Studio (${linkedStudent ? `Class ${linkedStudent.classSection}` : 'Chapters + Games'})`,
+      detail: 'Complete 1 interactive chapter + Quick Revise sprint inside Learn & Play Studio.',
       priority: 'critical',
       estimatedMinutes: 10,
-      category: 'Class Learning Hub',
+      category: 'Learn & Play Studio',
       targetTab: 'academics',
-      actionLabel: 'Start Chapter',
+      actionLabel: 'Open Studio',
     });
 
     items.push({

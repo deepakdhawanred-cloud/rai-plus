@@ -34,15 +34,19 @@ import {
 } from '../../utils/smartAcademicCalendarEngine';
 import { apiRequest } from '../../utils/api';
 import { pushToast } from '../ToastProvider';
+import { SchoolEventsModule } from './SchoolEventsModule';
 
 interface SmartAcademicCalendarModuleProps {
   data: WorkspaceData;
   token: string;
   onRefresh: () => Promise<void>;
+  initialSubTab?: CalendarSubTab;
+  initialSubTabNonce?: number;
 }
 
-type CalendarSubTab =
+export type CalendarSubTab =
   | 'calendar'
+  | 'school_events'
   | 'vis_planners'
   | 'impact_approvals'
   | 'curriculum'
@@ -70,6 +74,8 @@ export const SmartAcademicCalendarModule: React.FC<SmartAcademicCalendarModulePr
   data,
   token,
   onRefresh,
+  initialSubTab,
+  initialSubTabNonce = 0,
 }) => {
   const isManagement = ['super_admin', 'school_admin', 'principal', 'coordinator'].includes(
     data.user.role,
@@ -77,7 +83,14 @@ export const SmartAcademicCalendarModule: React.FC<SmartAcademicCalendarModulePr
   const isStaff = isManagement || data.user.role === 'teacher';
   const isVisSchool = data.activeSchool.id === VIS_SCHOOL_ID;
 
-  const [subTab, setSubTab] = useState<CalendarSubTab>('calendar');
+  const [subTab, setSubTab] = useState<CalendarSubTab>(
+    initialSubTab || 'calendar',
+  );
+  useEffect(() => {
+    if (initialSubTabNonce > 0 && initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab, initialSubTabNonce]);
   const [selectedPlannerId, setSelectedPlannerId] = useState<string>(
     VIS_SUBJECT_PLANNERS_2026[0]?.id || '',
   );
@@ -395,6 +408,11 @@ export const SmartAcademicCalendarModule: React.FC<SmartAcademicCalendarModulePr
         {(
           [
             { id: 'calendar', label: `Annual Schedule (${calendar.entries.length})`, icon: Calendar },
+            {
+              id: 'school_events' as const,
+              label: `School Events & Activities (${(data.schoolEvents || []).length})`,
+              icon: Bell,
+            },
             ...(isVisSchool
               ? [
                   {
@@ -440,6 +458,13 @@ export const SmartAcademicCalendarModule: React.FC<SmartAcademicCalendarModulePr
           );
         })}
       </div>
+
+      {/* ==================== TAB 1A: MERGED SCHOOL EVENTS & ACTIVITIES ==================== */}
+      {subTab === 'school_events' && (
+        <div data-testid="merged-school-events-subtab">
+          <SchoolEventsModule data={data} token={token} onRefresh={onRefresh} />
+        </div>
+      )}
 
       {/* ==================== TAB 1B: VIS 2026-27 40-MINUTE SHIFTED SUBJECT PLANNERS ==================== */}
       {subTab === 'vis_planners' && isVisSchool && (() => {

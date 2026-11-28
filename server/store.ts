@@ -27,7 +27,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261130;
+const CURRENT_DB_SCHEMA_VERSION = 20261131;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;
@@ -894,6 +894,50 @@ function applyDatabaseMigrations(parsed: PersistedDatabaseState): boolean {
               stu.visReportFileId = freshFileIdByStu.get(stu.id);
             }
           }
+        }
+        migrated = true;
+      }
+
+      if ((parsed._schemaVersion ?? 0) < 20261131) {
+        // Purge fabricated Jhajjar dummy leads/visits/complaints/fees strictly on school-vis-jjr
+        const dummyLeadIds = new Set(['adm-vis-1', 'adm-vis-2']);
+        if (Array.isArray(parsed.admissionLeads)) {
+          parsed.admissionLeads = parsed.admissionLeads.filter(
+            (l) => !(l.schoolId === VIS_SCHOOL_ID && dummyLeadIds.has(l.id)),
+          );
+        }
+        const dummyVisitIds = new Set([
+          'hv-vis-1',
+          'hv-vis-stu-q1-601',
+          'hv-vis-stu-q2-601',
+          'hv-vis-stu-q3-601',
+          'hv-vis-stu-q1-602',
+          'hv-vis-stu-q2-602',
+        ]);
+        if (Array.isArray(parsed.homeVisitRecords)) {
+          parsed.homeVisitRecords = parsed.homeVisitRecords.filter(
+            (h) => !(h.schoolId === VIS_SCHOOL_ID && dummyVisitIds.has(h.id)),
+          );
+        }
+        if (Array.isArray(parsed.parentComplaints)) {
+          parsed.parentComplaints = parsed.parentComplaints.filter(
+            (c) => !(c.schoolId === VIS_SCHOOL_ID && c.id === 'cmp-vis-1'),
+          );
+        }
+        if (Array.isArray(parsed.feeTransactions)) {
+          parsed.feeTransactions = parsed.feeTransactions.filter(
+            (f) => !(f.schoolId === VIS_SCHOOL_ID && (f.id === 'fee-vis-1' || f.id === 'fee-vis-2')),
+          );
+        }
+        if (Array.isArray(parsed.operations)) {
+          parsed.operations = parsed.operations.filter(
+            (o) => !(o.schoolId === VIS_SCHOOL_ID && o.id === 'op-vis-1'),
+          );
+        }
+        if (Array.isArray(parsed.developmentReviews)) {
+          parsed.developmentReviews = parsed.developmentReviews.filter(
+            (r) => !(r.schoolId === VIS_SCHOOL_ID && r.id === 'devrev-vis-1'),
+          );
         }
         migrated = true;
       }

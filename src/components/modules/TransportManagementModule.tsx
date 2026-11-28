@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type {
   BusRoute,
+  BusRouteStop,
   StudentRecord,
   StudentTransportAllocation,
   TransportAttendanceShift,
@@ -116,6 +117,7 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
   const [monthlyFeeInr, setMonthlyFeeInr] = useState('1100');
   const [areasCoveredText, setAreasCoveredText] = useState('');
   const [gpsEnabled, setGpsEnabled] = useState(true);
+  const [routeStopsDraft, setRouteStopsDraft] = useState<BusRouteStop[]>([]);
   const [savingRoute, setSavingRoute] = useState(false);
 
   // Segregation Report Expandable Rows
@@ -355,6 +357,28 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
     setMonthlyFeeInr('1100');
     setAreasCoveredText('');
     setGpsEnabled(true);
+    setRouteStopsDraft([
+      {
+        id: `stop-new-1`,
+        name: 'First Pickup Point',
+        area: 'Locality',
+        lat: schoolLocation.lat - 0.015,
+        lng: schoolLocation.lng + 0.01,
+        morningPickupTime: '07:10',
+        eveningDropTime: '14:40',
+        sequence: 1,
+      },
+      {
+        id: `stop-new-campus`,
+        name: 'VIS Campus Gate, Kapriwas',
+        area: 'School Campus',
+        lat: schoolLocation.lat,
+        lng: schoolLocation.lng,
+        morningPickupTime: '07:48',
+        eveningDropTime: '14:05',
+        sequence: 2,
+      },
+    ]);
     setErrorMsg(null);
     setRouteModalOpen(true);
   }
@@ -374,6 +398,7 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
     setMonthlyFeeInr(String(route.monthlyFeeInr));
     setAreasCoveredText(route.areasCovered.join(', '));
     setGpsEnabled(route.gpsEnabled);
+    setRouteStopsDraft(route.stops.map((s) => ({ ...s })));
     setErrorMsg(null);
     setRouteModalOpen(true);
   }
@@ -382,6 +407,14 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
     e.preventDefault();
     setErrorMsg(null);
     setSavingRoute(true);
+    const cleanStops = routeStopsDraft
+      .filter((s) => s.name.trim())
+      .map((s, idx) => ({
+        ...s,
+        name: s.name.trim(),
+        area: s.area.trim() || s.name.trim(),
+        sequence: idx + 1,
+      }));
     try {
       await apiRequest(
         '/api/transport/routes',
@@ -402,6 +435,7 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
             monthlyFeeInr: Number(monthlyFeeInr) || 1050,
             areasCoveredText,
             gpsEnabled,
+            ...(cleanStops.length > 0 ? { stops: cleanStops } : {}),
           }),
         },
         token,
@@ -2068,6 +2102,108 @@ export const TransportManagementModule: React.FC<TransportManagementModuleProps>
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                 />
               </label>
+
+              {/* Editable Route Stops & Pickup/Drop Timings */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#142B46]">
+                    Route Stops &amp; Pickup / Drop Timings ({routeStopsDraft.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRouteStopsDraft((prev) => [
+                        ...prev,
+                        {
+                          id: `stop-${Date.now()}-${prev.length + 1}`,
+                          name: '',
+                          area: '',
+                          lat: schoolLocation.lat,
+                          lng: schoolLocation.lng,
+                          morningPickupTime: '07:20',
+                          eveningDropTime: '14:30',
+                          sequence: prev.length + 1,
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded-md bg-[#142B46] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1E3B5C]"
+                  >
+                    <Plus className="h-3 w-3" /> Add Stop
+                  </button>
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {routeStopsDraft.map((st, idx) => (
+                    <div
+                      key={st.id}
+                      className="grid grid-cols-12 gap-1.5 items-center bg-white rounded-lg border border-slate-200 p-2 text-xs"
+                    >
+                      <span className="col-span-1 font-mono text-[10px] font-bold text-slate-500 text-center">
+                        #{idx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        value={st.name}
+                        onChange={(e) =>
+                          setRouteStopsDraft((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)),
+                          )
+                        }
+                        placeholder="Stop Name"
+                        className="col-span-4 rounded border border-slate-300 px-2 py-1 text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        value={st.area}
+                        onChange={(e) =>
+                          setRouteStopsDraft((prev) =>
+                            prev.map((x, i) => (i === idx ? { ...x, area: e.target.value } : x)),
+                          )
+                        }
+                        placeholder="Area / Locality"
+                        className="col-span-3 rounded border border-slate-300 px-2 py-1 text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        value={st.morningPickupTime}
+                        onChange={(e) =>
+                          setRouteStopsDraft((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, morningPickupTime: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        placeholder="07:15"
+                        title="Morning Pickup Time"
+                        className="col-span-2 rounded border border-slate-300 px-1.5 py-1 text-[11px] font-mono"
+                      />
+                      <input
+                        type="text"
+                        value={st.eveningDropTime}
+                        onChange={(e) =>
+                          setRouteStopsDraft((prev) =>
+                            prev.map((x, i) =>
+                              i === idx ? { ...x, eveningDropTime: e.target.value } : x,
+                            ),
+                          )
+                        }
+                        placeholder="14:30"
+                        title="Evening Drop Time"
+                        className="col-span-1 rounded border border-slate-300 px-1 py-1 text-[11px] font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRouteStopsDraft((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        title="Remove stop"
+                        className="col-span-1 flex justify-center text-slate-400 hover:text-rose-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <label className="flex items-center gap-2.5 rounded-lg border border-[#D9C9B6] bg-[#FAF4EC] px-4 py-3 cursor-pointer">
                 <input

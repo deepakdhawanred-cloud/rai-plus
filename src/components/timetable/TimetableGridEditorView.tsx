@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArchiveRestore,
   BarChart3,
   Building2,
   CheckCircle2,
@@ -12,8 +13,10 @@ import {
   MousePointer2,
   Pin,
   Plus,
+  Redo2,
   Search,
   Sparkles,
+  Undo2,
   Users,
   Zap,
 } from 'lucide-react';
@@ -22,9 +25,10 @@ import {
   autoPlaceUnscheduledLessons,
   checkManualPlacementClash,
   computeTimetableWorkloadAnalysis,
+  getTimetablePeriodColumnsForSchool,
   sameTimetableDay,
   TIMETABLE_DAYS,
-  TIMETABLE_PERIOD_COLUMNS,
+  unscheduleAllUnlockedSlots,
   type TimetableGridPerspective,
   type TimetableGridTool,
   type TimetableStaffMember,
@@ -80,22 +84,66 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
   onToggleLock,
   onBackToHub,
 }) => {
+  const periodColumns = useMemo(() => getTimetablePeriodColumnsForSchool(schoolId), [schoolId]);
   const [subView, setSubView] = useState<'grid' | 'generate' | 'workload'>('grid');
   const [perspective, setPerspective] = useState<TimetableGridPerspective>('class');
   const [activeTool, setActiveTool] = useState<TimetableGridTool>('select');
   const [entitySearch, setEntitySearch] = useState('');
   const [selectedUnscheduledId, setSelectedUnscheduledId] = useState<string | null>(null);
   const [draggingSlotId, setDraggingSlotId] = useState<string | null>(null);
+  const [draggingUnscheduledId, setDraggingUnscheduledId] = useState<string | null>(null);
+  const [trayDropActive, setTrayDropActive] = useState(false);
   const [hoverDropKey, setHoverDropKey] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [clashWarning, setClashWarning] = useState<string | null>(null);
   const [lastDiagnostics, setLastDiagnostics] = useState<string[]>([]);
+  const [lastDistribution, setLastDistribution] = useState<{
+    perfectlyDistributed: number;
+    sameDayRepeats: number;
+    totalAnalyzed: number;
+  } | null>(null);
+  const [historyPast, setHistoryPast] = useState<
+    Array<{ slots: TimetableSlot[]; unscheduled: UnscheduledLessonItem[] }>
+  >([]);
+  const [historyFuture, setHistoryFuture] = useState<
+    Array<{ slots: TimetableSlot[]; unscheduled: UnscheduledLessonItem[] }>
+  >([]);
   const [showAddLesson, setShowAddLesson] = useState(false);
   const [newLessonClass, setNewLessonClass] = useState('10-A');
   const [newLessonSubject, setNewLessonSubject] = useState('Political Science');
   const [newLessonTeacher, setNewLessonTeacher] = useState(
     staffMembers[0]?.name || 'Radha',
   );
+
+  function commitWithHistory(
+    nextSlots: TimetableSlot[],
+    nextUnscheduled: UnscheduledLessonItem[],
+  ) {
+    setHistoryPast((prev) => [...prev.slice(-19), { slots, unscheduled: unscheduledLessons }]);
+    setHistoryFuture([]);
+    onUpdateSlots(nextSlots);
+    onUpdateUnscheduled(nextUnscheduled);
+  }
+
+  function handleUndo() {
+    if (historyPast.length === 0) return;
+    const previous = historyPast[historyPast.length - 1];
+    setHistoryPast((prev) => prev.slice(0, -1));
+    setHistoryFuture((prev) => [{ slots, unscheduled: unscheduledLessons }, ...prev.slice(0, 19)]);
+    onUpdateSlots(previous.slots);
+    onUpdateUnscheduled(previous.unscheduled);
+    setStatusNotice('Undid last timetable change.');
+  }
+
+  function handleRedo() {
+    if (historyFuture.length === 0) return;
+    const next = historyFuture[0];
+    setHistoryFuture((prev) => prev.slice(1));
+    setHistoryPast((prev) => [...prev.slice(-19), { slots, unscheduled: unscheduledLessons }]);
+    onUpdateSlots(next.slots);
+    onUpdateUnscheduled(next.unscheduled);
+    setStatusNotice('Redid timetable change.');
+  }
 
   const { entityList, busiestEntity } = useMemo(() => {
     const counts = new Map<string, number>();
@@ -107,6 +155,16 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
             ? s.teacherName
             : s.room || `Room ${s.classSection}`;
       counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    // Keep classes/teachers visible even when all their lessons are staged in Unscheduled Pool!
+    for (const u of unscheduledLessons) {
+      const key =
+        perspective === 'class'
+          ? u.classSection
+          : perspective === 'teacher'
+            ? u.teacherName
+            : u.room || `Room ${u.classSection}`;
+      if (!counts.has(key)) counts.set(key, 0);
     }
     const compareEntity = (a: string, b: string) => {
       if (perspective === 'class') {
@@ -186,9 +244,103 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
       setClashWarning(res.conflicts[0] || res.summary);
       return;
     }
-    onUpdateSlots(res.nextSlots);
+    commitWithHistory(res.nextSlots, unscheduledLessons);
     setStatusNotice(
       res.warnings.length > 0 ? `${res.summary} (${res.warnings[0]})` : res.summary,
+    );
+  }
+
+  function handleUnscheduledDropOnCell(unschedId: string, day: string, period: number) {
+    setClashWarning(null);
+    setDraggingUnscheduledId(null);
+    setHoverDropKey(null);
+    const lesson = unscheduledLessons.find((u) => u.id === unschedId);
+    if (!lesson) return;
+
+    const targetLesson: UnscheduledLessonItem =
+      perspective === 'class' && effectiveEntity
+        ? { ...lesson, classSection: effectiveEntity }
+        : lesson;
+
+    const clash = checkManualPlacementClash(slots, targetLesson, day, period);
+    if (clash) {
+      setClashWarning(clash);
+      return;
+    }
+
+    const periodMeta = periodColumns.find((c) => c.periodNumber === period);
+    const created: TimetableSlot = {
+      id: `tt-man-${Date.now().toString(36)}`,
+      schoolId,
+      classSection: targetLesson.classSection,
+      day,
+      period,
+      timeRange: periodMeta?.timeRange || `Period ${period}`,
+      subject: targetLesson.subject,
+      teacherName: targetLesson.teacherName,
+      room: targetLesson.room || `Room ${targetLesson.classSection}`,
+    };
+
+    const remaining = unscheduledLessons
+      .map((u) =>
+        u.id === lesson.id ? { ...u, periodsRemaining: u.periodsRemaining - 1 } : u,
+      )
+      .filter((u) => u.periodsRemaining > 0);
+    commitWithHistory([...slots, created], remaining);
+    setSelectedUnscheduledId(null);
+    setStatusNotice(
+      `Dropped ${created.subject} (${created.teacherName}) into ${day} Period ${period}.`,
+    );
+  }
+
+  function handleUnscheduleSlotById(slotId: string) {
+    setClashWarning(null);
+    setDraggingSlotId(null);
+    setTrayDropActive(false);
+    const slot = slots.find((s) => s.id === slotId);
+    if (!slot) return;
+    if (lockedSlotIds.includes(slot.id)) {
+      setClashWarning(
+        `${slot.subject} (${slot.day} P${slot.period}) is Locked. Unlock it before unscheduling.`,
+      );
+      return;
+    }
+    const nextSlots = slots.filter((s) => s.id !== slot.id);
+    const nextUnsched = [
+      ...unscheduledLessons,
+      {
+        id: `unsched-${Date.now().toString(36)}`,
+        classSection: slot.classSection,
+        subject: slot.subject,
+        teacherName: slot.teacherName,
+        room: slot.room || `Room ${slot.classSection}`,
+        periodsRemaining: 1,
+        reason: 'Moved to Unscheduled Pool — drag back onto grid or click Auto Generate',
+      },
+    ];
+    commitWithHistory(nextSlots, nextUnsched);
+    setStatusNotice(
+      `Moved ${slot.subject} (${slot.classSection} · ${slot.teacherName}) to Unscheduled Lessons Pool.`,
+    );
+  }
+
+  function handleStageAllToUnscheduled(scope: 'class' | 'school') {
+    setClashWarning(null);
+    const res = unscheduleAllUnlockedSlots({
+      slots,
+      existingUnscheduled: unscheduledLessons,
+      lockedSlotIds,
+      classFilter: scope === 'class' && perspective === 'class' ? effectiveEntity : undefined,
+    });
+    if (res.movedCount === 0) {
+      setStatusNotice('No unlocked scheduled lessons to move (locked periods stay pinned).');
+      return;
+    }
+    commitWithHistory(res.remainingSlots, res.nextUnscheduled);
+    setStatusNotice(
+      scope === 'class' && perspective === 'class'
+        ? `Moved ${res.movedCount} unlocked lesson(s) for Class ${effectiveEntity} into Unscheduled Pool. Click Auto Generate to allocate automatically!`
+        : `Moved ${res.movedCount} unlocked lesson(s) across the entire timetable into Unscheduled Pool. Click Auto Generate to allocate automatically!`,
     );
   }
 
@@ -251,7 +403,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
       return;
     }
 
-    const periodMeta = TIMETABLE_PERIOD_COLUMNS.find((c) => c.periodNumber === period);
+    const periodMeta = periodColumns.find((c) => c.periodNumber === period);
     const created: TimetableSlot = {
       id: `tt-man-${Date.now().toString(36)}`,
       schoolId,
@@ -264,7 +416,6 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
       room: targetLesson.room || `Room ${targetLesson.classSection}`,
     };
 
-    onUpdateSlots([...slots, created]);
     const remaining = unscheduledLessons
       .map((u) =>
         u.id === lesson.id
@@ -272,7 +423,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
           : u,
       )
       .filter((u) => u.periodsRemaining > 0);
-    onUpdateUnscheduled(remaining);
+    commitWithHistory([...slots, created], remaining);
     setSelectedUnscheduledId(null);
     setStatusNotice(
       `Placed ${created.subject} (${created.teacherName}) into ${day} Period ${period}.`,
@@ -286,12 +437,12 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
       unscheduled: unscheduledLessons,
       schoolId,
     });
-    onUpdateSlots(res.placedSlots);
-    onUpdateUnscheduled(res.remainingUnscheduled);
+    commitWithHistory(res.placedSlots, res.remainingUnscheduled);
     setLastDiagnostics(res.diagnostics);
+    setLastDistribution(res.distributionInsights);
     setStatusNotice(
       res.newlyPlacedCount > 0
-        ? `Auto Generator placed ${res.newlyPlacedCount} period(s) with zero teacher clashes.`
+        ? `Auto Generator allocated ${res.newlyPlacedCount} lesson(s) clash-free (${res.distributionInsights.perfectlyDistributed}/${res.distributionInsights.totalAnalyzed} perfectly spread across days).`
         : 'All schedulable periods are already placed.',
     );
     setSubView('generate');
@@ -393,6 +544,37 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
 
           <button
             type="button"
+            onClick={handleUndo}
+            disabled={historyPast.length === 0}
+            title="Undo last timetable move"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={historyFuture.length === 0}
+            title="Redo timetable move"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="move-all-unscheduled-btn"
+            onClick={() => handleStageAllToUnscheduled(perspective === 'class' ? 'class' : 'school')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+          >
+            <ArchiveRestore className="h-3.5 w-3.5" />
+            {perspective === 'class' && effectiveEntity
+              ? `Move ${effectiveEntity} to Unscheduled`
+              : 'Move All to Unscheduled'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSubView(subView === 'workload' ? 'grid' : 'workload')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
               subView === 'workload'
@@ -406,6 +588,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
 
           <button
             type="button"
+            data-testid="auto-generate-timetable-btn"
             onClick={handleAutoGenerate}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
           >
@@ -502,6 +685,29 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
               </button>
             </div>
           </div>
+
+          {lastDistribution && (
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase text-emerald-800">Perfectly Distributed</p>
+                <p className="font-mono text-lg font-extrabold text-emerald-950 mt-0.5">
+                  {lastDistribution.perfectlyDistributed}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase text-amber-800">Same-Day Repeats</p>
+                <p className="font-mono text-lg font-extrabold text-amber-950 mt-0.5">
+                  {lastDistribution.sameDayRepeats}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-[10px] font-bold uppercase text-slate-600">Class-Subjects Analyzed</p>
+                <p className="font-mono text-lg font-extrabold text-slate-900 mt-0.5">
+                  {lastDistribution.totalAnalyzed}
+                </p>
+              </div>
+            </div>
+          )}
 
           {(unscheduledLessons.length > 0 || lastDiagnostics.length > 0) && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-2">
@@ -679,7 +885,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200">
                     <th className="py-2.5 px-3 text-left font-bold text-slate-700 w-24">Day</th>
-                    {TIMETABLE_PERIOD_COLUMNS.map((col) => (
+                    {periodColumns.map((col) => (
                       <th
                         key={col.id}
                         className={`py-2 px-2 text-center border-l border-slate-200 ${
@@ -700,7 +906,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                       <td className="py-3 px-3 font-semibold text-slate-800 bg-slate-50/40">
                         {day}
                       </td>
-                      {TIMETABLE_PERIOD_COLUMNS.map((col) => {
+                      {periodColumns.map((col) => {
                         if (col.isBreak || col.isDiary) {
                           return (
                             <td
@@ -717,6 +923,22 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                         const isLocked = slot ? lockedSlotIds.includes(slot.id) : false;
                         const cellDropKey = `${day}-${periodNum}`;
                         const isSourceCell = Boolean(draggingSlotId && slot?.id === draggingSlotId);
+                        const draggingUnschedItem = draggingUnscheduledId
+                          ? unscheduledLessons.find((u) => u.id === draggingUnscheduledId)
+                          : undefined;
+                        const unschedClash =
+                          draggingUnschedItem && !slot
+                            ? checkManualPlacementClash(
+                                slots,
+                                perspective === 'class' && effectiveEntity
+                                  ? { ...draggingUnschedItem, classSection: effectiveEntity }
+                                  : draggingUnschedItem,
+                                day,
+                                periodNum,
+                              )
+                            : draggingUnschedItem && slot
+                              ? 'Drop on an open period cell to schedule this unscheduled lesson.'
+                              : null;
                         const dropEval =
                           draggingSlotId && !isSourceCell
                             ? evaluatePeriodDrop({
@@ -729,23 +951,31 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                               })
                             : null;
                         const isHovering = hoverDropKey === cellDropKey;
-                        const tdHighlight = dropEval
-                          ? dropEval.allowed
+                        const canAcceptDrop = Boolean(
+                          (dropEval && dropEval.allowed) ||
+                            (draggingUnschedItem && !slot && !unschedClash),
+                        );
+                        const hasDropConflict = Boolean(
+                          (dropEval && !dropEval.allowed) ||
+                            (draggingUnschedItem && Boolean(unschedClash)),
+                        );
+                        const tdHighlight = canAcceptDrop
+                          ? isHovering
+                            ? 'bg-emerald-100/90 ring-2 ring-inset ring-emerald-500'
+                            : 'bg-emerald-50/50'
+                          : hasDropConflict
                             ? isHovering
-                              ? 'bg-emerald-100/90 ring-2 ring-inset ring-emerald-500'
-                              : 'bg-emerald-50/50'
-                            : isHovering
                               ? 'bg-rose-100/90 ring-2 ring-inset ring-rose-500'
                               : 'bg-rose-50/40'
-                          : '';
+                            : '';
 
                         return (
                           <td
                             key={`${day}-${col.id}`}
                             onDragOver={(e) => {
-                              if (!draggingSlotId || isSourceCell) return;
+                              if ((!draggingSlotId && !draggingUnscheduledId) || isSourceCell) return;
                               e.preventDefault();
-                              e.dataTransfer.dropEffect = dropEval?.allowed ? 'move' : 'none';
+                              e.dataTransfer.dropEffect = canAcceptDrop ? 'move' : 'none';
                               if (hoverDropKey !== cellDropKey) setHoverDropKey(cellDropKey);
                             }}
                             onDragLeave={() => {
@@ -753,18 +983,30 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                             }}
                             onDrop={(e) => {
                               e.preventDefault();
-                              const srcId = e.dataTransfer.getData('text/plain') || draggingSlotId;
+                              const rawData = e.dataTransfer.getData('text/plain');
+                              if (rawData.startsWith('unsched:') || draggingUnscheduledId) {
+                                const uid = rawData.startsWith('unsched:')
+                                  ? rawData.slice('unsched:'.length)
+                                  : draggingUnscheduledId!;
+                                handleUnscheduledDropOnCell(uid, day, periodNum);
+                                return;
+                              }
+                              const srcId = rawData || draggingSlotId;
                               if (!srcId || isSourceCell) return;
                               handlePeriodDrop(srcId, day, periodNum, slot?.id || null);
                             }}
                             title={
-                              dropEval
-                                ? dropEval.allowed
-                                  ? slot
-                                    ? `Drop to swap with ${slot.subject}`
-                                    : `Drop to move to ${day} P${periodNum}`
-                                  : dropEval.conflicts[0]
-                                : undefined
+                              unschedClash
+                                ? unschedClash
+                                : draggingUnschedItem && !slot
+                                  ? `Drop to schedule ${draggingUnschedItem.subject} on ${day} P${periodNum}`
+                                  : dropEval
+                                    ? dropEval.allowed
+                                      ? slot
+                                        ? `Drop to swap with ${slot.subject}`
+                                        : `Drop to move to ${day} P${periodNum}`
+                                      : dropEval.conflicts[0]
+                                    : undefined
                             }
                             className={`border-l border-slate-200 p-1 align-top h-16 transition-colors ${tdHighlight}`}
                           >
@@ -832,27 +1074,57 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
             </div>
           </div>
 
-          {/* Bottom Unscheduled Lessons Tray (Reference Screenshot 065054) */}
-          <div className="rounded-xl border border-slate-200 bg-slate-100/80 p-4 space-y-3">
+          {/* Bottom Unscheduled Lessons Pool (Bidirectional Drag & Drop Zone) */}
+          <div
+            data-testid="unscheduled-lessons-pool"
+            onDragOver={(e) => {
+              if (!draggingSlotId) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (!trayDropActive) setTrayDropActive(true);
+            }}
+            onDragLeave={() => setTrayDropActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              const srcId = e.dataTransfer.getData('text/plain') || draggingSlotId;
+              if (srcId && !srcId.startsWith('unsched:')) {
+                handleUnscheduleSlotById(srcId);
+              }
+              setTrayDropActive(false);
+            }}
+            className={`rounded-xl border p-4 space-y-3 transition-colors ${
+              trayDropActive
+                ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300'
+                : 'border-slate-200 bg-slate-100/80'
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-display text-sm font-bold text-slate-900">
-                  Unscheduled Lessons ({unscheduledLessons.length})
+                  Unscheduled Lessons Pool ({unscheduledLessons.length} cards · {workload.totalPeriodsUnscheduled} periods)
                 </h3>
-                {selectedUnscheduledId && (
-                  <span className="text-xs font-semibold text-indigo-700">
-                    Click any open period cell above to place this lesson
-                  </span>
-                )}
+                <span className="text-[11px] text-slate-600">
+                  Drag cards up onto the grid, drag scheduled lessons here to unschedule, or click <strong>Auto Generate</strong>.
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAddLesson((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Lesson
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleStageAllToUnscheduled('school')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                >
+                  <ArchiveRestore className="h-3.5 w-3.5" />
+                  Stage All School Lessons
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddLesson((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Lesson
+                </button>
+              </div>
             </div>
 
             {showAddLesson && (
@@ -915,15 +1187,28 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                     <button
                       key={item.id}
                       type="button"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', `unsched:${item.id}`);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggingUnscheduledId(item.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingUnscheduledId(null);
+                        setHoverDropKey(null);
+                      }}
                       onClick={() =>
                         setSelectedUnscheduledId(isSelected ? null : item.id)
                       }
-                      className={`rounded-lg px-3 py-2 text-left min-w-[140px] transition-all ${subjectColorClass(item.subject)} ${
+                      className={`rounded-lg px-3 py-2 text-left min-w-[148px] transition-all cursor-grab active:cursor-grabbing ${subjectColorClass(item.subject)} ${
                         isSelected ? 'ring-2 ring-offset-2 ring-indigo-600' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-xs">{item.subject}</span>
+                        <span className="font-bold text-xs flex items-center gap-1">
+                          <GripVertical className="h-3 w-3 opacity-75" />
+                          {item.subject}
+                        </span>
                         <span className="rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-mono font-bold">
                           {item.periodsRemaining}P
                         </span>

@@ -1,4 +1,5 @@
 import type { WorkspaceData, WorkspaceTab } from '../types/workspace';
+import { teacherMatchesSlot } from './academicOperationsEngine.ts';
 
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 
@@ -135,6 +136,51 @@ export function buildUnifiedWorkspaceAlerts(params: {
   const visibleStudentIds = new Set(data.students.map((s) => s.id));
   const alerts: UnifiedWorkspaceAlert[] = [];
 
+  // Strict class-teacher + taught-classes scoping for teachers (zero irrelevant school-wide noise)
+  const normCls = (c?: string | null) => (c || '').trim().toLowerCase().replace(/^class\s*/i, '');
+  const teacherClassTeacherNorm = isTeacher ? normCls(data.user.classTeacherOf) : '';
+  const teacherAllowedClassNorms = new Set<string>();
+  const teacherClassSubjects = new Map<string, Set<string>>();
+  if (isTeacher) {
+    if (teacherClassTeacherNorm) teacherAllowedClassNorms.add(teacherClassTeacherNorm);
+    for (const slot of data.timetable || []) {
+      if (teacherMatchesSlot(slot.teacherName, data.user.name)) {
+        const cn = normCls(slot.classSection);
+        if (cn) {
+          teacherAllowedClassNorms.add(cn);
+          if (!teacherClassSubjects.has(cn)) teacherClassSubjects.set(cn, new Set());
+          if (slot.subject) teacherClassSubjects.get(cn)!.add(slot.subject.trim().toLowerCase());
+        }
+      }
+    }
+  }
+  const studentClassById = new Map(data.students.map((s) => [s.id, normCls(s.classSection)]));
+  const teacherOwnsStudentAlert = (studentId?: string, classSection?: string, subject?: string): boolean => {
+    if (!isTeacher) return true;
+    if (teacherAllowedClassNorms.size === 0) return false;
+    const cn = normCls(classSection) || (studentId ? studentClassById.get(studentId) || '' : '');
+    if (!cn) return false;
+    // Class Teacher always receives every alert for her homeroom class
+    if (teacherClassTeacherNorm && cn === teacherClassTeacherNorm) return true;
+    // Subject teachers receive alerts for classes/subjects they teach
+    if (!teacherAllowedClassNorms.has(cn)) return false;
+    if (subject) {
+      const taughtSubs = teacherClassSubjects.get(cn);
+      if (taughtSubs && taughtSubs.size > 0) {
+        const subLower = subject.trim().toLowerCase();
+        return Array.from(taughtSubs).some((t) => subLower.includes(t) || t.includes(subLower));
+      }
+    }
+    return true;
+  };
+  const teacherNameLower = (data.user.name || '').trim().toLowerCase();
+  const isMyTeacherName = (name?: string | null) => {
+    if (!isTeacher) return true;
+    const n = (name || '').trim().toLowerCase();
+    if (!n || !teacherNameLower) return false;
+    return n === teacherNameLower || n.includes(teacherNameLower) || teacherNameLower.includes(n);
+  };
+
   const canSeeTab = (tab: WorkspaceTab): boolean => allowedTabIds.has(tab);
 
   const isLocallyAcked = (id: string): boolean => locallyAcknowledgedIds.has(id);
@@ -143,6 +189,7 @@ export function buildUnifiedWorkspaceAlerts(params: {
   if (!isAccountant && !isTransport) {
     for (const risk of data.absenceTargetRiskAlerts || []) {
       if (isFamily && !visibleStudentIds.has(risk.studentId)) continue;
+      if (isTeacher && !teacherOwnsStudentAlert(risk.studentId, risk.classSection)) continue;
       const acknowledged = isFamily
         ? risk.acknowledgedByParent || risk.status === 'Acknowledged'
         : risk.acknowledgedByManagement || risk.status === 'Acknowledged';
@@ -221,6 +268,7 @@ export function buildUnifiedWorkspaceAlerts(params: {
   if (!isAccountant && !isTransport) {
     for (const nb of data.notebookNotifications || []) {
       if (isFamily && !visibleStudentIds.has(nb.studentId)) continue;
+      if (isTeacher && !teacherOwnsStudentAlert(nb.studentId, nb.classSection, nb.subject)) continue;
       const resolvedByStatus = nb.status === 'Resolved';
       const readForViewer = isStudent
         ? nb.readByStudent
@@ -271,6 +319,7 @@ export function buildUnifiedWorkspaceAlerts(params: {
   if (isStaff && !isAccountant && !isTransport && (canSeeTab('remedials') || canSeeTab('students'))) {
     for (const rev of data.developmentReviews || []) {
       if (rev.status !== 'Pending') continue;
+      if (isTeacher && !teacherOwnsStudentAlert(rev.studentId, rev.classSection, rev.subject)) continue;
       const id = `dev-review:${rev.id}`;
       const resolved = isLocallyAcked(id);
       alerts.push({
@@ -436,6 +485,13 @@ export function buildUnifiedWorkspaceAlerts(params: {
     for (const pass of data.gatePasses || []) {
       if (pass.status !== 'Pending Approval') continue;
       if (isFamily && pass.studentId && !visibleStudentIds.has(pass.studentId)) continue;
+      if (isTeacher) {
+        if (pass.subjectType === 'Student Early Exit') {
+          if (!teacherOwnsStudentAlert(pass.studentId, pass.classSection)) continue;
+        } else if (!isMyTeacherName(pass.staffName) && !isMyTeacherName(pass.requestedByName)) {
+          continue;
+        }
+      }
       const id = `gate-pass:${pass.id}`;
       const resolved = isLocallyAcked(id);
       const subjectLabel =
@@ -499,6 +555,7 @@ export function buildUnifiedWorkspaceAlerts(params: {
     for (const complaint of data.parentComplaints || []) {
       if (complaint.status === 'Resolved') continue;
       if (isFamily && !visibleStudentIds.has(complaint.studentId)) continue;
+      if (isTeacher && !teacherOwnsStudentAlert(complaint.studentId, complaint.classSection)) continue;
       const id = `complaint:${complaint.id}`;
       const resolved = isLocallyAcked(id);
       const severity: AlertSeverity =
@@ -528,9 +585,12 @@ export function buildUnifiedWorkspaceAlerts(params: {
     }
   }
 
-  if (isStaff && !isAccountant && canSeeTab('events')) {
+  if (isStaff && !isAccountant && (canSeeTab('events') || canSeeTab('academic_calendar'))) {
     for (const issue of data.eventTeacherIssues || []) {
       if (issue.status === 'Resolved') continue;
+      if (isTeacher && !isMyTeacherName(issue.teacherName) && !isMyTeacherName(issue.assignedCoordinatorName)) {
+        continue;
+      }
       const id = `event-issue:${issue.id}`;
       const resolved = isLocallyAcked(id);
       alerts.push({
@@ -542,9 +602,9 @@ export function buildUnifiedWorkspaceAlerts(params: {
         severity: issue.severity === 'Urgent' ? 'critical' : 'warning',
         timestamp: issue.createdAt || referenceDateIso,
         dateLabel: formatShortDate(issue.createdAt),
-        targetTab: 'events',
+        targetTab: canSeeTab('academic_calendar') ? 'academic_calendar' : 'events',
         entityLabel: `Raised by ${issue.teacherName}`,
-        actionLabel: 'Open Events Desk',
+        actionLabel: 'Open Events & Calendar',
         isUnread: !resolved,
         isResolved: resolved,
         acknowledgeSource: 'local',

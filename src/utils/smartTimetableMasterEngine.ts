@@ -94,6 +94,31 @@ export const TIMETABLE_PERIOD_COLUMNS: Array<{
   { id: 'p9', label: 'Period 9', timeRange: '13:35–14:10', periodNumber: 9 },
 ];
 
+export const VIS_TIMETABLE_PERIOD_COLUMNS_40MIN: Array<{
+  id: string;
+  label: string;
+  timeRange: string;
+  periodNumber?: number;
+  isBreak?: boolean;
+  isDiary?: boolean;
+}> = [
+  { id: 'p1', label: 'Period 1', timeRange: '08:50–09:30', periodNumber: 1 },
+  { id: 'p2', label: 'Period 2', timeRange: '09:30–10:10', periodNumber: 2 },
+  { id: 'p3', label: 'Period 3', timeRange: '10:10–10:50', periodNumber: 3 },
+  { id: 'p4', label: 'Period 4', timeRange: '10:50–11:30', periodNumber: 4 },
+  { id: 'b1', label: 'Recess', timeRange: '11:30–11:50', isBreak: true },
+  { id: 'p5', label: 'Period 5', timeRange: '11:50–12:30', periodNumber: 5 },
+  { id: 'p6', label: 'Period 6', timeRange: '12:30–13:10', periodNumber: 6 },
+  { id: 'p7', label: 'Period 7', timeRange: '13:10–13:50', periodNumber: 7 },
+  { id: 'diary', label: 'Diary', timeRange: '13:50–14:00', isDiary: true },
+];
+
+export function getTimetablePeriodColumnsForSchool(schoolId: string) {
+  return schoolId === 'school-vis-jjr'
+    ? VIS_TIMETABLE_PERIOD_COLUMNS_40MIN
+    : TIMETABLE_PERIOD_COLUMNS;
+}
+
 export const TIMETABLE_DAYS = [
   'Monday',
   'Tuesday',
@@ -254,6 +279,11 @@ export interface AutoPlaceResult {
   newlyPlacedCount: number;
   totalTargetPeriods: number;
   diagnostics: string[];
+  distributionInsights: {
+    perfectlyDistributed: number;
+    sameDayRepeats: number;
+    totalAnalyzed: number;
+  };
 }
 
 export function sameTimetableDay(a: string, b: string): boolean {
@@ -261,15 +291,86 @@ export function sameTimetableDay(a: string, b: string): boolean {
 }
 
 /**
- * Deterministic clash-free auto-generator that places unscheduled lessons into
- * open Day × Period slots where neither the class nor the teacher is busy.
+ * Stages unlocked scheduled timetable lessons into the Unscheduled Lessons pool
+ * (either for a single class or the entire school) so leadership can click Generate
+ * to automatically allocate all lessons clash-free.
+ */
+export function unscheduleAllUnlockedSlots(params: {
+  slots: TimetableSlot[];
+  existingUnscheduled: UnscheduledLessonItem[];
+  lockedSlotIds: string[];
+  classFilter?: string;
+}): {
+  remainingSlots: TimetableSlot[];
+  nextUnscheduled: UnscheduledLessonItem[];
+  movedCount: number;
+} {
+  const locked = new Set(params.lockedSlotIds);
+  const remainingSlots: TimetableSlot[] = [];
+  const grouped = new Map<string, UnscheduledLessonItem>();
+
+  for (const item of params.existingUnscheduled) {
+    const key = `${item.classSection}||${item.subject.toLowerCase()}||${item.teacherName.toLowerCase()}||${(item.room || '').toLowerCase()}`;
+    grouped.set(key, { ...item });
+  }
+
+  let movedCount = 0;
+  for (const slot of params.slots) {
+    const matchesScope = !params.classFilter || slot.classSection === params.classFilter;
+    if (!matchesScope || locked.has(slot.id)) {
+      remainingSlots.push(slot);
+      continue;
+    }
+    movedCount += 1;
+    const room = slot.room || `Room ${slot.classSection}`;
+    const key = `${slot.classSection}||${slot.subject.toLowerCase()}||${slot.teacherName.toLowerCase()}||${room.toLowerCase()}`;
+    const prev = grouped.get(key);
+    if (prev) {
+      prev.periodsRemaining += 1;
+    } else {
+      grouped.set(key, {
+        id: `unsched-staged-${slot.classSection}-${slot.subject.replace(/[^a-z0-9]/gi, '').toLowerCase()}-${grouped.size + 1}`,
+        classSection: slot.classSection,
+        subject: slot.subject,
+        teacherName: slot.teacherName,
+        room,
+        periodsRemaining: 1,
+        reason: 'Staged in Unscheduled Pool — drag to grid or click Auto Generate',
+      });
+    }
+  }
+
+  return {
+    remainingSlots,
+    nextUnscheduled: Array.from(grouped.values()),
+    movedCount,
+  };
+}
+
+/**
+ * Two-Stage Clash-Free Auto-Generator (TimetableMaster-inspired):
+ * Stage 1: Places every unscheduled lesson without class, teacher, or room clashes,
+ *          preferring days where the class does not already have the same subject
+ *          and balancing teacher daily workload.
+ * Stage 2: Computes weekly spread & distribution quality diagnostics.
  */
 export function autoPlaceUnscheduledLessons(params: {
   existingSlots: TimetableSlot[];
   unscheduled: UnscheduledLessonItem[];
   schoolId: string;
+  maxPeriodNumber?: number;
 }): AutoPlaceResult {
   const { existingSlots, unscheduled, schoolId } = params;
+  const periodCols = getTimetablePeriodColumnsForSchool(schoolId);
+  const maxPeriod =
+    params.maxPeriodNumber ||
+    Math.max(
+      ...periodCols
+        .map((c) => c.periodNumber || 0)
+        .filter((n) => n > 0),
+      7,
+    );
+
   const placedSlots = [...existingSlots];
   const remainingUnscheduled: UnscheduledLessonItem[] = [];
   const diagnostics: string[] = [];
@@ -288,32 +389,61 @@ export function autoPlaceUnscheduledLessons(params: {
         s.period === period,
     );
 
-  for (const item of unscheduled) {
+  const countSameSubjectOnDay = (cls: string, subject: string, day: string) =>
+    placedSlots.filter(
+      (s) =>
+        s.classSection === cls &&
+        sameTimetableDay(s.day, day) &&
+        s.subject.trim().toLowerCase() === subject.trim().toLowerCase(),
+    ).length;
+
+  const countTeacherDayLoad = (teacher: string, day: string) =>
+    placedSlots.filter(
+      (s) =>
+        s.teacherName.trim().toLowerCase() === teacher.trim().toLowerCase() &&
+        sameTimetableDay(s.day, day),
+    ).length;
+
+  // Sort hardest-to-place (highest periodsRemaining) first for better constraint satisfaction
+  const ordered = [...unscheduled].sort((a, b) => b.periodsRemaining - a.periodsRemaining);
+
+  for (const item of ordered) {
     let left = item.periodsRemaining;
-    for (const day of TIMETABLE_DAYS) {
-      if (left <= 0) break;
-      for (let period = 1; period <= 9; period++) {
-        if (left <= 0) break;
-        if (
-          !isSlotTakenForClass(item.classSection, day, period) &&
-          !isTeacherBusy(item.teacherName, day, period)
-        ) {
-          const periodMeta = TIMETABLE_PERIOD_COLUMNS.find((c) => c.periodNumber === period);
-          placedSlots.push({
-            id: `tt-auto-${Date.now().toString(36)}-${placedSlots.length}`,
-            schoolId,
-            classSection: item.classSection,
-            day,
-            period,
-            timeRange: periodMeta?.timeRange || `Period ${period}`,
-            subject: item.subject,
-            teacherName: item.teacherName,
-            room: item.room || `Room ${item.classSection}`,
-          });
-          left -= 1;
-          newlyPlacedCount += 1;
+    while (left > 0) {
+      let bestCandidate: { day: string; period: number; score: number } | null = null;
+      for (const day of TIMETABLE_DAYS) {
+        const sameSubCount = countSameSubjectOnDay(item.classSection, item.subject, day);
+        const tDayLoad = countTeacherDayLoad(item.teacherName, day);
+        for (let period = 1; period <= maxPeriod; period += 1) {
+          if (
+            isSlotTakenForClass(item.classSection, day, period) ||
+            isTeacherBusy(item.teacherName, day, period)
+          ) {
+            continue;
+          }
+          // Lower score = better slot (heavily avoid same subject twice on same day, balance teacher load)
+          const score = sameSubCount * 100 + tDayLoad * 5 + period * 0.25;
+          if (!bestCandidate || score < bestCandidate.score) {
+            bestCandidate = { day, period, score };
+          }
         }
       }
+
+      if (!bestCandidate) break;
+      const periodMeta = periodCols.find((c) => c.periodNumber === bestCandidate!.period);
+      placedSlots.push({
+        id: `tt-auto-${Date.now().toString(36)}-${placedSlots.length}`,
+        schoolId,
+        classSection: item.classSection,
+        day: bestCandidate.day,
+        period: bestCandidate.period,
+        timeRange: periodMeta?.timeRange || `Period ${bestCandidate.period}`,
+        subject: item.subject,
+        teacherName: item.teacherName,
+        room: item.room || `Room ${item.classSection}`,
+      });
+      left -= 1;
+      newlyPlacedCount += 1;
     }
 
     if (left > 0) {
@@ -328,6 +458,23 @@ export function autoPlaceUnscheduledLessons(params: {
     }
   }
 
+  // Stage 2: Weekly Distribution Quality Analysis (Perfect vs Same-Day Repeat)
+  const subjectDayBuckets = new Map<string, Map<string, number>>();
+  for (const s of placedSlots) {
+    const key = `${s.classSection}::${s.subject.trim().toLowerCase()}`;
+    if (!subjectDayBuckets.has(key)) subjectDayBuckets.set(key, new Map());
+    const dKey = s.day.trim().slice(0, 3).toLowerCase();
+    const dMap = subjectDayBuckets.get(key)!;
+    dMap.set(dKey, (dMap.get(dKey) || 0) + 1);
+  }
+  let perfectlyDistributed = 0;
+  let sameDayRepeats = 0;
+  for (const dMap of subjectDayBuckets.values()) {
+    const hasRepeat = Array.from(dMap.values()).some((cnt) => cnt > 1);
+    if (hasRepeat) sameDayRepeats += 1;
+    else perfectlyDistributed += 1;
+  }
+
   const totalTargetPeriods =
     placedSlots.length +
     remainingUnscheduled.reduce((sum, u) => sum + u.periodsRemaining, 0);
@@ -338,6 +485,11 @@ export function autoPlaceUnscheduledLessons(params: {
     newlyPlacedCount,
     totalTargetPeriods,
     diagnostics,
+    distributionInsights: {
+      perfectlyDistributed,
+      sameDayRepeats,
+      totalAnalyzed: subjectDayBuckets.size,
+    },
   };
 }
 

@@ -34,8 +34,7 @@ const RESOURCE_CATEGORIES: ResourceCategory[] = [
 ];
 
 type AcademicsTab =
-  | 'learning_portal'
-  | 'study_game'
+  | 'learn_play_studio'
   | 'interactive_lab'
   | 'hub'
   | 'presentations'
@@ -44,6 +43,8 @@ type AcademicsTab =
   | 'school'
   | 'drive'
   | 'register';
+
+type LearnPlayMode = 'chapters' | 'quick_revise';
 
 export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
   data,
@@ -60,13 +61,25 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
   const driveTotalFiles = drivePacks.reduce((s, p) => s + p.totalFiles, 0);
   const redesignedDeckCount = (data.redesignedDecks || []).length;
 
+  const mapInitialToTab = (
+    sub?: AcademicsModuleProps['initialSubTab'],
+  ): AcademicsTab => {
+    if (!sub || sub === 'learning_portal' || sub === 'study_game') return 'learn_play_studio';
+    return sub;
+  };
+
   const [viewTab, setViewTab] = useState<AcademicsTab>(
-    initialSubTabNonce > 0 && initialSubTab ? initialSubTab : 'learning_portal',
+    initialSubTabNonce > 0 && initialSubTab ? mapInitialToTab(initialSubTab) : 'learn_play_studio',
+  );
+  const [learnPlayMode, setLearnPlayMode] = useState<LearnPlayMode>(
+    initialSubTab === 'study_game' ? 'quick_revise' : 'chapters',
   );
 
   useEffect(() => {
     if (initialSubTabNonce > 0 && initialSubTab) {
-      setViewTab(initialSubTab);
+      setViewTab(mapInitialToTab(initialSubTab));
+      if (initialSubTab === 'study_game') setLearnPlayMode('quick_revise');
+      else if (initialSubTab === 'learning_portal') setLearnPlayMode('chapters');
     }
   }, [initialSubTab, initialSubTabNonce]);
   const [requestedClassKey, setRequestedClassKey] = useState<string | null>(null);
@@ -203,12 +216,11 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
 
   const effectiveTab: AcademicsTab = (() => {
     if (viewTab === 'interactive_lab' && !canUseInteractiveLab) {
-      return 'study_game';
+      return 'learn_play_studio';
     }
     if (isParentOrStudent) {
       if (
-        viewTab === 'learning_portal' ||
-        viewTab === 'study_game' ||
+        viewTab === 'learn_play_studio' ||
         viewTab === 'interactive_lab' ||
         viewTab === 'hub' ||
         viewTab === 'timetable' ||
@@ -216,7 +228,7 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
       ) {
         return viewTab;
       }
-      return 'learning_portal';
+      return 'learn_play_studio';
     }
     return viewTab;
   })();
@@ -261,29 +273,16 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
         <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5D7C3] bg-[#F3E6D8]/75 p-1">
           <button
             type="button"
-            onClick={() => setViewTab('learning_portal')}
-            data-testid="academics-tab-learning-portal"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              effectiveTab === 'learning_portal'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'text-[#142B46] hover:bg-white/80'
-            }`}
-          >
-            <BookOpenCheck className="h-3.5 w-3.5 text-amber-300" />
-            Learning Portal (127 Chapters)
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewTab('study_game')}
-            data-testid="academics-tab-chapter-mastery"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              effectiveTab === 'study_game'
+            onClick={() => setViewTab('learn_play_studio')}
+            data-testid="academics-tab-learn-play-studio"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              effectiveTab === 'learn_play_studio'
                 ? 'bg-[#142B46] text-[#FAF4EC] shadow-xs'
                 : 'text-[#142B46] hover:bg-white/80'
             }`}
           >
-            <Gamepad2 className="h-3.5 w-3.5 text-[#D6B66D]" />
-            Quick Revise Games
+            <BookOpenCheck className="h-3.5 w-3.5 text-[#D6B66D]" />
+            Learn &amp; Play Studio (Chapters + Quick Revise)
           </button>
           {canUseInteractiveLab && (
             <button
@@ -389,20 +388,63 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
         </div>
       </div>
 
-      {effectiveTab === 'learning_portal' ? (
-        <LearningPortalModule data={data} token={token} embedded />
-      ) : effectiveTab === 'study_game' ? (
-        <ChapterStudyGameWorkspace
-          board={data.activeSchool.board}
-          userId={data.user.id}
-          userRole={data.user.role}
-          token={token}
-          studentName={activeLearnerName}
-          defaultClassLabel={defaultStudentClassLabel}
-          subjectSpecialty={data.user.subjectSpecialty}
-          registerRows={registerRows}
-          schoolResources={data.resources}
-        />
+      {effectiveTab === 'learn_play_studio' ? (
+        <div className="space-y-4" data-testid="learn-play-studio-unified">
+          <div className="rounded-2xl border border-[#E5D7C3] bg-gradient-to-r from-[#142B46] to-[#1E3B5C] px-4 py-3 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#D6B66D]">
+                Unified Study &amp; Active Recall Studio
+              </p>
+              <p className="text-xs text-[#E5D7C3] mt-0.5">
+                Study interactive chapters, 3D visuals &amp; syllabus notes, then jump straight into Quick Revise games and rapid concept sprints.
+              </p>
+            </div>
+            <div className="inline-flex rounded-xl bg-white/10 p-1 border border-white/15 shrink-0">
+              <button
+                type="button"
+                data-testid="learn-play-mode-chapters"
+                onClick={() => setLearnPlayMode('chapters')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  learnPlayMode === 'chapters'
+                    ? 'bg-emerald-500 text-white shadow-xs'
+                    : 'text-[#E5D7C3] hover:text-white'
+                }`}
+              >
+                <BookOpenCheck className="h-3.5 w-3.5" />
+                Chapter Explorer (127 Chapters)
+              </button>
+              <button
+                type="button"
+                data-testid="learn-play-mode-quick-revise"
+                onClick={() => setLearnPlayMode('quick_revise')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  learnPlayMode === 'quick_revise'
+                    ? 'bg-[#D6B66D] text-[#142B46] shadow-xs'
+                    : 'text-[#E5D7C3] hover:text-white'
+                }`}
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                Quick Revise Arena
+              </button>
+            </div>
+          </div>
+
+          {learnPlayMode === 'chapters' ? (
+            <LearningPortalModule data={data} token={token} embedded />
+          ) : (
+            <ChapterStudyGameWorkspace
+              board={data.activeSchool.board}
+              userId={data.user.id}
+              userRole={data.user.role}
+              token={token}
+              studentName={activeLearnerName}
+              defaultClassLabel={defaultStudentClassLabel}
+              subjectSpecialty={data.user.subjectSpecialty}
+              registerRows={registerRows}
+              schoolResources={data.resources}
+            />
+          )}
+        </div>
       ) : effectiveTab === 'interactive_lab' && canUseInteractiveLab ? (
         <InteractiveLearningModule
           data={data}

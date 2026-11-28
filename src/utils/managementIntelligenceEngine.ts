@@ -232,10 +232,13 @@ export function computeSchoolSetupChecklist(data: WorkspaceData): SchoolSetupChe
     },
     {
       id: 'setup-fees',
-      label: 'Fee Structure & Complaint Desk Operational',
-      completed: data.feeTransactions.length > 0 && (data.parentComplaints?.length ?? 0) > 0,
-      detail: `${data.feeTransactions.length} fee ledgers · ${(data.parentComplaints || []).length} complaint records`,
-      targetTab: 'operations',
+      label: 'Fee Structure & Finance 360° Ledger Operational',
+      completed:
+        (data.feeAccounts?.length ?? 0) > 0 ||
+        (data.feeStructure?.length ?? 0) > 0 ||
+        data.feeTransactions.length > 0,
+      detail: `${data.feeAccounts?.length || data.feeTransactions.length} fee ledgers · ${(data.parentComplaints || []).length} open complaints`,
+      targetTab: 'finance',
     },
   ];
 

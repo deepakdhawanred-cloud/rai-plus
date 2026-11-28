@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   GitMerge,
   Globe,
+  Grid3x3,
   HeartHandshake,
   IndianRupee,
   KeyRound,
@@ -36,6 +37,7 @@ import {
   ShieldCheck,
   Sliders,
   Stethoscope,
+  Target,
   UserCheck,
   Users,
   WalletCards,
@@ -126,9 +128,6 @@ const ClinicalCareCenterModule = lazy(() =>
 const TransportManagementModule = lazy(() =>
   import('./modules/TransportManagementModule').then((m) => ({ default: m.TransportManagementModule })),
 );
-const SchoolEventsModule = lazy(() =>
-  import('./modules/SchoolEventsModule').then((m) => ({ default: m.SchoolEventsModule })),
-);
 const MarksReportCardModule = lazy(() =>
   import('./modules/MarksReportCardModule').then((m) => ({ default: m.MarksReportCardModule })),
 );
@@ -156,6 +155,16 @@ const InventoryAssetModule = lazy(() =>
 const StudentDocsAndOnboardingModule = lazy(() =>
   import('./modules/StudentDocsAndOnboardingModule').then((m) => ({
     default: m.StudentDocsAndOnboardingModule,
+  })),
+);
+const ClassSeatingPlanModule = lazy(() =>
+  import('./modules/ClassSeatingPlanModule').then((m) => ({
+    default: m.ClassSeatingPlanModule,
+  })),
+);
+const BoardPreboardPlannerModule = lazy(() =>
+  import('./modules/BoardPreboardPlannerModule').then((m) => ({
+    default: m.BoardPreboardPlannerModule,
   })),
 );
 import {
@@ -344,7 +353,7 @@ const NAV_ITEMS: Array<{
   },
   {
     id: 'academics',
-    label: 'Class Learning Hub',
+    label: 'Learn & Play Studio',
     section: 'Daily Desk',
     icon: BookOpen,
     roles: [
@@ -355,6 +364,20 @@ const NAV_ITEMS: Array<{
       'parent',
       'student',
     ],
+  },
+  {
+    id: 'board_preboard_plan',
+    label: '10th & 12th Pre-Boards',
+    section: 'Daily Desk',
+    icon: Target,
+    roles: ['school_admin', 'principal', 'coordinator', 'teacher', 'student', 'parent'],
+  },
+  {
+    id: 'seating_plan',
+    label: 'Visual Seating Plan',
+    section: 'Daily Desk',
+    icon: Grid3x3,
+    roles: ['school_admin', 'principal', 'coordinator', 'teacher', 'counsellor'],
   },
   {
     id: 'students',
@@ -373,20 +396,6 @@ const NAV_ITEMS: Array<{
       'slp',
       'audiologist',
       'special_educator',
-    ],
-  },
-  {
-    id: 'events',
-    label: 'Events & Calendar',
-    section: 'Daily Desk',
-    icon: Calendar,
-    roles: [
-      'school_admin',
-      'principal',
-      'coordinator',
-      'teacher',
-      'parent',
-      'student',
     ],
   },
   {
@@ -2018,11 +2027,11 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                 type="button"
                 data-testid="header-school-website-btn"
                 onClick={() => setWebsiteCmsOpen(true)}
-                title="View & customize your school's official public website"
-                className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-[#D6B66D]/70 bg-[#FAF4EC] px-2.5 py-1.5 text-xs font-bold text-[#142B46] hover:bg-[#f3e6d3] transition-colors whitespace-nowrap shrink-0"
+                title="Manage daily updates, photo gallery, leadership portraits & public school website"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6B66D]/70 bg-[#FAF4EC] px-2.5 py-1.5 text-xs font-bold text-[#142B46] hover:bg-[#f3e6d3] transition-colors whitespace-nowrap shrink-0"
               >
                 <Globe className="h-3.5 w-3.5 text-[#937024]" />
-                <span>School Website</span>
+                <span>Website &amp; Gallery</span>
               </button>
             )}
 
@@ -2164,8 +2173,20 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               {activeTab === 'control_room' && (
                 <SchoolControlRoomModule data={data} token={token} onRefresh={onRefresh} />
               )}
-              {activeTab === 'academic_calendar' && (
-                <SmartAcademicCalendarModule data={data} token={token} onRefresh={onRefresh} />
+              {(activeTab === 'academic_calendar' || activeTab === 'events') && (
+                <SmartAcademicCalendarModule
+                  data={data}
+                  token={token}
+                  onRefresh={onRefresh}
+                  initialSubTab={activeTab === 'events' ? 'school_events' : 'calendar'}
+                  initialSubTabNonce={activeTab === 'events' ? 1 : 0}
+                />
+              )}
+              {activeTab === 'seating_plan' && (
+                <ClassSeatingPlanModule data={data} token={token} />
+              )}
+              {activeTab === 'board_preboard_plan' && (
+                <BoardPreboardPlannerModule data={data} token={token} />
               )}
               {activeTab === 'inventory_assets' && (
                 <InventoryAssetModule data={data} token={token} onRefresh={onRefresh} />
@@ -2307,9 +2328,6 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'families' && (
                 <FamilyManagementModule data={data} token={token} onRefresh={onRefresh} />
-              )}
-              {activeTab === 'events' && (
-                <SchoolEventsModule data={data} token={token} onRefresh={onRefresh} />
               )}
               {activeTab === 'transport' && (
                 <TransportManagementModule data={data} token={token} onRefresh={onRefresh} />

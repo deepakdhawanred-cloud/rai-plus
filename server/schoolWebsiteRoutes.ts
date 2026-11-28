@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Express, Request, Response, NextFunction } from 'express';
 import type { UserAccount, UserRole } from '../src/types';
 import type {
@@ -248,8 +250,15 @@ export function registerSchoolWebsiteRoutes(app: Express, deps: RouteDeps) {
           ? patch.pendingAdminVerification.slice(0, 20)
           : existing.pendingAdminVerification,
         gallery: Array.isArray(patch.gallery) && patch.gallery.length > 0
-          ? patch.gallery.slice(0, 32)
+          ? patch.gallery.slice(0, 48)
           : existing.gallery,
+        dailyUpdates: Array.isArray(patch.dailyUpdates)
+          ? patch.dailyUpdates.slice(0, 60)
+          : existing.dailyUpdates || [],
+        heroImageUrl:
+          typeof patch.heroImageUrl === 'string' && patch.heroImageUrl.trim()
+            ? patch.heroImageUrl.trim()
+            : existing.heroImageUrl,
         contact: patch.contact
           ? {
               ...existing.contact,
@@ -269,11 +278,69 @@ export function registerSchoolWebsiteRoutes(app: Express, deps: RouteDeps) {
           action: 'UPDATE_SCHOOL_WEBSITE',
           entityType: 'SchoolWebsiteProfile',
           entityId: targetSchoolId,
-          detail: `Updated public school website (/school/${updated.slug}).`,
+          detail: `Updated public school website (/school/${updated.slug}) · Gallery: ${updated.gallery.length} photos · Daily Updates: ${(updated.dailyUpdates || []).length}.`,
         });
       }
       saveDb();
       res.json({ profile: updated });
+    },
+  );
+
+  // Authenticated: Direct Image Upload for School Website Gallery, Leadership Portraits, Hero Banner, and Daily Updates
+  // Strictly limited to Top Management (Principal, Vice Principal, Deputy Director, Chairman, Director, School Admin, Super Admin)
+  app.post(
+    '/api/school-website/upload-photo',
+    requireAuth,
+    requireRoles(['super_admin', 'school_admin', 'principal']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      const targetSchoolId = req.activeSchoolId || req.user?.schoolId || db.schools[0]?.id;
+      if (!targetSchoolId) {
+        res.status(400).json({ error: 'No active school tenant found.' });
+        return;
+      }
+
+      const { dataUrl, fileName } = (req.body || {}) as { dataUrl?: string; fileName?: string };
+      if (!dataUrl || typeof dataUrl !== 'string') {
+        res.status(400).json({ error: 'Provide a valid image dataUrl.' });
+        return;
+      }
+
+      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        res.status(400).json({ error: 'Only PNG, JPG, or WEBP images are supported.' });
+        return;
+      }
+
+      const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 4 * 1024 * 1024) {
+        res.status(413).json({ error: 'Image size must be 4 MB or smaller.' });
+        return;
+      }
+
+      const safeSchool = targetSchoolId.replace(/[^a-z0-9-]/gi, '');
+      const safeStem = String(fileName || 'photo')
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^a-z0-9-_]/gi, '-')
+        .slice(0, 32) || 'photo';
+      const outName = `${safeSchool}-${safeStem}-${Date.now()}.${ext}`;
+      const uploadDir = path.resolve(process.cwd(), 'public', 'assets', 'schools', 'uploads');
+      fs.mkdirSync(uploadDir, { recursive: true });
+      fs.writeFileSync(path.join(uploadDir, outName), buffer);
+
+      const url = `/assets/schools/uploads/${outName}`;
+      if (req.user) {
+        appendAuditLog({
+          schoolId: targetSchoolId,
+          actor: req.user,
+          action: 'UPLOAD_SCHOOL_WEBSITE_PHOTO',
+          entityType: 'SchoolWebsitePhoto',
+          entityId: outName,
+          detail: `Uploaded school website photo ${url}.`,
+        });
+      }
+      res.status(201).json({ url, fileName: outName });
     },
   );
 }

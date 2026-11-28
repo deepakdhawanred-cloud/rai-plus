@@ -20,6 +20,31 @@ const FreeCareerIntelligenceWorkspace = lazy(() =>
     default: m.FreeCareerIntelligenceWorkspace,
   })),
 );
+const StudyIqPublicPage = lazy(() =>
+  import('./components/public/StudyIqPublicPage').then((m) => ({
+    default: m.StudyIqPublicPage,
+  })),
+);
+
+function parseStudyPlannerRoute(pathname: string): {
+  active: boolean;
+  examSlug: string | null;
+  parentShareCode: string | null;
+} {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean.toLowerCase() === '/study-planner') {
+    return { active: true, examSlug: null, parentShareCode: null };
+  }
+  const parentMatch = clean.match(/^\/study-planner\/parent\/([^/?#]+)$/i);
+  if (parentMatch) {
+    return { active: true, examSlug: null, parentShareCode: decodeURIComponent(parentMatch[1]) };
+  }
+  const examMatch = clean.match(/^\/study-planner\/([^/?#]+)$/i);
+  if (examMatch) {
+    return { active: true, examSlug: decodeURIComponent(examMatch[1]), parentShareCode: null };
+  }
+  return { active: false, examSlug: null, parentShareCode: null };
+}
 
 interface PublicOverviewPayload {
   schoolsCount: number;
@@ -100,14 +125,31 @@ export default function App() {
     const match = window.location.pathname.match(/^\/school\/([^/?#]+)/i);
     return match ? decodeURIComponent(match[1]) : null;
   });
+  const [studyPlannerRoute, setStudyPlannerRoute] = useState(() =>
+    typeof window === 'undefined'
+      ? { active: false, examSlug: null as string | null, parentShareCode: null as string | null }
+      : parseStudyPlannerRoute(window.location.pathname),
+  );
+
+  const navigateStudyPlannerPath = useCallback((targetPath: string) => {
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    setDirectSchoolSlug(null);
+    setStudyPlannerRoute(parseStudyPlannerRoute(targetPath));
+  }, []);
 
   useEffect(() => {
-    const syncSchoolRoute = () => {
+    const syncPublicRoutes = () => {
       const match = window.location.pathname.match(/^\/school\/([^/?#]+)/i);
       setDirectSchoolSlug(match ? decodeURIComponent(match[1]) : null);
+      setStudyPlannerRoute(parseStudyPlannerRoute(window.location.pathname));
     };
-    window.addEventListener('popstate', syncSchoolRoute);
-    return () => window.removeEventListener('popstate', syncSchoolRoute);
+    window.addEventListener('popstate', syncPublicRoutes);
+    return () => window.removeEventListener('popstate', syncPublicRoutes);
   }, []);
 
   useEffect(() => {
@@ -247,6 +289,54 @@ export default function App() {
       </span>
     </div>
   ) : null;
+
+  // Public Rai Plus StudyIQ Routes (/study-planner, /study-planner/jee, /neet, /nda, /general, /parent/:code)
+  if (studyPlannerRoute.active) {
+    return (
+      <RaiMotionProvider>
+        <ModuleErrorBoundary
+          scope="app"
+          onReset={() => {
+            setStudyPlannerRoute({ active: false, examSlug: null, parentShareCode: null });
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/');
+            }
+          }}
+        >
+          {quotaBanner}
+          <Suspense fallback={<WorkspaceBootSkeleton />}>
+            <StudyIqPublicPage
+              initialExamSlug={studyPlannerRoute.examSlug}
+              initialParentShareCode={studyPlannerRoute.parentShareCode}
+              onNavigatePath={navigateStudyPlannerPath}
+              onBackToRaiPlus={() => {
+                setStudyPlannerRoute({ active: false, examSlug: null, parentShareCode: null });
+                if (typeof window !== 'undefined') {
+                  window.history.pushState({}, '', '/');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              onOpenErpLogin={() => setLoginOpen(true)}
+            />
+          </Suspense>
+          <UnifiedLoginModal
+            isOpen={loginOpen}
+            onClose={() => setLoginOpen(false)}
+            demoAccounts={publicData?.demoAccounts ?? []}
+            demoLoginEnabled={publicData?.demoLoginEnabled ?? true}
+            schools={publicData?.schools ?? []}
+            onLoginSuccess={(payload) => {
+              setStudyPlannerRoute({ active: false, examSlug: null, parentShareCode: null });
+              if (typeof window !== 'undefined') {
+                window.history.pushState({}, '', '/');
+              }
+              handleLoginSuccess(payload);
+            }}
+          />
+        </ModuleErrorBoundary>
+      </RaiMotionProvider>
+    );
+  }
 
   // Direct Onboarded School Microsite Route (/school/:slug) — works whether signed in or public!
   if (directSchoolSlug) {
@@ -447,6 +537,7 @@ export default function App() {
         publishedBlogs={publicData?.publishedBlogs ?? []}
         onQuickLoginRole={publicData?.demoLoginEnabled === false ? undefined : handleQuickRoleLogin}
         onAuthSuccess={handleLoginSuccess}
+        onOpenStudyPlanner={(targetPath = '/study-planner') => navigateStudyPlannerPath(targetPath)}
         onOpenLogin={() => {
           setError(null);
           if (!publicData || (!Array.isArray(publicData.demoAccounts) && publicData.demoLoginEnabled !== false)) {

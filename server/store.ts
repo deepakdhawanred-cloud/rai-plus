@@ -17,6 +17,7 @@ import {
   createInitialBusRoutesForSchool,
   deriveInitialStudentAllocations,
 } from '../src/utils/transportEngine.ts';
+import { ensureStudyIqInitialized } from './studyIqRoutes.ts';
 
 const PRIMARY_DATA_DIR = path.resolve(process.cwd(), '.data');
 const FALLBACK_DATA_DIR = path.join(os.tmpdir(), 'virat-student-360-data');
@@ -27,7 +28,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261131;
+const CURRENT_DB_SCHEMA_VERSION = 20261132;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;
@@ -939,6 +940,10 @@ function applyDatabaseMigrations(parsed: PersistedDatabaseState): boolean {
             (r) => !(r.schoolId === VIS_SCHOOL_ID && r.id === 'devrev-vis-1'),
           );
         }
+        migrated = true;
+      }
+
+      if (ensureStudyIqInitialized(parsed)) {
         migrated = true;
       }
 

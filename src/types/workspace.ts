@@ -203,6 +203,7 @@ export interface WorkspaceData {
 export type WorkspaceTab =
   | 'feature_allotment'
   | 'flagship_products'
+  | 'study_iq_admin'
   | 'overview'
   | 'control_room'
   | 'academic_calendar'

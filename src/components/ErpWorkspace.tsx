@@ -167,6 +167,11 @@ const BoardPreboardPlannerModule = lazy(() =>
     default: m.BoardPreboardPlannerModule,
   })),
 );
+const StudyIqAdminModule = lazy(() =>
+  import('./modules/StudyIqAdminModule').then((m) => ({
+    default: m.StudyIqAdminModule,
+  })),
+);
 import {
   buildUnifiedWorkspaceAlerts,
   computeAlertCenterCounts,
@@ -236,6 +241,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: ShieldCheck,
     roles: ['super_admin'],
+  },
+  {
+    id: 'study_iq_admin',
+    label: 'StudyIQ AI Planner',
+    section: 'School Operations',
+    icon: Brain,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator'],
   },
   {
     id: 'today_workspace',
@@ -2353,6 +2365,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   onRefresh={onRefresh}
                   parentLang={parentLang}
                 />
+              )}
+              {activeTab === 'study_iq_admin' && (
+                <StudyIqAdminModule token={token} onRefresh={onRefresh} />
               )}
                 </>
               )}

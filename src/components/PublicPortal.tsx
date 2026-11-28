@@ -79,6 +79,7 @@ interface PublicPortalProps {
   demoAccounts?: PublicDemoAccount[];
   publishedBlogs: BlogArticle[];
   onOpenLogin: () => void;
+  onOpenStudyPlanner?: (path?: string) => void;
   onQuickLoginRole?: (userId: string) => Promise<void>;
   onAuthSuccess?: (payload: {
     token: string;
@@ -127,6 +128,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   demoAccounts = [],
   publishedBlogs,
   onOpenLogin,
+  onOpenStudyPlanner,
   onQuickLoginRole,
   onAuthSuccess,
 }) => {
@@ -578,6 +580,22 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 >
                   <button
                     type="button"
+                    onClick={() => {
+                      setProductsMenuOpen(false);
+                      onOpenStudyPlanner?.('/study-planner');
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-indigo-50 border border-indigo-200/80 bg-indigo-50/50"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-[#142B46]">StudyIQ AI Study Planner</p>
+                      <span className="rounded bg-indigo-700 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        FREE AI
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">JEE · NEET · NDA · UPSC · Boards &amp; General Daily Routine</p>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => scrollToSection('architecture')}
                     className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50"
                   >
@@ -647,6 +665,16 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               )}
               </AnimatePresence>
             </div>
+            <button
+              type="button"
+              onClick={() => onOpenStudyPlanner?.('/study-planner')}
+              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
+            >
+              <span>StudyIQ AI Planner</span>
+              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
+                NEW
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => navigatePublicPage('ssb_academy')}
@@ -748,6 +776,16 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         {/* Mobile Navigation Drawer */}
         {mobileNavOpen && (
           <div className="md:hidden border-t border-slate-200 bg-white px-6 py-4 space-y-2 text-sm font-medium text-slate-700">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                onOpenStudyPlanner?.('/study-planner');
+              }}
+              className="block w-full text-left py-2 font-bold text-indigo-800"
+            >
+              StudyIQ AI Study Planner (Free Preview)
+            </button>
             <button
               type="button"
               onClick={() => navigatePublicPage('ssb_academy')}
@@ -879,6 +917,14 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudyPlanner?.('/study-planner')}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-indigo-800 transition-all whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="h-4 w-4 text-[#D6B66D]" />
+                    {isHi ? 'AI स्टडी प्लानर (निःशुल्क)' : 'Try StudyIQ AI Planner (Free)'}
+                  </button>
                   <button
                     type="button"
                     onClick={onOpenLogin}
@@ -1020,6 +1066,49 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   Start Free Career Discovery <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </button>
+            </div>
+
+            {/* Featured Public Flagship Strip: Rai Plus StudyIQ AI-Powered Personalised Study Planner */}
+            <div className="mt-8 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-[#142B46] via-[#1C3B63] to-[#142B46] p-6 text-white shadow-lg">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="space-y-1.5 max-w-2xl">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-[#D6B66D]/20 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F3D892]">
+                    <Sparkles className="h-3 w-3" />
+                    <span>New Public Feature · Free Instant Preview · No Login Required</span>
+                  </div>
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
+                    Rai Plus StudyIQ — Your Goal. Your Study Plan. Your Success.
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                    AI Study Planning &amp; Target Achievement System for JEE, NEET, NDA (+ separate Physical/SSB track), UPSC, SSC, Banking, CUET, Boards, and General Daily School Routines — with 1-4-7-15-30 spaced revision &amp; non-punitive adaptive replanning.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {[
+                    { label: 'JEE Planner', path: '/study-planner/jee' },
+                    { label: 'NEET Planner', path: '/study-planner/neet' },
+                    { label: 'NDA + SSB', path: '/study-planner/nda' },
+                    { label: 'General Routine', path: '/study-planner/general' },
+                  ].map((item) => (
+                    <button
+                      key={item.path}
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.(item.path)}
+                      className="rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudyPlanner?.('/study-planner')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] px-4 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82] shadow-sm transition-colors"
+                  >
+                    Build My Free Plan
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Onboarded Partner School Dedicated Websites Strip */}
@@ -2289,6 +2378,16 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               className="hover:text-slate-900"
             >
               Role Workspaces
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStudyPlanner?.('/study-planner')}
+              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
+            >
+              <span>StudyIQ AI Planner</span>
+              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
+                NEW
+              </span>
             </button>
             <button
               type="button"

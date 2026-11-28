@@ -328,6 +328,13 @@ export interface DatabaseState {
   ssbStudentProfiles?: Record<string, import('../src/types/flagshipProducts').SsbStudentProfile>;
   careerUserWorkspaces?: Record<string, import('../src/types/flagshipProducts').CareerUserWorkspaceState>;
   productEnquiries?: import('../src/types/flagshipProducts').ProductEnquiryRecord[];
+  // Rai Plus StudyIQ — AI-Powered Personalised Study Planner (Public + Standalone Student + Admin)
+  studyIqExams?: import('../src/types/studyIq').StudyIqExamConfig[];
+  studyIqConfig?: import('../src/types/studyIq').StudyIqAdminConfig;
+  studyIqAccounts?: import('../src/types/studyIq').StudyIqAccount[];
+  studyIqPlans?: import('../src/types/studyIq').StudyIqGeneratedPlan[];
+  studyIqLeads?: import('../src/types/studyIq').StudyIqLeadRecord[];
+  studyIqAnalytics?: import('../src/types/studyIq').StudyIqAnalyticsState;
   dataDeletionRequests?: Array<{
     id: string;
     userId: string;

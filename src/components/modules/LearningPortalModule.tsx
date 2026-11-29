@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
   ExternalLink,
+  FlaskConical,
   GraduationCap,
   LineChart,
   Maximize2,
@@ -13,6 +14,8 @@ import {
 import type { UserAccount } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
 
+export type LearningHubSurface = 'chapters' | 'quick_revise';
+
 interface LearningPortalModuleProps {
   data?: WorkspaceData;
   standaloneContext?: {
@@ -21,11 +24,26 @@ interface LearningPortalModuleProps {
   };
   token: string;
   embedded?: boolean;
+  initialSurface?: LearningHubSurface;
 }
 
 function parseIndependentClassBadge(raw?: string): string {
-  const m = String(raw || '').match(/\b(1[0-2]|[6-9])\b/);
-  return m ? m[1] : '10';
+  const txt = String(raw || '').trim();
+  const numMatch = txt.match(/\b(1[0-2]|[1-9])\b/);
+  if (numMatch) return numMatch[1];
+  if (/nursery/i.test(txt)) return 'Nursery';
+  if (/lkg/i.test(txt)) return 'LKG';
+  if (/ukg/i.test(txt)) return 'UKG';
+  return '10';
+}
+
+function parseQuickReviseClassParam(raw?: string): string {
+  const txt = String(raw || '').trim().toLowerCase();
+  if (/nursery/.test(txt)) return 'nursery';
+  if (/lkg/.test(txt)) return 'lkg';
+  if (/ukg/.test(txt)) return 'ukg';
+  const numMatch = txt.match(/\b(1[0-2]|[1-9])\b/);
+  return numMatch ? numMatch[1] : '10';
 }
 
 export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
@@ -33,10 +51,14 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   standaloneContext,
   token,
   embedded = false,
+  initialSurface = 'chapters',
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [surface, setSurface] = useState<LearningHubSurface>(initialSurface);
   const [activeHash, setActiveHash] = useState<string>('#home');
   const [portalReady, setPortalReady] = useState<boolean>(false);
+  const [quickReviseReady, setQuickReviseReady] = useState<boolean>(false);
+  const [quickReviseStats, setQuickReviseStats] = useState<{ games: number; chapters: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [reloadKey, setReloadKey] = useState<number>(0);
 
@@ -61,10 +83,37 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   const isStaff = isAdmin || role === 'teacher';
   const isParent = role === 'parent';
   const linkedStudent = !isStaff && data ? (data.students || [])[0] : null;
+
+  const lockedQuickReviseClass = isStandalone
+    ? parseQuickReviseClassParam(standaloneContext?.classLevel)
+    : linkedStudent
+      ? parseQuickReviseClassParam(linkedStudent.classSection)
+      : '10';
+  const shouldLockQuickReviseClass = isStandalone || (!isStaff && Boolean(linkedStudent));
+
+  const quickReviseSrc = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('class', lockedQuickReviseClass);
+    if (shouldLockQuickReviseClass) params.set('locked', '1');
+    params.set('uid', activeUser.id);
+    if (linkedStudent?.name || activeUser.name) {
+      params.set('name', linkedStudent?.name || activeUser.name);
+    }
+    params.set('school', schoolName);
+    params.set('v', '20261129-v9');
+    return `/quick-revise/index.html?${params.toString()}`;
+  }, [lockedQuickReviseClass, shouldLockQuickReviseClass, activeUser.id, activeUser.name, linkedStudent?.name, schoolName]);
+
+  const learningPortalSrc = useMemo(
+    () =>
+      `/learning-portal/index.html?u=${encodeURIComponent(activeUser.id)}&r=${encodeURIComponent(activeUser.role)}&v=20261129-233ch`,
+    [activeUser.id, activeUser.role],
+  );
+
   const restrictionBadge = isStandalone
     ? `Independent · Locked to Class ${standaloneClass}`
     : isAdmin
-      ? 'Admin · Full Classes 6–12'
+      ? 'Admin · Full Nursery–12'
       : role === 'teacher'
         ? `Teacher · Restricted (No School Setup)${activeUser.subjectSpecialty ? ` · ${activeUser.subjectSpecialty}` : ''}`
         : isParent
@@ -81,6 +130,11 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
         if (typeof payload.hash === 'string') setActiveHash(payload.hash);
       } else if (payload.type === 'RAI_LP_STATE' && typeof payload.hash === 'string') {
         setActiveHash(payload.hash);
+      } else if (payload.type === 'RAI_QR_READY') {
+        setQuickReviseReady(true);
+        if (typeof payload.games === 'number' && typeof payload.chapters === 'number') {
+          setQuickReviseStats({ games: payload.games, chapters: payload.chapters });
+        }
       }
     };
     window.addEventListener('message', onMessage);
@@ -88,6 +142,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   }, []);
 
   const navigatePortal = useCallback((hash: string) => {
+    setSurface('chapters');
     setActiveHash(hash);
     const frameWin = iframeRef.current?.contentWindow;
     if (frameWin) {
@@ -96,9 +151,15 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   }, []);
 
   const handleReload = useCallback(() => {
-    setPortalReady(false);
+    if (surface === 'chapters') {
+      setPortalReady(false);
+    } else {
+      setQuickReviseReady(false);
+    }
     setReloadKey((k) => k + 1);
-  }, []);
+  }, [surface]);
+
+  const activeSurfaceReady = surface === 'chapters' ? portalReady : quickReviseReady;
 
   return (
     <div
@@ -116,14 +177,14 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
             <GraduationCap className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold tracking-tight truncate">
                 {isStandalone
                   ? `Rai Plus Class Learning Hub · Class ${standaloneClass}`
-                  : 'Rai Plus Learning Portal · Classes 6–12'}
+                  : 'Rai Plus Class Learning Hub'}
               </h2>
-              <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                127 Chapters · 394 Visuals &amp; 3D Models
+              <span className="hidden xl:inline-flex items-center rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                233 Chapters · 234 Visual Packs · Study Games + Lab
               </span>
               <span
                 data-testid="learning-portal-restriction-badge"
@@ -134,23 +195,45 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
             </div>
             <p className="text-[11px] text-slate-300 truncate">
               {schoolName} · {schoolBoard} {schoolSession} ·{' '}
-              {portalReady ? 'Synced live with Rai Plus' : 'Connecting portal…'}
+              {surface === 'quick_revise'
+                ? quickReviseReady
+                  ? `Quick Revise Games + Concept Lab active${quickReviseStats ? ` (${quickReviseStats.games} games · ${quickReviseStats.chapters} topics)` : ''}`
+                  : 'Loading Study Games + Interactive Concept Lab…'
+                : activeSurfaceReady
+                  ? 'Synced live with Rai Plus (233 Chapters)'
+                  : 'Connecting Class Learning Hub…'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {/* Primary Merged Hub Surface Switcher */}
           <button
             type="button"
+            data-testid="hub-surface-chapters"
             onClick={() => navigatePortal('#home')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-              activeHash === '#home' || activeHash.startsWith('#ch-')
-                ? 'bg-white text-slate-900'
+              surface === 'chapters' && (activeHash === '#home' || activeHash.startsWith('#ch-'))
+                ? 'bg-white text-slate-900 shadow-xs'
                 : 'bg-white/10 text-slate-100 hover:bg-white/20'
             }`}
           >
             <BookOpenCheck className="h-3.5 w-3.5" />
-            Chapters
+            Chapters &amp; Visuals
+          </button>
+
+          <button
+            type="button"
+            data-testid="hub-surface-quick-revise"
+            onClick={() => setSurface('quick_revise')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+              surface === 'quick_revise'
+                ? 'bg-[#FF6B35] text-white shadow-xs ring-1 ring-amber-200/70'
+                : 'bg-amber-400/20 border border-amber-300/35 text-amber-100 hover:bg-amber-400/30'
+            }`}
+          >
+            <FlaskConical className="h-3.5 w-3.5" />
+            Study Games + Lab
           </button>
 
           {isStaff && (
@@ -158,7 +241,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               type="button"
               onClick={() => navigatePortal('#monitor')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeHash === '#monitor'
+                surface === 'chapters' && activeHash === '#monitor'
                   ? 'bg-white text-slate-900'
                   : 'bg-white/10 text-slate-100 hover:bg-white/20'
               }`}
@@ -173,7 +256,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               type="button"
               onClick={() => navigatePortal('#me')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeHash === '#me'
+                surface === 'chapters' && activeHash === '#me'
                   ? 'bg-white text-slate-900'
                   : 'bg-white/10 text-slate-100 hover:bg-white/20'
               }`}
@@ -188,7 +271,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               type="button"
               onClick={() => navigatePortal('#setup')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeHash === '#setup'
+                surface === 'chapters' && activeHash === '#setup'
                   ? 'bg-white text-slate-900'
                   : 'bg-white/10 text-slate-100 hover:bg-white/20'
               }`}
@@ -201,7 +284,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
           <button
             type="button"
             onClick={handleReload}
-            title="Reload Learning Portal"
+            title="Reload Active Hub View"
             className="inline-flex items-center justify-center rounded-lg bg-white/10 p-1.5 text-slate-100 hover:bg-white/20 transition-colors"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -227,10 +310,14 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
           </button>
 
           <a
-            href="/learning-portal/index.html"
+            href={surface === 'quick_revise' ? quickReviseSrc : '/learning-portal/index.html'}
             target="_blank"
             rel="noopener noreferrer"
-            title="Open Learning Portal in a dedicated browser tab"
+            title={
+              surface === 'quick_revise'
+                ? 'Open Quick Revise · Study Games + Lab in a dedicated browser tab'
+                : 'Open Learning Portal in a dedicated browser tab'
+            }
             className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 border border-amber-300/30 px-2 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/30 transition-colors"
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -239,7 +326,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
         </div>
       </div>
 
-      {/* Embedded Learning Portal Surface */}
+      {/* Unified Embedded Class Learning Hub Surface (233 Chapters + Quick Revise Games & Concept Lab) */}
       <div
         className={
           isFullscreen
@@ -249,15 +336,27 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               : 'w-full bg-[#fbfaf7] h-[calc(100vh-195px)] min-h-[680px]'
         }
       >
-        <iframe
-          key={`${schoolKey}-${activeUser.id}-${reloadKey}`}
-          ref={iframeRef}
-          src={`/learning-portal/index.html?u=${encodeURIComponent(activeUser.id)}&r=${encodeURIComponent(activeUser.role)}&v=20261129`}
-          data-token={token}
-          title="Rai Plus Learning Portal — Classes 6 to 12 Interactive Lessons, Visuals, 3D Models & Syllabus Monitor"
-          className="h-full w-full border-0 block"
-          allow="fullscreen"
-        />
+        {surface === 'chapters' ? (
+          <iframe
+            key={`lp-${schoolKey}-${activeUser.id}-${reloadKey}`}
+            ref={iframeRef}
+            src={learningPortalSrc}
+            data-token={token}
+            data-testid="learning-portal-chapters-iframe"
+            title="Rai Plus Class Learning Hub — 233 Interactive Chapters, 234 Visual Packs & 3D Models"
+            className="h-full w-full border-0 block"
+            allow="fullscreen"
+          />
+        ) : (
+          <iframe
+            key={`qr-${schoolKey}-${activeUser.id}-${lockedQuickReviseClass}-${reloadKey}`}
+            src={quickReviseSrc}
+            data-testid="learning-portal-quick-revise-iframe"
+            title="Quick Revise · Study Games + Interactive Concept Lab"
+            className="h-full w-full border-0 block bg-[#FFF7ED]"
+            allow="fullscreen"
+          />
+        )}
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ import {
 } from './learningPortalRoutes.ts';
 import type { StudentRecord, TimetableSlot, UserAccount } from '../src/types';
 
-test('Learning Portal static asset bundle integrity: 127 chapters, 3D viewer, 394 visuals, ui/fun theme, and RaiPlusBridge', () => {
+test('Learning Portal & Quick Revise Lab static asset bundle integrity: 233 chapters, 234 visual packs, 3D viewer, Quick Revise Games + 11 Sim Labs, and RaiPlusBridge', () => {
   const portalDir = path.resolve(process.cwd(), 'public', 'learning-portal');
   assert.ok(fs.existsSync(path.join(portalDir, 'index.html')), 'index.html must exist');
   assert.ok(fs.existsSync(path.join(portalDir, 'engine.js')), 'engine.js must exist');
@@ -23,19 +23,25 @@ test('Learning Portal static asset bundle integrity: 127 chapters, 3D viewer, 39
   assert.ok(fs.existsSync(path.join(portalDir, 'ui', 'fun.css')), 'ui/fun.css must exist');
   assert.ok(fs.existsSync(path.join(portalDir, 'ui', 'fun.js')), 'ui/fun.js must exist');
   assert.ok(fs.existsSync(path.join(portalDir, 'vis', 'index.js')), 'vis/index.js must exist');
+  assert.ok(fs.existsSync(path.join(portalDir, 'content', 'all.js')), 'content/all.js must exist');
 
   const html = fs.readFileSync(path.join(portalDir, 'index.html'), 'utf-8');
   const bridgeIdx = html.indexOf('src="raiplus-bridge.js');
   const engineIdx = html.indexOf('src="engine.js');
   assert.ok(bridgeIdx > 0, 'index.html must load raiplus-bridge.js');
   assert.ok(engineIdx > bridgeIdx, 'raiplus-bridge.js must load before engine.js');
+  assert.ok(html.includes('content/all.js'), 'index.html must load content/all.js');
   assert.ok(html.includes('ui/fun.css'), 'index.html must load ui/fun.css');
   assert.ok(html.includes('ui/fun.js'), 'index.html must load ui/fun.js');
 
-  const contentFiles = fs
-    .readdirSync(path.join(portalDir, 'content'))
+  const allBundle = fs.readFileSync(path.join(portalDir, 'content', 'all.js'), 'utf-8');
+  const registeredCount = (allBundle.match(/RP\.register\(\{key:'/g) || []).length;
+  assert.ok(registeredCount >= 233, `Expected >= 233 chapters in content/all.js, got ${registeredCount}`);
+
+  const vpFiles = fs
+    .readdirSync(path.join(portalDir, 'vp'))
     .filter((f) => f.endsWith('.js'));
-  assert.equal(contentFiles.length, 127, 'All 127 interactive chapter packs must be present');
+  assert.equal(vpFiles.length, 234, 'All 234 interactive visual packs (vp/*.js) must be present');
 
   const visDir = path.join(portalDir, 'vis');
   let visualHtmlCount = 0;
@@ -48,6 +54,18 @@ test('Learning Portal static asset bundle integrity: 127 chapters, 3D viewer, 39
     }
   }
   assert.equal(visualHtmlCount, 394, 'All 394 interactive visual HTML files must be present');
+
+  // Verify merged Quick Revise · Study Games + Lab static bundle
+  const qrDir = path.resolve(process.cwd(), 'public', 'quick-revise');
+  for (const rel of ['index.html', 'styles.css', 'lab.css', 'core.js', 'engine.js', 'lab.js', 'remix.js', 'i18n.js']) {
+    assert.ok(fs.existsSync(path.join(qrDir, rel)), `public/quick-revise/${rel} must exist`);
+  }
+  const simFiles = fs.readdirSync(qrDir).filter((f) => /^sims(-\d+)?\.js$/.test(f));
+  assert.equal(simFiles.length, 11, 'All 11 Quick Revise simulation packs (sims.js..sims-11.js) must be present');
+  const qrDataFiles = fs.readdirSync(path.join(qrDir, 'data')).filter((f) => f.endsWith('.js'));
+  assert.equal(qrDataFiles.length, 18, 'All 18 Quick Revise class & subject data packs must be present');
+  const qrHtml = fs.readFileSync(path.join(qrDir, 'index.html'), 'utf-8');
+  assert.ok(qrHtml.includes('Quick Revise · Study Games + Lab'), 'Quick Revise index.html must carry full Study Games + Lab title');
 });
 
 test('Learning Portal role mapping and path validation enforce strict boundaries', () => {

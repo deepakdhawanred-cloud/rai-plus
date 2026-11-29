@@ -411,7 +411,7 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
                 }`}
               >
                 <BookOpenCheck className="h-3.5 w-3.5" />
-                Chapter Explorer (127 Chapters)
+                Class Learning Hub (233 Ch + Games &amp; Lab)
               </button>
               <button
                 type="button"

@@ -722,7 +722,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <button type="button" onClick={() => setDashTab('learning_hub')} className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-left hover:border-amber-400">
                       <p className="font-extrabold text-[#142B46]">1. Class Learning Hub</p>
-                      <p className="text-slate-600 mt-1">Interactive chapters, 3D visuals &amp; Quick Revise for <strong>{hubData.profile.classOrEducationLevel}</strong>.</p>
+                      <p className="text-slate-600 mt-1">233 chapters, 234 visual packs &amp; Quick Revise Study Games + Lab for <strong>{hubData.profile.classOrEducationLevel}</strong>.</p>
                     </button>
                     <button type="button" onClick={() => setDashTab('games')} className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-left hover:border-indigo-400">
                       <p className="font-extrabold text-indigo-950">2. Daily 5-Min Brain Workout</p>

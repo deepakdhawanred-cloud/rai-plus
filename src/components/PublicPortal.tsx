@@ -1102,8 +1102,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                         <span className="text-slate-200">Individual Trial</span>
                       </div>
                       <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
-                        <span className="block font-extrabold text-emerald-300">127 Chapters</span>
-                        <span className="text-slate-200">Class 6–12 Hub</span>
+                        <span className="block font-extrabold text-emerald-300">233 Chapters</span>
+                        <span className="text-slate-200">Hub + Games Lab</span>
                       </div>
                       <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
                         <span className="block font-extrabold text-rose-200">4D N3C SSLD</span>
@@ -1326,8 +1326,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Needs · Circumstances · Characteristics · Capacity counselling</p>
               </div>
               <div className="p-4">
-                <p className="font-mono text-xl font-bold text-[#A9C5D8] tabular-nums">Classes 1–12</p>
-                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">127 interactive chapters, 394 visuals, 10 Brain Games &amp; VCIP</p>
+                <p className="font-mono text-xl font-bold text-[#A9C5D8] tabular-nums">Nursery–12</p>
+                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">233 interactive chapters, 234 visual packs, Study Games + Concept Lab</p>
               </div>
             </div>
           </div>

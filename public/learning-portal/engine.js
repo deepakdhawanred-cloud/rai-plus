@@ -58,7 +58,7 @@ const allowedClassesList=()=>APP.restrictions&&Array.isArray(APP.restrictions.al
 const isReadOnlyUser=()=>Boolean(APP.restrictions&&APP.restrictions.readOnly);
 const isClassAllowed=c=>allowedClassesList().includes(String(c));
 function planList(){return Object.entries(window.RP_PLAN||{}).map(([k,v])=>{const [cls,subject]=k.split('|');return {cls,subject,chs:v.map(([ch,title,m])=>({ch,title,m,end:endIdx(m),pack:packFor(cls,subject,ch)}))}})}
-function packFor(cls,subject,ch){return Object.values(RP.packs).find(p=>p.cls===cls&&p.subject===subject&&String(p.ch)===String(ch))||null}
+function packFor(cls,subject,ch){const ps=Object.values(RP.packs).filter(p=>p.cls===cls&&p.subject===subject);return ps.find(p=>String(p.ch)===String(ch))||(/^[A-Z]$/.test(String(ch))?ps.find(p=>new RegExp('^'+ch+'1$').test(String(p.ch))):null)||null}
 const covDoc=(cls,sec)=>`${cls}-${sec}`;
 function covGet(cls,sec,subject,ch){const d=APP.coverage[covDoc(cls,sec)];return (d&&d.items&&d.items[slug(subject)+'~'+ch])||null}
 async function loadCoverage(cls,sec){const id=covDoc(cls,sec);const d=await Store.get('coverage/'+id);const mem=APP.coverage[id];if(mem&&mem.updatedAt&&(!d||!d.updatedAt||mem.updatedAt>=d.updatedAt))return mem;APP.coverage[id]=d||{cls,section:sec,items:{}};return APP.coverage[id]}
@@ -260,7 +260,8 @@ async function renderTeacher(){
 const CHV=['learn','visuals','lab','cards','test','revise','teacher'];
 function visTheme(){const t=document.documentElement.dataset.theme;return t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
 function renderVisuals(){const L=RP.visuals[curKey]||[];const nm=id=>{const c=CH.C.find(x=>x.id===id);return c?c.num+' '+c.title:''};
-  $('#visRoot').innerHTML=L.length?L.map((v,i)=>`<article class="vis" id="vis-${esc(v.c)}"><div class="vhd"><span class="chip">${esc(v.k)}</span><small>${esc(nm(v.c))}</small></div><h3>${esc(v.t)}</h3><iframe title="${esc(v.t)}" loading="${i<2?'eager':'lazy'}" src="vis/${curKey}/${v.f}.html?t=${visTheme()}" style="height:360px"></iframe></article>`).join(''):'<p>Visuals for this chapter are being made.</p>'}
+  $('#visRoot').innerHTML=L.length?L.map((v,i)=>`<article class="vis" id="vis-${esc(v.c)}"><div class="vhd"><span class="chip">${esc(v.k)}</span><small>${esc(nm(v.c))}</small></div><h3>${esc(v.t)}</h3><iframe title="${esc(v.t)}" loading="${i<2?'eager':'lazy'}" data-vf="${v.f}" style="height:360px"></iframe></article>`).join(''):'<p>Visuals for this chapter are being made.</p>'}
+function fillVis(){const k=curKey;const fallback=()=>{if(k!==curKey)return;$$('#visRoot iframe[data-vf]').forEach(f=>{if(!f.srcdoc&&!f.getAttribute('src'))f.src=`vis/${k}/${f.dataset.vf}.html?t=${visTheme()}`})};const go=()=>{const P=(RP.vpack||{})[k];if(k!==curKey)return;if(!P){fallback();return}$$('#visRoot iframe[data-vf]').forEach(f=>{const h=P[f.dataset.vf];if(h&&!f.srcdoc)f.srcdoc=h.replace(/<head>/i,'<head><script>window.__q="?t='+visTheme()+'"<\/script>');else if(!f.srcdoc&&!f.getAttribute('src'))f.src=`vis/${k}/${f.dataset.vf}.html?t=${visTheme()}`})};if(RP.vpack&&RP.vpack[k])return go();const s=document.createElement('script');s.src='vp/'+k+'.js';s.onload=go;s.onerror=fallback;document.head.appendChild(s)}
 window.addEventListener('message',e=>{const d=e.data;if(!d||!d.rpVis)return;$$('#visRoot iframe').forEach(f=>{if(f.contentWindow===e.source)f.style.height=Math.min(1400,d.h+4)+'px'})});
 async function route(){
   stopSay();wplaying=false;clearTimeout(wtimer);
@@ -272,7 +273,7 @@ async function route(){
     document.body.classList.add('in-ch');$('#portal').hidden=true;$('#player').hidden=false;
     $$('#chnav a[data-v]').forEach(a=>{a.href=`#ch-${curKey}-${a.dataset.v}`;a.setAttribute('aria-current',a.dataset.v===v?'page':'false')});$('#tLink').hidden=!isStaff();$('#visLink').hidden=!(RP.visuals[curKey]||[]).length;
     CHV.forEach(x=>$('#v-'+x).hidden=x!==v);updateProgress();
-    if(v==='learn'){renderList();renderLesson()}if(v==='visuals')renderVisuals();if(v==='lab')CH.lab.show();if(v==='cards')showCard();if(v==='test')renderQuiz();
+    if(v==='learn'){renderList();renderLesson()}if(v==='visuals'){renderVisuals();fillVis()}if(v==='lab')CH.lab.show();if(v==='cards')showCard();if(v==='test')renderQuiz();
     if(v==='revise'){mind();$('#oneMin').innerHTML=CH.ONEMIN.map(x=>`<li>${esc(x)}</li>`).join('');$('#studyDate').value=prog.study||'';dates()}
     if(v==='teacher')renderTeacher();
     return}

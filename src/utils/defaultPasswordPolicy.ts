@@ -19,6 +19,9 @@ const ROLE_DEFAULT_PREFIX: Record<UserRole, string> = {
   career_user: 'career',
   ssb_admin: 'ssbadmin',
   career_admin: 'careeradmin',
+  independent_student: 'student',
+  counselling_client: 'client',
+  counselling_manager: 'counsellingmanager',
 };
 
 /**

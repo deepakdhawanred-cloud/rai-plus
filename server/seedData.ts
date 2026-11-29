@@ -335,6 +335,26 @@ export interface DatabaseState {
   studyIqPlans?: import('../src/types/studyIq').StudyIqGeneratedPlan[];
   studyIqLeads?: import('../src/types/studyIq').StudyIqLeadRecord[];
   studyIqAnalytics?: import('../src/types/studyIq').StudyIqAnalyticsState;
+  // The Counsellor AI — Personal Counselling Centre & Rai Plus Independent Student Hub (Isolated from School ERP)
+  personalServiceCatalog?: import('../src/types/counsellingAndHub').ServiceCatalogItem[];
+  promoCoupons?: import('../src/types/counsellingAndHub').PromoCoupon[];
+  brainGamesCatalog?: import('../src/types/counsellingAndHub').BrainGameSpec[];
+  managementPermissions?: import('../src/types/counsellingAndHub').ManagementRolePermissions[];
+  individualProfiles?: import('../src/types/counsellingAndHub').IndividualProfile[];
+  guardianRelationships?: import('../src/types/counsellingAndHub').GuardianRelationship[];
+  hubSubscriptions?: import('../src/types/counsellingAndHub').HubSubscription[];
+  hubPaymentTransactions?: import('../src/types/counsellingAndHub').HubPaymentTransaction[];
+  counsellingConsents?: import('../src/types/counsellingAndHub').CounsellingConsentRecord[];
+  counsellingAppointments?: import('../src/types/counsellingAndHub').CounsellingAppointment[];
+  restrictedCounsellingNotes?: import('../src/types/counsellingAndHub').RestrictedCounsellingNote[];
+  counsellingAccessLogs?: import('../src/types/counsellingAndHub').CounsellingAccessLog[];
+  n3cAssessments?: import('../src/types/counsellingAndHub').N3cIndividualAssessment[];
+  habitProgrammes?: import('../src/types/counsellingAndHub').HabitProgramme[];
+  habitDailyLogs?: import('../src/types/counsellingAndHub').HabitDailyLog[];
+  stressCheckIns?: import('../src/types/counsellingAndHub').StressCheckInRecord[];
+  studentGoals?: import('../src/types/counsellingAndHub').StudentGoalRecord[];
+  brainGameAttempts?: import('../src/types/counsellingAndHub').BrainGameAttempt[];
+  studentAchievements?: Record<string, import('../src/types/counsellingAndHub').StudentAchievementState>;
   dataDeletionRequests?: Array<{
     id: string;
     userId: string;

@@ -16,7 +16,10 @@ export type UserRole =
   | 'ssb_student'
   | 'career_user'
   | 'ssb_admin'
-  | 'career_admin';
+  | 'career_admin'
+  | 'independent_student'
+  | 'counselling_client'
+  | 'counselling_manager';
 
 export type BoardType = 'HBSE' | 'CBSE' | 'NCERT/SCERT';
 
@@ -85,7 +88,9 @@ export interface UserAccount {
   isMinor?: boolean;
   guardianConsentName?: string;
   consentAcceptedAt?: string;
-  productEntitlements?: Array<'ssb_academy' | 'career_intelligence'>;
+  productEntitlements?: Array<
+    'ssb_academy' | 'career_intelligence' | 'student_hub' | 'personal_counselling'
+  >;
 }
 
 export type OlqGroup =

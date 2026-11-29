@@ -194,3 +194,172 @@ alter table public.rai_audit_logs enable row level security;
 alter table public.rai_staff_attendance enable row level security;
 alter table public.rai_gate_passes enable row level security;
 alter table public.rai_visitors enable row level security;
+
+-- ============================================================================
+-- Additive Migration: The Counsellor AI — Personal Counselling & Student Hub
+-- Strictly isolated from school tenants (no artificial school_id binding).
+-- ============================================================================
+create table if not exists public.individual_profiles (
+  id text primary key,
+  user_id text not null references public.rai_users(id) on delete cascade,
+  account_scope text not null,
+  full_name text not null,
+  date_of_birth text not null,
+  is_minor boolean not null default false,
+  city text,
+  state text,
+  class_or_level text,
+  unified_growth_consent boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.guardian_relationships (
+  id text primary key,
+  minor_user_id text not null references public.rai_users(id) on delete cascade,
+  guardian_name text not null,
+  relation text not null,
+  guardian_mobile text,
+  guardian_email text,
+  consent_confirmed boolean not null default false,
+  consent_timestamp text not null
+);
+
+create table if not exists public.service_catalog (
+  id text primary key,
+  code text not null unique,
+  name text not null,
+  vertical text not null,
+  billing_cycle text not null,
+  price_inr numeric(10,2) not null default 0,
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.counselling_appointments (
+  id text primary key,
+  client_user_id text not null,
+  category text not null,
+  assigned_counsellor_id text,
+  status text not null,
+  emergency_risk_flagged boolean not null default false,
+  preferred_slot text,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.counselling_consents (
+  id text primary key,
+  user_id text not null,
+  consent_type text not null,
+  granted boolean not null,
+  actor_name text not null,
+  logged_at text not null
+);
+
+create table if not exists public.n3c_profiles (
+  id text primary key,
+  user_id text not null,
+  pair_invite_code text not null,
+  paired_with_id text,
+  partner_comparison_consent boolean not null default false,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.counselling_notes (
+  id text primary key,
+  client_user_id text not null,
+  counsellor_user_id text not null,
+  risk_escalation_status text not null default 'None',
+  payload jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.habit_programmes (
+  id text primary key,
+  user_id text not null,
+  habit_type text not null,
+  dependence_risk_level text not null,
+  current_streak_days integer not null default 0,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.habit_daily_logs (
+  id text primary key,
+  programme_id text not null references public.habit_programmes(id) on delete cascade,
+  user_id text not null,
+  log_date text not null,
+  target_met boolean not null,
+  urge_intensity integer not null default 5
+);
+
+create table if not exists public.student_goals (
+  id text primary key,
+  user_id text not null,
+  title text not null,
+  category text not null,
+  target_date text,
+  progress_pct integer not null default 0,
+  status text not null default 'Active'
+);
+
+create table if not exists public.cognitive_games (
+  id text primary key,
+  name text not null,
+  skill_developed text not null,
+  free_tier_available boolean not null default true,
+  active boolean not null default true
+);
+
+create table if not exists public.game_attempts (
+  id text primary key,
+  user_id text not null,
+  game_id text not null,
+  difficulty integer not null default 1,
+  score integer not null,
+  accuracy_pct integer not null,
+  played_at timestamptz not null default now()
+);
+
+create table if not exists public.student_achievements (
+  user_id text primary key,
+  total_points integer not null default 0,
+  level integer not null default 1,
+  streak_days integer not null default 0,
+  badges jsonb not null default '[]'::jsonb
+);
+
+create table if not exists public.subscriptions (
+  id text primary key,
+  user_id text not null,
+  service_id text not null,
+  billing_cycle text not null,
+  status text not null,
+  valid_until text not null
+);
+
+create table if not exists public.payment_transactions (
+  id text primary key,
+  receipt_no text not null unique,
+  user_id text not null,
+  service_id text not null,
+  total_paid_inr numeric(10,2) not null default 0,
+  status text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.individual_profiles enable row level security;
+alter table public.guardian_relationships enable row level security;
+alter table public.service_catalog enable row level security;
+alter table public.counselling_appointments enable row level security;
+alter table public.counselling_consents enable row level security;
+alter table public.n3c_profiles enable row level security;
+alter table public.counselling_notes enable row level security;
+alter table public.habit_programmes enable row level security;
+alter table public.habit_daily_logs enable row level security;
+alter table public.student_goals enable row level security;
+alter table public.cognitive_games enable row level security;
+alter table public.game_attempts enable row level security;
+alter table public.student_achievements enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.payment_transactions enable row level security;

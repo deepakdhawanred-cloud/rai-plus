@@ -172,6 +172,11 @@ const StudyIqAdminModule = lazy(() =>
     default: m.StudyIqAdminModule,
   })),
 );
+const CounsellingAndHubAdminModule = lazy(() =>
+  import('./modules/CounsellingAndHubAdminModule').then((m) => ({
+    default: m.CounsellingAndHubAdminModule,
+  })),
+);
 import {
   buildUnifiedWorkspaceAlerts,
   computeAlertCenterCounts,
@@ -248,6 +253,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: Brain,
     roles: ['super_admin', 'school_admin', 'principal', 'coordinator'],
+  },
+  {
+    id: 'counselling_hub_admin',
+    label: 'Counselling & Student Hub',
+    section: 'School Operations',
+    icon: HeartHandshake,
+    roles: ['super_admin', 'counselling_manager', 'counsellor'],
   },
   {
     id: 'today_workspace',
@@ -652,7 +664,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
   const isSuperAdmin = data.user.role === 'super_admin';
   const defaultTabForRole: WorkspaceTab = isSuperAdmin
     ? 'feature_allotment'
-    : [
+    : data.user.role === 'counselling_manager'
+      ? 'counselling_hub_admin'
+      : [
           'clinical_psychologist',
           'slp',
           'audiologist',
@@ -934,7 +948,14 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
 
   const allowedNav = NAV_ITEMS.filter((item) => {
     if (!item.roles.includes(data.user.role)) return false;
-    if (isSuperAdmin) return item.id === 'feature_allotment' || item.id === 'flagship_products';
+    if (isSuperAdmin) {
+      return (
+        item.id === 'feature_allotment' ||
+        item.id === 'flagship_products' ||
+        item.id === 'study_iq_admin' ||
+        item.id === 'counselling_hub_admin'
+      );
+    }
     if (item.id === 'academics') {
       return (
         isWorkspaceTabEnabledForSchool(data.activeSchool, 'academics') ||
@@ -1019,7 +1040,11 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
   const currentTabLabel = isSuperAdmin
     ? activeTab === 'flagship_products'
       ? 'Products, SSB & Pricing CMS'
-      : 'Plan & Feature Allotment'
+      : activeTab === 'study_iq_admin'
+        ? 'StudyIQ AI Planner'
+        : activeTab === 'counselling_hub_admin'
+          ? 'Counselling & Student Hub'
+          : 'Plan & Feature Allotment'
     : activeTab === 'today_workspace' && todayFocusRequest.mode === 'attendance'
       ? 'Today Workspace · One-Go Attendance'
       : activeTab === 'academic_resources'
@@ -1187,7 +1212,13 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
 
   function handleNavigateTab(tab: WorkspaceTab) {
     if (isSuperAdmin) {
-      setActiveTab(tab === 'flagship_products' ? 'flagship_products' : 'feature_allotment');
+      const allowedSuperTabs: WorkspaceTab[] = [
+        'feature_allotment',
+        'flagship_products',
+        'study_iq_admin',
+        'counselling_hub_admin',
+      ];
+      setActiveTab(allowedSuperTabs.includes(tab) ? tab : 'feature_allotment');
       return;
     }
     const tabEnabled =
@@ -2144,6 +2175,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               {isSuperAdmin ? (
                 activeTab === 'flagship_products' ? (
                   <SuperAdminProductsConsole token={token} />
+                ) : activeTab === 'study_iq_admin' ? (
+                  <StudyIqAdminModule token={token} onRefresh={onRefresh} />
+                ) : activeTab === 'counselling_hub_admin' ? (
+                  <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
                 ) : (
                   <SuperAdminFeatureAllotmentModule data={data} token={token} onRefresh={onRefresh} />
                 )
@@ -2368,6 +2403,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'study_iq_admin' && (
                 <StudyIqAdminModule token={token} onRefresh={onRefresh} />
+              )}
+              {activeTab === 'counselling_hub_admin' && (
+                <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
               )}
                 </>
               )}

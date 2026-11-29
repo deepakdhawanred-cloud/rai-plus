@@ -25,6 +25,28 @@ const StudyIqPublicPage = lazy(() =>
     default: m.StudyIqPublicPage,
   })),
 );
+const PersonalCounsellingPage = lazy(() =>
+  import('./components/public/PersonalCounsellingPage').then((m) => ({
+    default: m.PersonalCounsellingPage,
+  })),
+);
+const StudentHubWorkspace = lazy(() =>
+  import('./components/studentHub/StudentHubWorkspace').then((m) => ({
+    default: m.StudentHubWorkspace,
+  })),
+);
+
+function parseSpecialPublicRoute(pathname: string): {
+  kind: 'counselling' | 'student_hub' | null;
+  section: string | null;
+} {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const cMatch = clean.match(/^\/counselling(?:\/([^/?#]+))?$/i);
+  if (cMatch) return { kind: 'counselling', section: cMatch[1] ? decodeURIComponent(cMatch[1]) : null };
+  const hMatch = clean.match(/^\/student-hub(?:\/([^/?#]+))?$/i);
+  if (hMatch) return { kind: 'student_hub', section: hMatch[1] ? decodeURIComponent(hMatch[1]) : null };
+  return { kind: null, section: null };
+}
 
 function parseStudyPlannerRoute(pathname: string): {
   active: boolean;
@@ -60,6 +82,10 @@ function isStandaloneSsbRole(role?: UserAccount['role']): boolean {
 
 function isStandaloneCareerRole(role?: UserAccount['role']): boolean {
   return role === 'career_user' || role === 'career_admin';
+}
+
+function isStandaloneHubOrClientRole(role?: UserAccount['role']): boolean {
+  return role === 'independent_student' || role === 'counselling_client';
 }
 
 const WorkspaceBootSkeleton = () => (
@@ -130,23 +156,33 @@ export default function App() {
       ? { active: false, examSlug: null as string | null, parentShareCode: null as string | null }
       : parseStudyPlannerRoute(window.location.pathname),
   );
+  const [specialRoute, setSpecialRoute] = useState(() =>
+    typeof window === 'undefined'
+      ? { kind: null as 'counselling' | 'student_hub' | null, section: null as string | null }
+      : parseSpecialPublicRoute(window.location.pathname),
+  );
 
-  const navigateStudyPlannerPath = useCallback((targetPath: string) => {
+  const navigatePublicPath = useCallback((targetPath: string) => {
     if (typeof window !== 'undefined') {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    setDirectSchoolSlug(null);
+    const schoolMatch = targetPath.match(/^\/school\/([^/?#]+)/i);
+    setDirectSchoolSlug(schoolMatch ? decodeURIComponent(schoolMatch[1]) : null);
     setStudyPlannerRoute(parseStudyPlannerRoute(targetPath));
+    setSpecialRoute(parseSpecialPublicRoute(targetPath));
   }, []);
+
+  const navigateStudyPlannerPath = navigatePublicPath;
 
   useEffect(() => {
     const syncPublicRoutes = () => {
       const match = window.location.pathname.match(/^\/school\/([^/?#]+)/i);
       setDirectSchoolSlug(match ? decodeURIComponent(match[1]) : null);
       setStudyPlannerRoute(parseStudyPlannerRoute(window.location.pathname));
+      setSpecialRoute(parseSpecialPublicRoute(window.location.pathname));
     };
     window.addEventListener('popstate', syncPublicRoutes);
     return () => window.removeEventListener('popstate', syncPublicRoutes);
@@ -207,8 +243,12 @@ export default function App() {
         if (!cancelled && me?.user?.id) {
           setHasCookieSession(true);
           setActiveUser(me.user);
-          // Strictly isolate standalone SSB and Career accounts from School ERP /api/workspace
-          if (!isStandaloneSsbRole(me.user.role) && !isStandaloneCareerRole(me.user.role)) {
+          // Strictly isolate standalone SSB, Career, Independent Student & Counselling accounts from School ERP /api/workspace
+          if (
+            !isStandaloneSsbRole(me.user.role) &&
+            !isStandaloneCareerRole(me.user.role) &&
+            !isStandaloneHubOrClientRole(me.user.role)
+          ) {
             void loadWorkspace(null);
           }
         }
@@ -241,7 +281,11 @@ export default function App() {
       setIsFirstLoginPasswordPrompt(false);
       setPasswordModalOpen(false);
     }
-    if (isStandaloneSsbRole(payload.user.role) || isStandaloneCareerRole(payload.user.role)) {
+    if (
+      isStandaloneSsbRole(payload.user.role) ||
+      isStandaloneCareerRole(payload.user.role) ||
+      isStandaloneHubOrClientRole(payload.user.role)
+    ) {
       setWorkspaceData(null);
     } else {
       void loadWorkspace(payload.token);
@@ -289,6 +333,86 @@ export default function App() {
       </span>
     </div>
   ) : null;
+
+  // Public Personal Counselling Centre (/counselling, /counselling/n3c, /habits, /stress, /book)
+  if (specialRoute.kind === 'counselling') {
+    return (
+      <RaiMotionProvider>
+        <ModuleErrorBoundary scope="app" onReset={() => navigatePublicPath('/')}>
+          {quotaBanner}
+          <Suspense fallback={<WorkspaceBootSkeleton />}>
+            <PersonalCounsellingPage
+              initialSection={specialRoute.section}
+              currentUser={activeUser}
+              token={token}
+              onNavigatePath={navigatePublicPath}
+              onBackHome={() => navigatePublicPath('/')}
+              onOpenLogin={() => setLoginOpen(true)}
+              onAuthSuccess={(payload) => {
+                handleLoginSuccess(payload);
+                navigatePublicPath('/student-hub');
+              }}
+            />
+          </Suspense>
+          <UnifiedLoginModal
+            isOpen={loginOpen}
+            onClose={() => setLoginOpen(false)}
+            demoAccounts={publicData?.demoAccounts ?? []}
+            demoLoginEnabled={publicData?.demoLoginEnabled ?? true}
+            schools={publicData?.schools ?? []}
+            onLoginSuccess={(payload) => {
+              navigatePublicPath('/');
+              handleLoginSuccess(payload);
+            }}
+          />
+        </ModuleErrorBoundary>
+      </RaiMotionProvider>
+    );
+  }
+
+  // Public & Authenticated Independent Student Hub (/student-hub, /student-hub/register, /games, or logged-in independent_student / counselling_client)
+  if (
+    specialRoute.kind === 'student_hub' ||
+    (isAuthenticated && activeUser && isStandaloneHubOrClientRole(activeUser.role))
+  ) {
+    return (
+      <RaiMotionProvider>
+        <ModuleErrorBoundary scope="app" onReset={() => navigatePublicPath('/')}>
+          {quotaBanner}
+          <Suspense fallback={<WorkspaceBootSkeleton />}>
+            <StudentHubWorkspace
+              initialSection={specialRoute.section}
+              currentUser={activeUser}
+              token={token}
+              onNavigatePath={navigatePublicPath}
+              onBackHome={() => navigatePublicPath('/')}
+              onOpenLogin={() => setLoginOpen(true)}
+              onLogout={() => {
+                handleLogout();
+                navigatePublicPath('/');
+              }}
+              onAuthSuccess={(payload) => {
+                handleLoginSuccess(payload);
+              }}
+            />
+          </Suspense>
+          <UnifiedLoginModal
+            isOpen={loginOpen}
+            onClose={() => setLoginOpen(false)}
+            demoAccounts={publicData?.demoAccounts ?? []}
+            demoLoginEnabled={publicData?.demoLoginEnabled ?? true}
+            schools={publicData?.schools ?? []}
+            onLoginSuccess={(payload) => {
+              if (!isStandaloneHubOrClientRole(payload.user.role)) {
+                navigatePublicPath('/');
+              }
+              handleLoginSuccess(payload);
+            }}
+          />
+        </ModuleErrorBoundary>
+      </RaiMotionProvider>
+    );
+  }
 
   // Public Rai Plus StudyIQ Routes (/study-planner, /study-planner/jee, /neet, /nda, /general, /parent/:code)
   if (studyPlannerRoute.active) {

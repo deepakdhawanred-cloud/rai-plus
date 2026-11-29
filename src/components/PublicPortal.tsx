@@ -582,6 +582,38 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     type="button"
                     onClick={() => {
                       setProductsMenuOpen(false);
+                      onOpenStudyPlanner?.('/counselling');
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50 border border-rose-200/80 bg-rose-50/40"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-[#142B46]">Personal Counselling Centre</p>
+                      <span className="rounded bg-rose-700 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        N3C · HABITS
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">Stress, Break the Loop Habits &amp; N3C Relationship Model</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductsMenuOpen(false);
+                      onOpenStudyPlanner?.('/student-hub');
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-amber-50 border border-amber-200/80 bg-amber-50/40"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-[#142B46]">Rai Plus Student Hub</p>
+                      <span className="rounded bg-[#142B46] px-1.5 py-0.5 text-[9px] font-bold text-[#D6B66D]">
+                        INDEPENDENT
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">10 Brain Games, Study Plans, JEE/NEET/NDA &amp; Growth Profile</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductsMenuOpen(false);
                       onOpenStudyPlanner?.('/study-planner');
                     }}
                     className="w-full rounded-lg px-3 py-2 text-left hover:bg-indigo-50 border border-indigo-200/80 bg-indigo-50/50"
@@ -667,22 +699,27 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => onOpenStudyPlanner?.('/study-planner')}
-              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
+              onClick={() => onOpenStudyPlanner?.('/counselling')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-rose-900"
             >
-              <span>StudyIQ AI Planner</span>
-              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
-                NEW
-              </span>
+              Counselling
             </button>
             <button
               type="button"
-              onClick={() => navigatePublicPage('ssb_academy')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                publicPage === 'ssb_academy' ? 'text-blue-900 font-semibold' : ''
-              }`}
+              onClick={() => onOpenStudyPlanner?.('/student-hub')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-amber-900"
             >
-              SSB Academy
+              Student Hub
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStudyPlanner?.('/study-planner')}
+              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
+            >
+              <span>StudyIQ</span>
+              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
+                AI
+              </span>
             </button>
             <button
               type="button"
@@ -691,19 +728,10 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 publicPage === 'career_intelligence' ? 'text-emerald-800 font-semibold' : ''
               }`}
             >
-              <span>Career Intelligence</span>
+              <span>Career</span>
               <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
                 FREE
               </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('roles')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                publicPage === 'home' && activeSection === 'roles' ? 'text-blue-900 font-semibold' : ''
-              }`}
-            >
-              Role Workspaces
             </button>
             <button
               type="button"
@@ -712,9 +740,9 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
                 )
               }
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="hidden xl:inline-block hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              School Websites
+              Schools
             </button>
             <button
               type="button"
@@ -1106,6 +1134,59 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   >
                     Build My Free Plan
                     <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Strategic 2-Vertical Expansion Strip: Personal Counselling Centre + Independent Student Hub */}
+            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-rose-200/90 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/40 p-5 shadow-xs flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <span className="inline-block rounded-full bg-rose-700 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                    Personal Counselling | The Counsellor
+                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-[#142B46]">
+                    N3C Relationship Model · Break the Loop Habits · Stress Wellbeing
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Understand yourself, transform habits (mobile, smoking, alcohol, procrastination), and strengthen relationships with our confidential N3C assessment — strictly separated from School ERP.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling')} className="rounded-lg bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
+                    Explore Personal Counselling
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/n3c')} className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900 hover:bg-rose-50">
+                    Try N3C Model
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/habits')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50">
+                    Break the Loop
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-white to-indigo-50/40 p-5 shadow-xs flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <span className="inline-block rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
+                    Rai Plus Student Hub · Open to Everyone
+                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-[#142B46]">
+                    Register Independently — 10 Brain Games, Study Plans &amp; Growth Profile
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    No school ERP subscription required. Enrol directly for 10 cognitive Brain Games, JEE/NEET/NDA/SSB academies, Personality &amp; Life Skills, and your Unified Personal Growth Report.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub')} className="rounded-lg bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
+                    Explore Student Hub
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/register')} className="rounded-lg bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]">
+                    Register Independently
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/games')} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50">
+                    Play Brain Games Free
                   </button>
                 </div>
               </div>
@@ -2378,6 +2459,20 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               className="hover:text-slate-900"
             >
               Role Workspaces
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStudyPlanner?.('/counselling')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-rose-900"
+            >
+              Personal Counselling
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStudyPlanner?.('/student-hub')}
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-amber-900"
+            >
+              Student Hub
             </button>
             <button
               type="button"

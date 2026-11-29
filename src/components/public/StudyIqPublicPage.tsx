@@ -315,12 +315,18 @@ export const StudyIqPublicPage: React.FC<StudyIqPublicPageProps> = ({
       setClassOrStage('Class 8');
       setLastMockScore('');
     }
-    // Dynamic SEO document title & meta description
+    // Dynamic SEO document title & meta description (cleaned up on unmount)
+    const prevTitle = typeof document !== 'undefined' ? document.title : '';
     if (typeof document !== 'undefined') {
       document.title = `${activeExam.name} Study Planner | Rai Plus StudyIQ`;
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) metaDesc.setAttribute('content', activeExam.seoDescription);
     }
+    return () => {
+      if (typeof document !== 'undefined' && prevTitle) {
+        document.title = prevTitle;
+      }
+    };
   }, [activeExam?.id]);
 
   // Auto-fetch Parent View when deep-linked

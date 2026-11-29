@@ -87,6 +87,7 @@ import { registerStudentOnboardingRoutes } from './server/studentOnboardingRoute
 import { registerSchoolWebsiteRoutes } from './server/schoolWebsiteRoutes.ts';
 import { registerSeatingAndPreboardRoutes } from './server/seatingAndPreboardRoutes.ts';
 import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
+import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
 import {
   getDefaultDesignationPassword,
   matchesDefaultDesignationPassword,
@@ -1041,11 +1042,13 @@ async function startServer() {
       user.role === 'ssb_student' ||
       user.role === 'career_user' ||
       user.role === 'ssb_admin' ||
-      user.role === 'career_admin'
+      user.role === 'career_admin' ||
+      user.role === 'independent_student' ||
+      user.role === 'counselling_client'
     ) {
       res.status(403).json({
         error:
-          'Standalone product account isolation enforced: School ERP workspace is not accessible from SSB Academy or Career Intelligence logins.',
+          'Standalone account isolation enforced: School ERP workspace is not accessible from Independent Student, Personal Counselling, SSB Academy, or Career Intelligence logins.',
       });
       return;
     }
@@ -8536,6 +8539,25 @@ async function startServer() {
   registerSchoolWebsiteRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerSeatingAndPreboardRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerStudyIqRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerCounsellingAndHubRoutes(app, {
+    requireAuth,
+    requireRoles,
+    appendAuditLog,
+    createSessionForUser: (user, res, req) => {
+      const token = crypto.randomBytes(24).toString('hex');
+      const now = Date.now();
+      sessions.set(token, {
+        token,
+        userId: user.id,
+        activeSchoolId: null,
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt: now + SESSION_IDLE_TTL_MS,
+      });
+      setSessionCookie(res, token, req);
+      return token;
+    },
+  });
 
   // Ensure unmatched API routes always return JSON instead of falling through to SPA HTML
   app.use('/api', (_req, res) => {

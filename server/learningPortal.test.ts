@@ -177,4 +177,33 @@ test('computeLearningPortalRestrictions enforces automatic role switching with s
     false,
     'Backend must block parent writes',
   );
+
+  // Independent Adult / Student Hub Account: strictly locked to their particular class (e.g., Class 11), isolated from school setup & monitor!
+  const independentR = computeLearningPortalRestrictions({
+    user: {
+      id: 'usr-ind-adult-1',
+      role: 'independent_student',
+      name: 'Trial Live Student',
+      schoolId: null,
+      designation: 'Independent Student (Class 11)',
+    } as UserAccount,
+    independentClassLevel: 'Class 11 (Science)',
+  });
+  assert.equal(independentR.portalRole, 'student');
+  assert.equal(independentR.lockedClass, '11');
+  assert.deepEqual(independentR.allowedClasses, ['11']);
+  assert.equal(independentR.profileLockedByErp, true);
+  assert.equal(independentR.readOnly, false);
+  assert.equal(independentR.canAccessMonitor, false);
+  assert.equal(independentR.canAccessSetup, false);
+  assert.equal(
+    canWriteLearningPortalDoc({ id: 'usr-ind-adult-1', role: 'independent_student' }, 'progress/usr-ind-adult-1'),
+    true,
+    'Independent student can save their own Class Learning Hub progress',
+  );
+  assert.equal(
+    canWriteLearningPortalDoc({ id: 'usr-ind-adult-1', role: 'independent_student' }, 'config/school'),
+    false,
+    'Independent student cannot modify school configuration',
+  );
 });

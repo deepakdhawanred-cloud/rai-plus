@@ -10,6 +10,7 @@ import {
   ClipboardList,
   CreditCard,
   Download,
+  GraduationCap,
   HeartHandshake,
   Lock,
   LogOut,
@@ -54,6 +55,7 @@ import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
 import { BrainGamesArcade } from './BrainGamesArcade';
 import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
 import { StudentStaticUpiPaymentPanel } from '../payments/StudentStaticUpiPaymentPanel';
+import { LearningPortalModule } from '../modules/LearningPortalModule';
 
 interface StudentHubWorkspaceProps {
   initialSection?: string | null;
@@ -70,6 +72,7 @@ type HubDashTab =
   | 'profile'
   | 'goals'
   | 'today'
+  | 'learning_hub'
   | 'games'
   | 'study_planner'
   | 'tests'
@@ -531,6 +534,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
   if (currentUser && (currentUser.role === 'independent_student' || currentUser.role === 'counselling_client')) {
     const navTabs: Array<{ id: HubDashTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
       { id: 'today', label: "Today's Plan", icon: Calendar },
+      { id: 'learning_hub', label: 'Class Learning Hub', icon: GraduationCap },
       { id: 'games', label: 'Brain Games (10)', icon: Brain },
       { id: 'study_planner', label: 'Study Planner', icon: BookOpen },
       { id: 'goals', label: 'My Goals', icon: Target },
@@ -715,22 +719,37 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
 
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
                   <h3 className="font-display text-base font-extrabold text-[#142B46]">Today’s Actionable Plan</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <button type="button" onClick={() => setDashTab('learning_hub')} className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-left hover:border-amber-400">
+                      <p className="font-extrabold text-[#142B46]">1. Class Learning Hub</p>
+                      <p className="text-slate-600 mt-1">Interactive chapters, 3D visuals &amp; Quick Revise for <strong>{hubData.profile.classOrEducationLevel}</strong>.</p>
+                    </button>
                     <button type="button" onClick={() => setDashTab('games')} className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-left hover:border-indigo-400">
-                      <p className="font-extrabold text-indigo-950">1. Daily 5-Min Brain Workout</p>
+                      <p className="font-extrabold text-indigo-950">2. Daily 5-Min Brain Workout</p>
                       <p className="text-slate-600 mt-1">Play Memory Matrix or Focus Challenge to extend your streak.</p>
                     </button>
                     <button type="button" onClick={() => setDashTab('study_planner')} className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-left hover:border-blue-400">
-                      <p className="font-extrabold text-blue-950">2. StudyIQ Daily Blocks</p>
+                      <p className="font-extrabold text-blue-950">3. StudyIQ Daily Blocks</p>
                       <p className="text-slate-600 mt-1">{hubData.studyPlans.length > 0 ? `${hubData.studyPlans[0].examName} timetable active` : 'Generate your 4-level AI study timetable.'}</p>
                     </button>
                     <button type="button" onClick={() => setDashTab('reports')} className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-left hover:border-emerald-400">
-                      <p className="font-extrabold text-emerald-950">3. Personal Growth Insights</p>
+                      <p className="font-extrabold text-emerald-950">4. Personal Growth Insights</p>
                       <p className="text-slate-600 mt-1">Review non-diagnostic coaching reflections across study &amp; mood.</p>
                     </button>
                   </div>
                 </div>
               </div>
+            )}
+
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'learning_hub' && (
+              <LearningPortalModule
+                token={token || ''}
+                standaloneContext={{
+                  user: currentUser,
+                  classLevel: hubData.profile.classOrEducationLevel,
+                }}
+                embedded
+              />
             )}
 
             {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'games' && (
@@ -987,6 +1006,32 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   <div className="rounded-xl bg-slate-50 p-3.5"><span className="text-slate-500">Account Scope:</span> <strong className="uppercase">{hubData.profile.accountScope} (Standalone)</strong></div>
                   <div className="rounded-xl bg-slate-50 p-3.5"><span className="text-slate-500">Age / Safeguarding:</span> <strong>{hubData.profile.ageYears} yrs ({hubData.profile.isMinor ? 'Minor — Guardian Consent Logged' : 'Adult — Strictly Private'})</strong></div>
                   <div className="rounded-xl bg-slate-50 p-3.5"><span className="text-slate-500">Location:</span> <strong>{hubData.profile.city}, {hubData.profile.state}</strong></div>
+                  <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3.5 sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-indigo-900 font-bold">Class Learning Hub Grade:</span>{' '}
+                      <strong className="text-[#142B46]">{hubData.profile.classOrEducationLevel}</strong>
+                      <p className="text-[11px] text-slate-600">Your Class Learning Hub is locked strictly to your selected class (Classes 6–12).</p>
+                    </div>
+                    <select
+                      value={(hubData.profile.classOrEducationLevel.match(/\b(1[0-2]|[6-9])\b/)?.[1]) || '11'}
+                      onChange={(e) => {
+                        const nextCls = `Class ${e.target.value}`;
+                        void apiRequest(
+                          '/api/hub/profile',
+                          { method: 'PATCH', body: JSON.stringify({ classOrEducationLevel: nextCls }) },
+                          token || undefined,
+                        ).then(() => {
+                          setNotice(`Updated Class Learning Hub to ${nextCls}.`);
+                          void loadHubMe();
+                        });
+                      }}
+                      className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-bold text-[#142B46]"
+                    >
+                      {['6', '7', '8', '9', '10', '11', '12'].map((c) => (
+                        <option key={c} value={c}>Class {c}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 {hubData.guardian && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs">

@@ -10,16 +10,27 @@ import {
   Settings,
   UserCheck,
 } from 'lucide-react';
+import type { UserAccount } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
 
 interface LearningPortalModuleProps {
-  data: WorkspaceData;
+  data?: WorkspaceData;
+  standaloneContext?: {
+    user: UserAccount;
+    classLevel: string;
+  };
   token: string;
   embedded?: boolean;
 }
 
+function parseIndependentClassBadge(raw?: string): string {
+  const m = String(raw || '').match(/\b(1[0-2]|[6-9])\b/);
+  return m ? m[1] : '10';
+}
+
 export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   data,
+  standaloneContext,
   token,
   embedded = false,
 }) => {
@@ -29,7 +40,19 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [reloadKey, setReloadKey] = useState<number>(0);
 
-  const role = data.user.role;
+  const activeUser = data?.user || standaloneContext!.user;
+  const isStandalone = Boolean(standaloneContext && !data);
+  const standaloneClass = isStandalone
+    ? parseIndependentClassBadge(standaloneContext?.classLevel)
+    : null;
+  const schoolName = isStandalone
+    ? 'Rai Plus Independent Student Hub'
+    : data!.activeSchool.name;
+  const schoolBoard = isStandalone ? 'NCERT / CBSE / HBSE' : data!.activeSchool.board;
+  const schoolSession = isStandalone ? '2026-27' : data!.activeSchool.session;
+  const schoolKey = isStandalone ? `standalone-${standaloneClass}` : data!.activeSchool.id;
+
+  const role = activeUser.role;
   const isAdmin =
     role === 'super_admin' ||
     role === 'school_admin' ||
@@ -37,14 +60,16 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
     role === 'coordinator';
   const isStaff = isAdmin || role === 'teacher';
   const isParent = role === 'parent';
-  const linkedStudent = !isStaff ? (data.students || [])[0] : null;
-  const restrictionBadge = isAdmin
-    ? 'Admin · Full Classes 6–12'
-    : role === 'teacher'
-      ? `Teacher · Restricted (No School Setup)${data.user.subjectSpecialty ? ` · ${data.user.subjectSpecialty}` : ''}`
-      : isParent
-        ? `Parent · Read-Only${linkedStudent ? ` (${linkedStudent.name.split(' ')[0]} · Class ${linkedStudent.classSection})` : ''}`
-        : `Student · Locked${linkedStudent ? ` to Class ${linkedStudent.classSection}` : ''}`;
+  const linkedStudent = !isStaff && data ? (data.students || [])[0] : null;
+  const restrictionBadge = isStandalone
+    ? `Independent · Locked to Class ${standaloneClass}`
+    : isAdmin
+      ? 'Admin · Full Classes 6–12'
+      : role === 'teacher'
+        ? `Teacher · Restricted (No School Setup)${activeUser.subjectSpecialty ? ` · ${activeUser.subjectSpecialty}` : ''}`
+        : isParent
+          ? `Parent · Read-Only${linkedStudent ? ` (${linkedStudent.name.split(' ')[0]} · Class ${linkedStudent.classSection})` : ''}`
+          : `Student · Locked${linkedStudent ? ` to Class ${linkedStudent.classSection}` : ''}`;
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -93,7 +118,9 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold tracking-tight truncate">
-                Rai Plus Learning Portal · Classes 6–12
+                {isStandalone
+                  ? `Rai Plus Class Learning Hub · Class ${standaloneClass}`
+                  : 'Rai Plus Learning Portal · Classes 6–12'}
               </h2>
               <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
                 127 Chapters · 394 Visuals &amp; 3D Models
@@ -106,7 +133,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-300 truncate">
-              {data.activeSchool.name} · {data.activeSchool.board} {data.activeSchool.session} ·{' '}
+              {schoolName} · {schoolBoard} {schoolSession} ·{' '}
               {portalReady ? 'Synced live with Rai Plus' : 'Connecting portal…'}
             </p>
           </div>
@@ -223,9 +250,9 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
         }
       >
         <iframe
-          key={`${data.activeSchool.id}-${data.user.id}-${reloadKey}`}
+          key={`${schoolKey}-${activeUser.id}-${reloadKey}`}
           ref={iframeRef}
-          src={`/learning-portal/index.html?u=${encodeURIComponent(data.user.id)}&r=${encodeURIComponent(data.user.role)}&v=20261127`}
+          src={`/learning-portal/index.html?u=${encodeURIComponent(activeUser.id)}&r=${encodeURIComponent(activeUser.role)}&v=20261129`}
           data-token={token}
           title="Rai Plus Learning Portal — Classes 6 to 12 Interactive Lessons, Visuals, 3D Models & Syllabus Monitor"
           className="h-full w-full border-0 block"

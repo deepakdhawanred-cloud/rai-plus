@@ -3,6 +3,7 @@ import type { StudentRecord, TimetableSlot, UserAccount, UserRole } from '../src
 import type { DatabaseState } from './seedData.ts';
 import { getDb, saveDb } from './store.ts';
 import { teacherMatchesSlot } from '../src/utils/academicOperationsEngine.ts';
+import { evaluateIndividualSubscriptionAccess } from '../src/utils/trialAccessEngine.ts';
 
 interface AuthedRequest extends Request {
   user?: UserAccount;
@@ -115,8 +116,9 @@ export function computeLearningPortalRestrictions(params: {
   user: UserAccount;
   linkedStudent?: StudentRecord;
   schoolTimetable?: TimetableSlot[];
+  independentClassLevel?: string;
 }): LearningPortalRestrictions {
-  const { user, linkedStudent, schoolTimetable = [] } = params;
+  const { user, linkedStudent, schoolTimetable = [], independentClassLevel } = params;
   const portalRole = mapRaiRoleToPortalRole(user.role);
 
   if (portalRole === 'admin') {
@@ -191,6 +193,29 @@ export function computeLearningPortalRestrictions(params: {
       canEditCoverage: true,
       canEditLessonFormats: true,
       profileLockedByErp: false,
+      defaultHash: '#home',
+    };
+  }
+
+  // Independent Student Hub / Counselling Client account (strictly locked to their registered class, isolated from schools!)
+  if (user.role === 'independent_student' || user.role === 'counselling_client') {
+    const indParsed = parseClassSection(independentClassLevel || user.designation || 'Class 10');
+    return {
+      raiRole: user.role,
+      portalRole: 'student',
+      displayRoleLabel: `Independent Learner · Class ${indParsed.cls}`,
+      allowedClasses: [indParsed.cls],
+      lockedClass: indParsed.cls,
+      lockedSection: 'A',
+      allowedSubjects: null,
+      readOnly: false,
+      canSwitchViewAs: false,
+      allowedPreviewRoles: [],
+      canAccessMonitor: false,
+      canAccessSetup: false,
+      canEditCoverage: false,
+      canEditLessonFormats: false,
+      profileLockedByErp: true,
       defaultHash: '#home',
     };
   }
@@ -327,6 +352,51 @@ function findLinkedStudentUserIdForParent(
   return stuUser?.id || null;
 }
 
+const STANDALONE_PORTAL_NAMESPACE = 'standalone-student-hub';
+
+function isIndependentHubUser(user: Pick<UserAccount, 'role'>): boolean {
+  return user.role === 'independent_student' || user.role === 'counselling_client';
+}
+
+function resolveLearningPortalSchoolNamespace(
+  req: AuthedRequest,
+  db: DatabaseState,
+  user: UserAccount,
+): string {
+  if (isIndependentHubUser(user)) {
+    return STANDALONE_PORTAL_NAMESPACE;
+  }
+  return req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
+}
+
+function resolveIndependentClassLevelForUser(db: DatabaseState, user: UserAccount): string {
+  const profile = (db.individualProfiles || []).find((p) => p.userId === user.id);
+  return profile?.classOrEducationLevel || user.designation || 'Class 10';
+}
+
+function checkIndependentPortalAccess(
+  db: DatabaseState,
+  user: UserAccount,
+  res: Response,
+): boolean {
+  if (!isIndependentHubUser(user)) return true;
+  const access = evaluateIndividualSubscriptionAccess({
+    user,
+    subscriptions: db.hubSubscriptions || [],
+    platformOrders: db.paymentOrders || [],
+    serverNowMs: Date.now(),
+  });
+  if (!access.hasAccess) {
+    res.status(402).json({
+      error: access.bannerDetail,
+      code: 'SUBSCRIPTION_SUSPENDED',
+      accessState: access,
+    });
+    return false;
+  }
+  return true;
+}
+
 export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): void {
   const { requireAuth, appendAuditLog } = deps;
 
@@ -334,16 +404,29 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
   app.get('/api/learning-portal/me', requireAuth, (req: AuthedRequest, res: Response) => {
     const db = getDb();
     const user = req.user!;
-    const schoolId = req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
-    const school = db.schools.find((s) => s.id === schoolId) || db.schools[0];
-    const linkedStudent = findLinkedStudentForUser(db, schoolId, user);
-    const schoolTimetable = db.timetable.filter((t) => t.schoolId === schoolId);
+    if (!checkIndependentPortalAccess(db, user, res)) return;
+
+    const isIndependent = isIndependentHubUser(user);
+    const schoolId = resolveLearningPortalSchoolNamespace(req, db, user);
+    const school = isIndependent
+      ? null
+      : db.schools.find((s) => s.id === schoolId) || db.schools[0];
+    const linkedStudent = isIndependent ? undefined : findLinkedStudentForUser(db, schoolId, user);
+    const independentClassLevel = isIndependent
+      ? resolveIndependentClassLevelForUser(db, user)
+      : undefined;
+    const schoolTimetable = isIndependent
+      ? []
+      : db.timetable.filter((t) => t.schoolId === schoolId);
     const restrictions = computeLearningPortalRestrictions({
       user,
       linkedStudent,
       schoolTimetable,
+      independentClassLevel,
     });
-    const parsed = parseClassSection(linkedStudent?.classSection);
+    const parsed = parseClassSection(
+      isIndependent ? independentClassLevel : linkedStudent?.classSection,
+    );
 
     res.json({
       id: user.id,
@@ -351,17 +434,23 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
       role: restrictions.portalRole,
       raiRole: user.role,
       schoolId,
-      schoolName: school?.name || 'Rai Plus School',
-      schoolBoard: school?.board || 'HBSE',
+      schoolName: isIndependent
+        ? 'Rai Plus Independent Learning Hub'
+        : school?.name || 'Rai Plus School',
+      schoolBoard: isIndependent ? 'NCERT / CBSE / HBSE' : school?.board || 'HBSE',
       schoolSession: school?.session || '2026-27',
-      cls: linkedStudent ? parsed.cls : restrictions.allowedClasses[0],
-      section: linkedStudent ? parsed.section : undefined,
+      cls: isIndependent
+        ? parsed.cls
+        : linkedStudent
+          ? parsed.cls
+          : restrictions.allowedClasses[0],
+      section: isIndependent ? 'A' : linkedStudent ? parsed.section : undefined,
       roll: linkedStudent?.rollNo || undefined,
       restrictions,
     });
   });
 
-  // Read single document within the active school's isolated namespace
+  // Read single document within the active school's (or standalone hub's) isolated namespace
   app.get('/api/learning-portal/doc', requireAuth, (req: AuthedRequest, res: Response) => {
     const docPath = typeof req.query.path === 'string' ? req.query.path.trim() : '';
     if (!isValidLearningPortalDocPath(docPath)) {
@@ -375,7 +464,10 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
     }
 
     const db = getDb();
-    const schoolId = req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
+    if (!checkIndependentPortalAccess(db, user, res)) return;
+
+    const isIndependent = isIndependentHubUser(user);
+    const schoolId = resolveLearningPortalSchoolNamespace(req, db, user);
     const docs = getSchoolDocsMap(db, schoolId);
 
     // If a parent reads progress/<parentId>, transparently serve their linked child's live progress
@@ -386,6 +478,24 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
         res.json({ exists: true, data: docs[`progress/${childUserId}`] });
         return;
       }
+    }
+
+    if (docPath === 'config/school' && isIndependent) {
+      res.json({
+        exists: true,
+        data: {
+          sections: {
+            '6': ['A'],
+            '7': ['A'],
+            '8': ['A'],
+            '9': ['A'],
+            '10': ['A'],
+            '11': ['A'],
+            '12': ['A'],
+          },
+        },
+      });
+      return;
     }
 
     if (Object.prototype.hasOwnProperty.call(docs, docPath)) {
@@ -400,6 +510,14 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
             ...existingObj,
             sections: { ...defaults, ...(existingObj.sections || {}) },
           },
+        });
+        return;
+      }
+      if (isIndependent && docPath === `profiles/${user.id}` && existing && typeof existing === 'object') {
+        const parsedInd = parseClassSection(resolveIndependentClassLevelForUser(db, user));
+        res.json({
+          exists: true,
+          data: { ...(existing as Record<string, unknown>), cls: parsedInd.cls, section: 'A' },
         });
         return;
       }
@@ -419,6 +537,19 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
     }
 
     if (docPath === `profiles/${user.id}`) {
+      if (isIndependent) {
+        const parsedInd = parseClassSection(resolveIndependentClassLevelForUser(db, user));
+        res.json({
+          exists: true,
+          data: {
+            cls: parsedInd.cls,
+            section: 'A',
+            roll: '',
+            t: Date.now(),
+          },
+        });
+        return;
+      }
       const linkedStudent = findLinkedStudentForUser(db, schoolId, user);
       if (linkedStudent) {
         const { cls, section } = parseClassSection(linkedStudent.classSection);
@@ -467,17 +598,29 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
     }
 
     const db = getDb();
-    const schoolId = req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
+    if (!checkIndependentPortalAccess(db, user, res)) return;
+
+    const isIndependent = isIndependentHubUser(user);
+    const schoolId = resolveLearningPortalSchoolNamespace(req, db, user);
     const docs = getSchoolDocsMap(db, schoolId);
     const parsedPayload = JSON.parse(serialized) as Record<string, unknown>;
 
-    // Enforce ERP-locked class & section on student self-writes so students cannot spoof grades
-    if (user.role === 'student' && (docPath === `profiles/${user.id}` || docPath === `progress/${user.id}`)) {
-      const linkedStudent = findLinkedStudentForUser(db, schoolId, user);
-      if (linkedStudent) {
-        const enrolled = parseClassSection(linkedStudent.classSection);
-        parsedPayload.cls = enrolled.cls;
-        parsedPayload.section = enrolled.section;
+    // Enforce locked class & section on student/independent self-writes so learners cannot spoof grades
+    if (
+      (user.role === 'student' || isIndependent) &&
+      (docPath === `profiles/${user.id}` || docPath === `progress/${user.id}`)
+    ) {
+      if (isIndependent) {
+        const parsedInd = parseClassSection(resolveIndependentClassLevelForUser(db, user));
+        parsedPayload.cls = parsedInd.cls;
+        parsedPayload.section = 'A';
+      } else {
+        const linkedStudent = findLinkedStudentForUser(db, schoolId, user);
+        if (linkedStudent) {
+          const enrolled = parseClassSection(linkedStudent.classSection);
+          parsedPayload.cls = enrolled.cls;
+          parsedPayload.section = enrolled.section;
+        }
       }
     }
 
@@ -517,7 +660,8 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
     }
 
     const db = getDb();
-    const schoolId = req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
+    if (!checkIndependentPortalAccess(db, user, res)) return;
+    const schoolId = resolveLearningPortalSchoolNamespace(req, db, user);
     const docs = getSchoolDocsMap(db, schoolId);
     const prefix = `${coll}/`;
     const out: Array<Record<string, unknown>> = [];
@@ -539,7 +683,7 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
     const user = req.user!;
     const portalRole = mapRaiRoleToPortalRole(user.role);
     const db = getDb();
-    const schoolId = req.activeSchoolId || user.schoolId || db.schools[0]?.id || 'school-vis-jjr';
+    const schoolId = resolveLearningPortalSchoolNamespace(req, db, user);
 
     const names: Record<string, string> = {};
     for (const id of rawIds) {

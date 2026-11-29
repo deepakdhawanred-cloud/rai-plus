@@ -69,6 +69,13 @@ import {
 } from './security.ts';
 import { ensurePaymentConfigInitialized } from './paymentRoutes.ts';
 import {
+  computeTrialWindow,
+  evaluateIndividualSubscriptionAccess,
+  hasIdentityAlreadyUsedTrial,
+  normalizeEmailForTrialIdentity,
+  normalizeMobileForTrialIdentity,
+} from '../src/utils/trialAccessEngine.ts';
+import {
   PLATFORM_COO_VERIFICATION_NOTICES,
   PLATFORM_MERCHANT_CONFIG_ID,
   PLATFORM_MERCHANT_NAME,
@@ -130,6 +137,14 @@ export function ensureCounsellingAndHubInitialized(db: DatabaseState): boolean {
   }
   if (!Array.isArray(db.hubPaymentTransactions)) {
     db.hubPaymentTransactions = [];
+    dirty = true;
+  }
+  if (!Array.isArray(db.trialIdentityRegistry)) {
+    db.trialIdentityRegistry = [];
+    dirty = true;
+  }
+  if (!Array.isArray(db.hubNotifications)) {
+    db.hubNotifications = [];
     dirty = true;
   }
   if (!Array.isArray(db.counsellingConsents)) {
@@ -279,19 +294,29 @@ export function ensureCounsellingAndHubInitialized(db: DatabaseState): boolean {
       consentTimestamp: nowIso,
       canViewMinorWellbeingSummary: true,
     });
+    const demoWindow = computeTrialWindow(Date.now());
     db.hubSubscriptions.push({
       id: 'sub-demo-1',
       userId: demoStudentId,
-      serviceId: 'svc-brain-basic',
-      serviceName: 'Brain Games – Basic',
+      serviceId: 'svc-brain-premium',
+      serviceName: 'Brain Games – Premium',
       vertical: 'Student Hub',
-      billingCycle: 'Free',
-      status: 'Active',
-      startedAt: nowIso.slice(0, 10),
-      validUntil: '2027-12-31',
+      billingCycle: 'Monthly',
+      status: 'Trial',
+      startedAt: demoWindow.trialStartedAt.slice(0, 10),
+      validUntil: demoWindow.trialExpiresAt.slice(0, 10),
+      validUntilIso: demoWindow.trialExpiresAt,
+      durationDays: 7,
       autoRenew: false,
-      entitlements: ['brain_games_basic', 'student_hub_core'],
+      entitlements: ['brain_games_basic', 'brain_games_premium', 'student_hub_core'],
     });
+    const demoUser = db.users.find((u) => u.id === demoStudentId);
+    if (demoUser && !demoUser.trialStartedAt) {
+      demoUser.trialStartedAt = demoWindow.trialStartedAt;
+      demoUser.trialExpiresAt = demoWindow.trialExpiresAt;
+      demoUser.trialProductId = 'svc-brain-premium';
+      demoUser.trialConsumed = true;
+    }
     db.studentGoals.push({
       id: 'goal-demo-1',
       userId: demoStudentId,
@@ -357,6 +382,43 @@ export function registerCounsellingAndHubRoutes(
     maxRequests: 40,
     message: 'Too many requests from this device. Please wait a few minutes and try again.',
   });
+
+  // Backend Authorization Guard: enforces server-side 7-day trial & COO-verified paid access!
+  // Never trusts client clock; preserves all student data while blocking expired accounts from feature APIs.
+  const requireIndividualActiveAccess = (
+    req: AuthedRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    const user = req.user;
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    // School ERP users & platform staff follow separate institutional/admin policies
+    if (user.role !== 'independent_student' && user.role !== 'counselling_client') {
+      next();
+      return;
+    }
+    const db = getDb();
+    ensureCounsellingAndHubInitialized(db);
+    ensurePaymentConfigInitialized(db);
+    const access = evaluateIndividualSubscriptionAccess({
+      user,
+      subscriptions: db.hubSubscriptions || [],
+      platformOrders: db.paymentOrders || [],
+      serverNowMs: Date.now(),
+    });
+    if (!access.hasAccess) {
+      res.status(402).json({
+        error: access.bannerDetail,
+        code: 'SUBSCRIPTION_SUSPENDED',
+        accessState: access,
+      });
+      return;
+    }
+    next();
+  };
 
   // ============================================================================
   // 1. PUBLIC CATALOGUE, PREVIEWS & INDEPENDENT REGISTRATION
@@ -691,7 +753,7 @@ export function registerCounsellingAndHubRoutes(
       timestamp: nowIso,
     });
 
-    // Step 4 & 5: Programme Enrolment, Coupon, GST & COO Payment Verification Policy
+    // Step 4 & 5: Official 7-Day Free Trial (Product-Scoped) + Static UPI QR COO Verification Model
     const chosenServiceId = String(b.selectedServiceId || 'svc-brain-basic');
     const service =
       (db.personalServiceCatalog || []).find((s) => s.id === chosenServiceId && s.active) ||
@@ -705,18 +767,23 @@ export function registerCounsellingAndHubRoutes(
       coupons: db.promoCoupons || [],
     });
 
-    const isPaidCheckout = !b.freeTrial && pricing.totalPayableInr > 0;
+    ensurePaymentConfigInitialized(db);
+    const trialDupCheck = hasIdentityAlreadyUsedTrial({
+      email,
+      mobile,
+      registry: db.trialIdentityRegistry || [],
+      existingUsers: db.users.filter((u) => u.id !== userId),
+    });
+
     const submittedUtr = String(b.utrNumber || '').trim().toUpperCase();
-    if (isPaidCheckout && submittedUtr) {
+    if (submittedUtr) {
       const utrCheck = validateUtrNumber(submittedUtr);
       if (!utrCheck.valid) {
-        // Roll back newly pushed user/profile/consents before returning 400
         db.users = db.users.filter((u) => u.id !== userId);
         db.individualProfiles = (db.individualProfiles || []).filter((p) => p.userId !== userId);
         res.status(400).json({ error: utrCheck.error });
         return;
       }
-      ensurePaymentConfigInitialized(db);
       const dupUtr = (db.paymentOrders || []).find(
         (o) =>
           o.scope === 'platform' &&
@@ -735,13 +802,42 @@ export function registerCounsellingAndHubRoutes(
     }
 
     const durationDays =
-      service.billingCycle === 'Free'
+      billingPref === 'Annual'
         ? 365
-        : billingPref === 'Annual'
-          ? 365
-          : service.billingCycle === 'Monthly'
-            ? 30
-            : 90;
+        : service.billingCycle === 'Monthly'
+          ? 30
+          : service.billingCycle === 'Quarterly'
+            ? 90
+            : 30;
+
+    // 7-Day Free Trial Activation (Server UTC Time ONLY, strictly ONE trial per email/mobile identity!)
+    // If identity already consumed a trial (even if the first account's trial is still active!),
+    // DO NOT grant any future trialExpiresAt on the duplicate account -> access stays immediately blocked until COO payment verification!
+    const serverNowMs = Date.now();
+    const grantTrial = !trialDupCheck.alreadyUsed && b.skipFreeTrial !== true;
+    const trialWindow = grantTrial
+      ? computeTrialWindow(serverNowMs)
+      : {
+          trialStartedAt: null as string | null,
+          trialExpiresAt: null as string | null,
+        };
+
+    newUser.trialStartedAt = trialWindow.trialStartedAt;
+    newUser.trialExpiresAt = trialWindow.trialExpiresAt;
+    newUser.trialProductId = service.id;
+    newUser.trialConsumed = true;
+
+    if (grantTrial && trialWindow.trialStartedAt && trialWindow.trialExpiresAt) {
+      db.trialIdentityRegistry!.unshift({
+        id: `treg-${serverNowMs}-${Math.random().toString(36).slice(2, 5)}`,
+        normalizedEmail: normalizeEmailForTrialIdentity(email),
+        normalizedMobile: normalizeMobileForTrialIdentity(mobile),
+        firstUserId: userId,
+        trialProductId: service.id,
+        trialStartedAt: trialWindow.trialStartedAt,
+        trialExpiresAt: trialWindow.trialExpiresAt,
+      });
+    }
 
     const subscription: HubSubscription = {
       id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -749,23 +845,33 @@ export function registerCounsellingAndHubRoutes(
       serviceId: service.id,
       serviceName: service.name,
       vertical: service.vertical,
-      billingCycle: billingPref === 'Annual' && service.billingCycle === 'Monthly' ? 'Annual' : service.billingCycle,
-      status: b.freeTrial ? 'Trial' : isPaidCheckout ? 'Pending Verification' : 'Active',
-      startedAt: nowIso.slice(0, 10),
-      validUntil: addDaysIso(b.freeTrial ? 7 : durationDays),
+      billingCycle:
+        billingPref === 'Annual' && service.billingCycle === 'Monthly'
+          ? 'Annual'
+          : service.billingCycle,
+      status: grantTrial ? 'Trial' : 'Pending Verification',
+      startedAt: (trialWindow.trialStartedAt || nowIso).slice(0, 10),
+      validUntil: (trialWindow.trialExpiresAt || nowIso).slice(0, 10),
+      validUntilIso: trialWindow.trialExpiresAt || nowIso,
+      durationDays: grantTrial ? 7 : durationDays,
       autoRenew: false,
-      entitlements: service.includedEntitlements,
+      entitlements: [...service.includedEntitlements],
     };
     db.hubSubscriptions!.unshift(subscription);
 
     let paymentOrder: PaymentOrderRecord | null = null;
-    if (isPaidCheckout) {
-      ensurePaymentConfigInitialized(db);
+    if (submittedUtr && pricing.totalPayableInr > 0) {
       const platformCfg = (db.merchantPaymentConfigs || []).find((c) => c.scope === 'platform');
       const seq = (db.paymentOrders || []).length + 1001;
       const orderRef = `ORD-TC-${new Date().getFullYear()}-${seq}`;
       const upiId = platformCfg?.upiId || PLATFORM_OFFICIAL_UPI_ID;
       const payeeName = platformCfg?.upiPayeeName || PLATFORM_MERCHANT_NAME;
+      const screenshotDataUrl =
+        typeof b.screenshotDataUrl === 'string' &&
+        /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(b.screenshotDataUrl) &&
+        b.screenshotDataUrl.length <= 1_600_000
+          ? b.screenshotDataUrl
+          : undefined;
       paymentOrder = {
         id: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         orderRef,
@@ -784,6 +890,8 @@ export function registerCounsellingAndHubRoutes(
         payerPhone: mobile,
         studentId: null,
         purposeTitle: `${service.name} (${billingPref})`,
+        serviceId: service.id,
+        subscriptionDurationDays: durationDays,
         baseAmountInr: pricing.baseAmountInr,
         discountInr: pricing.discountInr,
         gstAmountInr: pricing.gstAmountInr,
@@ -798,15 +906,15 @@ export function registerCounsellingAndHubRoutes(
           transactionRef: orderRef,
           transactionNote: service.name,
         }),
-        status: submittedUtr ? 'Pending Manual Verification' : 'Created',
-        manualClaim: submittedUtr
-          ? {
-              utrNumber: submittedUtr,
-              submittedAt: nowIso,
-              submittedBy: fullName,
-              screenshotNote: String(b.utrNote || '').trim().slice(0, 200) || 'Submitted at Student Hub Checkout',
-            }
-          : undefined,
+        status: 'Pending Manual Verification',
+        verificationSubStatus: 'Pending Verification',
+        manualClaim: {
+          utrNumber: submittedUtr,
+          submittedAt: nowIso,
+          submittedBy: fullName,
+          screenshotNote: String(b.utrNote || '').trim().slice(0, 200) || 'Submitted via The Counsellor Static UPI QR',
+          screenshotDataUrl,
+        },
         refundedAmountInr: 0,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -819,44 +927,48 @@ export function registerCounsellingAndHubRoutes(
         actorUserId: userId,
         actorName: fullName,
         actorRole: accountScope,
-        action: submittedUtr ? 'MANUAL_CLAIM_SUBMITTED' : 'ORDER_CREATED',
+        action: 'MANUAL_CLAIM_SUBMITTED',
         entityId: paymentOrder.id,
-        detail: submittedUtr
-          ? `Registered paid enrolment ${orderRef} (₹${pricing.totalPayableInr}) with UTR ${submittedUtr} — held pending COO payment verification (portal access blocked).`
-          : `Created paid enrolment order ${orderRef} (₹${pricing.totalPayableInr}) — held pending COO payment verification.`,
+        detail: `Submitted Static UPI UTR ${submittedUtr} on ${orderRef} (₹${pricing.totalPayableInr}) — Pending COO Verification.`,
         timestamp: nowIso,
       });
-
-      // STRICT COO VERIFICATION GATE: Portal access & credentials withheld until COO verifies payment!
       newUser.paymentVerificationStatus = 'pending_coo_verification';
       newUser.pendingPaymentOrderRef = orderRef;
     }
 
     const receipt: HubPaymentTransaction = {
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      receiptNo: isPaidCheckout
-        ? `PENDING-${paymentOrder?.orderRef || Date.now()}`
-        : `RCPT-${new Date().getFullYear()}-${String((db.hubPaymentTransactions?.length || 0) + 1001)}`,
+      receiptNo: paymentOrder
+        ? `PENDING-${paymentOrder.orderRef}`
+        : `TRIAL-${new Date().getFullYear()}-${String((db.hubPaymentTransactions?.length || 0) + 1001)}`,
       userId,
       payerName: fullName,
       serviceId: service.id,
       serviceName: service.name,
-      baseAmountInr: b.freeTrial ? 0 : pricing.baseAmountInr,
-      discountInr: b.freeTrial ? 0 : pricing.discountInr,
+      baseAmountInr: paymentOrder ? pricing.baseAmountInr : 0,
+      discountInr: paymentOrder ? pricing.discountInr : 0,
       couponCode: pricing.appliedCoupon || undefined,
-      gstAmountInr: b.freeTrial ? 0 : pricing.gstAmountInr,
-      totalPaidInr: b.freeTrial ? 0 : pricing.totalPayableInr,
-      paymentMode:
-        b.freeTrial || pricing.totalPayableInr === 0
-          ? 'Free Trial / Basic'
-          : b.paymentMode || 'UPI',
-      status:
-        b.freeTrial || pricing.totalPayableInr === 0
-          ? 'Free Activated'
-          : 'Pending COO Verification',
+      gstAmountInr: paymentOrder ? pricing.gstAmountInr : 0,
+      totalPaidInr: paymentOrder ? pricing.totalPayableInr : 0,
+      paymentMode: paymentOrder ? 'UPI' : 'Free Trial / Basic',
+      status: paymentOrder ? 'Pending COO Verification' : 'Free Activated',
       createdAt: nowIso,
     };
     db.hubPaymentTransactions!.unshift(receipt);
+
+    db.hubNotifications!.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId,
+      category: grantTrial ? 'trial_activated' : 'trial_expired',
+      title: grantTrial
+        ? `7-Day Free Trial Activated — ${service.name}`
+        : 'Free Trial Already Used — Payment Verification Required',
+      message: grantTrial
+        ? `Welcome to Rai Plus! You have full eligible access to ${service.name} for 7 days (until ${(trialWindow.trialExpiresAt || nowIso).slice(0, 10)}). Upgrade via The Counsellor's UPI QR before expiry.`
+        : `A 7-day free trial was already used for this ${trialDupCheck.matchedBy || 'account'}. Complete UPI payment to The Counsellor and submit your UTR + screenshot for COO verification.`,
+      read: false,
+      createdAt: nowIso,
+    });
 
     db.studentAchievements![userId] = {
       userId,
@@ -885,42 +997,39 @@ export function registerCounsellingAndHubRoutes(
     appendAuditLog({
       schoolId: null,
       actor: newUser,
-      action: isPaidCheckout
-        ? 'PAID_ENROLMENT_PENDING_COO_VERIFICATION'
-        : 'INDEPENDENT_ACCOUNT_REGISTERED',
+      action: grantTrial ? 'SEVEN_DAY_TRIAL_ACTIVATED' : 'DUPLICATE_TRIAL_BLOCKED',
       entityType: accountScope,
       entityId: userId,
-      detail: isPaidCheckout
-        ? `Registered ${accountScope} for ${service.name} (${paymentOrder?.orderRef}) — portal access locked pending COO payment verification`
-        : `Registered ${accountScope} (${isMinor ? 'Minor with Guardian Consent' : 'Adult'}) enrolled in ${service.name} (${receipt.receiptNo})`,
+      detail: grantTrial
+        ? `Activated product-scoped 7-day free trial for ${service.name} (expires ${trialWindow.trialExpiresAt})`
+        : `Duplicate trial prevented (${trialDupCheck.matchedBy || 'identity match'}) — redirected to COO-verified Static UPI QR payment`,
     });
     saveDb(db);
 
-    if (isPaidCheckout) {
-      res.status(201).json({
-        pendingVerification: true,
-        token: null,
-        user: null,
-        activeSchoolId: null,
-        order: paymentOrder,
-        subscription,
-        receipt,
-        verificationPolicy: [...PLATFORM_COO_VERIFICATION_NOTICES],
-        message:
-          'Registration recorded. Portal access will not be granted until payment is verified by the COO. Login credentials will be issued only after verification.',
-      });
-      return;
-    }
+    const accessState = evaluateIndividualSubscriptionAccess({
+      user: newUser,
+      subscriptions: db.hubSubscriptions || [],
+      platformOrders: db.paymentOrders || [],
+      serverNowMs,
+    });
 
     const token = createSessionForUser(newUser, res, req);
     res.status(201).json({
-      pendingVerification: false,
+      pendingVerification: !accessState.hasAccess,
+      trialGranted: grantTrial,
+      duplicateTrialBlocked: trialDupCheck.alreadyUsed,
       token,
       user: sanitizeUserForClient(newUser),
       activeSchoolId: null,
       profile,
       subscription,
+      order: paymentOrder,
       receipt,
+      accessState,
+      verificationPolicy: [...PLATFORM_COO_VERIFICATION_NOTICES],
+      message: grantTrial
+        ? `7-Day Free Trial activated for ${service.name}! Explore your product now and upgrade via The Counsellor's UPI QR before ${(trialWindow.trialExpiresAt || nowIso).slice(0, 10)}.`
+        : 'A 7-day free trial has already been used for this verified identity. Complete UPI payment to The Counsellor and submit your UTR + screenshot for COO verification to unlock access.',
     });
   });
 
@@ -1031,9 +1140,27 @@ export function registerCounsellingAndHubRoutes(
     const guardian = profile.isMinor
       ? (db.guardianRelationships || []).find((g) => g.minorUserId === userId) || null
       : null;
+    ensurePaymentConfigInitialized(db);
     const subscriptions = (db.hubSubscriptions || []).filter((s) => s.userId === userId);
     const receipts = (db.hubPaymentTransactions || []).filter((t) => t.userId === userId);
-    const activeEntitlements = getActiveEntitlementsForUser(db, userId);
+    const platformOrders = (db.paymentOrders || []).filter(
+      (o) => o.scope === 'platform' && o.payerUserId === userId,
+    );
+    const accessState =
+      user.role === 'independent_student' || user.role === 'counselling_client'
+        ? evaluateIndividualSubscriptionAccess({
+            user,
+            subscriptions,
+            platformOrders,
+            serverNowMs: Date.now(),
+          })
+        : null;
+    const activeEntitlements = accessState
+      ? accessState.eligibleProductEntitlements
+      : getActiveEntitlementsForUser(db, userId);
+    const notifications = (db.hubNotifications || [])
+      .filter((n) => n.userId === userId)
+      .slice(0, 20);
     const goals = (db.studentGoals || []).filter((g) => g.userId === userId);
     const gameAttempts = (db.brainGameAttempts || []).filter((a) => a.userId === userId);
     const achievements = db.studentAchievements?.[userId] || {
@@ -1099,6 +1226,9 @@ export function registerCounsellingAndHubRoutes(
       ageBand: getAgeBandForBenchmark(profile.ageYears),
       subscriptions,
       activeEntitlements,
+      accessState,
+      platformOrders: platformOrders.slice(0, 25),
+      notifications,
       receipts,
       catalogServices: (db.personalServiceCatalog || []).filter((s) => s.active),
       brainGames: (db.brainGamesCatalog || []).filter((g) => g.active),
@@ -1214,12 +1344,14 @@ export function registerCounsellingAndHubRoutes(
     });
   });
 
-  // Subscribe / Upgrade / Renew with Coupon & Automatic Tax Receipt
-  app.post('/api/hub/checkout', requireAuth, (req: AuthedRequest, res) => {
+  // Static UPI QR Payment Submission & Renewal (ONLY The Counsellor's Static UPI QR — NEVER auto-approves!)
+  const handleSubmitStaticUpiPayment = (req: AuthedRequest, res: Response) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
+    ensurePaymentConfigInitialized(db);
     const user = req.user!;
     const b = req.body || {};
+
     const service = (db.personalServiceCatalog || []).find(
       (s) => s.id === b.serviceId && s.active,
     );
@@ -1236,31 +1368,109 @@ export function registerCounsellingAndHubRoutes(
       coupons: db.promoCoupons || [],
     });
 
+    const utr = String(b.utrNumber || '').trim().toUpperCase();
+    const utrCheck = validateUtrNumber(utr);
+    if (!utrCheck.valid) {
+      res.status(400).json({ error: utrCheck.error });
+      return;
+    }
+
+    // Strict Duplicate UTR Prevention across ALL Platform orders!
+    const dupOrder = (db.paymentOrders || []).find(
+      (o) =>
+        o.scope === 'platform' &&
+        o.manualClaim?.utrNumber?.toUpperCase() === utr &&
+        o.status !== 'Rejected' &&
+        o.status !== 'Failed',
+    );
+    if (dupOrder) {
+      db.paymentAuditLogs!.unshift({
+        id: `paud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        scope: 'platform',
+        schoolId: null,
+        actorUserId: user.id,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DUPLICATE_PREVENTED',
+        entityId: dupOrder.id,
+        detail: `Blocked duplicate UTR ${utr} submitted by ${user.name} (already exists on ${dupOrder.orderRef}).`,
+        timestamp: new Date().toISOString(),
+      });
+      saveDb(db);
+      res.status(409).json({
+        error: `UTR ${utr} has already been used on order ${dupOrder.orderRef}. Duplicate UTR reuse is blocked and logged.`,
+        duplicateUtr: true,
+      });
+      return;
+    }
+
+    const screenshotDataUrl =
+      typeof b.screenshotDataUrl === 'string' &&
+      /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(b.screenshotDataUrl) &&
+      b.screenshotDataUrl.length <= 1_600_000
+        ? b.screenshotDataUrl
+        : undefined;
+
     const nowIso = new Date().toISOString();
     const durationDays =
-      service.billingCycle === 'Free' ? 365 : billingPref === 'Annual' ? 365 : 30;
+      typeof b.durationDays === 'number' && b.durationDays >= 7
+        ? Math.min(1825, Math.round(b.durationDays))
+        : billingPref === 'Annual'
+          ? 365
+          : service.billingCycle === 'Quarterly'
+            ? 90
+            : 30;
 
-    const subscription: HubSubscription = {
-      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      userId: user.id,
+    const platformCfg = (db.merchantPaymentConfigs || []).find((c) => c.scope === 'platform');
+    const seq = (db.paymentOrders || []).length + 1001;
+    const orderRef = `ORD-TC-${new Date().getFullYear()}-${seq}`;
+    const order: PaymentOrderRecord = {
+      id: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      orderRef,
+      idempotencyKey: `upi-${user.id}-${utr}`,
+      scope: 'platform',
+      schoolId: null,
+      merchantConfigId: platformCfg?.id || PLATFORM_MERCHANT_CONFIG_ID,
+      merchantLegalName: platformCfg?.merchantLegalName || PLATFORM_MERCHANT_NAME,
+      productDomain:
+        service.vertical === 'Personal Counselling'
+          ? 'personal_counselling'
+          : 'student_hub_subscription',
+      payerUserId: user.id,
+      payerName: user.name,
+      payerEmail: user.email,
+      studentId: null,
+      purposeTitle: `${service.name} (${billingPref} · ${durationDays}d)`,
       serviceId: service.id,
-      serviceName: service.name,
-      vertical: service.vertical,
-      billingCycle:
-        billingPref === 'Annual' && service.billingCycle === 'Monthly'
-          ? 'Annual'
-          : service.billingCycle,
-      status: 'Active',
-      startedAt: nowIso.slice(0, 10),
-      validUntil: addDaysIso(durationDays),
-      autoRenew: Boolean(b.autoRenew),
-      entitlements: service.includedEntitlements,
+      subscriptionDurationDays: durationDays,
+      baseAmountInr: pricing.baseAmountInr,
+      discountInr: pricing.discountInr,
+      gstAmountInr: pricing.gstAmountInr,
+      amountInr: pricing.totalPayableInr,
+      currency: 'INR',
+      selectedRail: 'static_upi_qr',
+      gatewayProvider: 'none',
+      status: 'Pending Manual Verification',
+      verificationSubStatus: 'Pending Verification',
+      manualClaim: {
+        utrNumber: utr,
+        submittedAt: nowIso,
+        submittedBy: user.name,
+        screenshotNote: String(b.screenshotNote || '').trim().slice(0, 240) || 'Paid via The Counsellor Static UPI QR',
+        screenshotDataUrl,
+      },
+      refundedAmountInr: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
-    db.hubSubscriptions!.unshift(subscription);
+
+    db.paymentOrders!.unshift(order);
+    user.paymentVerificationStatus = 'pending_coo_verification';
+    user.pendingPaymentOrderRef = orderRef;
 
     const receipt: HubPaymentTransaction = {
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      receiptNo: `RCPT-${new Date().getFullYear()}-${String((db.hubPaymentTransactions?.length || 0) + 1001)}`,
+      receiptNo: `PENDING-${orderRef}`,
       userId: user.id,
       payerName: user.name,
       serviceId: service.id,
@@ -1270,22 +1480,93 @@ export function registerCounsellingAndHubRoutes(
       couponCode: pricing.appliedCoupon || undefined,
       gstAmountInr: pricing.gstAmountInr,
       totalPaidInr: pricing.totalPayableInr,
-      paymentMode: pricing.totalPayableInr === 0 ? 'Free Trial / Basic' : b.paymentMode || 'UPI',
-      status: pricing.totalPayableInr === 0 ? 'Free Activated' : 'Paid',
+      paymentMode: 'UPI',
+      status: 'Pending COO Verification',
       createdAt: nowIso,
     };
     db.hubPaymentTransactions!.unshift(receipt);
+
+    db.paymentAuditLogs!.unshift({
+      id: `paud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      scope: 'platform',
+      schoolId: null,
+      actorUserId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
+      action: 'MANUAL_CLAIM_SUBMITTED',
+      entityId: order.id,
+      detail: `Submitted Static UPI QR payment ${orderRef} (₹${pricing.totalPayableInr}, UTR=${utr}, Screenshot=${screenshotDataUrl ? 'Attached' : 'None'}) — Pending COO Verification (NOT auto-approved).`,
+      timestamp: nowIso,
+    });
+
+    db.hubNotifications!.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId: user.id,
+      category: 'payment_submitted',
+      title: `Payment Submitted (${orderRef}) — Pending COO Verification`,
+      message: `UTR ${utr} for ${service.name} (₹${pricing.totalPayableInr}) has been submitted. Access will be activated immediately after COO verification.`,
+      read: false,
+      createdAt: nowIso,
+    });
     saveDb(db);
 
-    res.status(201).json({
-      subscription,
-      receipt,
-      activeEntitlements: getActiveEntitlementsForUser(db, user.id),
+    const accessState = evaluateIndividualSubscriptionAccess({
+      user,
+      subscriptions: db.hubSubscriptions || [],
+      platformOrders: db.paymentOrders || [],
+      serverNowMs: Date.now(),
     });
+
+    res.status(201).json({
+      order,
+      receipt,
+      accessState,
+      message:
+        'UPI payment details submitted for COO verification. Paid access activates strictly after manual verification by the COO.',
+    });
+  };
+
+  app.post('/api/hub/payments/submit-upi', requireAuth, handleSubmitStaticUpiPayment);
+  app.post('/api/hub/checkout', requireAuth, handleSubmitStaticUpiPayment);
+
+  // Student Refund Request (queues order under 'Refund Requested' in COO Verification Dashboard!)
+  app.post('/api/hub/payments/:orderId/request-refund', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    ensureCounsellingAndHubInitialized(db);
+    ensurePaymentConfigInitialized(db);
+    const user = req.user!;
+    const order = (db.paymentOrders || []).find(
+      (o) => o.id === req.params.orderId && o.scope === 'platform' && o.payerUserId === user.id,
+    );
+    if (!order) {
+      res.status(404).json({ error: 'Payment order not found.' });
+      return;
+    }
+    const reason = String(req.body?.reason || '').trim().slice(0, 260);
+    if (reason.length < 3) {
+      res.status(400).json({ error: 'Please provide a brief reason for your refund request.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    order.verificationSubStatus = 'Refund Requested';
+    order.refundRequestedAt = nowIso;
+    order.refundRequestReason = reason;
+    order.updatedAt = nowIso;
+    db.hubNotifications!.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId: user.id,
+      category: 'refund_status',
+      title: `Refund Requested (${order.orderRef})`,
+      message: `Your refund request has been queued for review by the COO.`,
+      read: false,
+      createdAt: nowIso,
+    });
+    saveDb(db);
+    res.json({ order });
   });
 
-  // Student Goals CRUD
-  app.post('/api/hub/goals', requireAuth, (req: AuthedRequest, res) => {
+  // Student Goals CRUD (Protected by Server-Side Trial/Paid Access Guard!)
+  app.post('/api/hub/goals', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const user = req.user!;
@@ -1309,7 +1590,7 @@ export function registerCounsellingAndHubRoutes(
     res.status(201).json({ goal });
   });
 
-  app.patch('/api/hub/goals/:goalId', requireAuth, (req: AuthedRequest, res) => {
+  app.patch('/api/hub/goals/:goalId', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     const goal = (db.studentGoals || []).find(
       (g) => g.id === req.params.goalId && g.userId === req.user!.id,
@@ -1327,7 +1608,7 @@ export function registerCounsellingAndHubRoutes(
   });
 
   // Record Brain Game Attempt (enforces Free vs Premium game subscription access!)
-  app.post('/api/hub/games/attempt', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/games/attempt', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const user = req.user!;
@@ -1381,7 +1662,7 @@ export function registerCounsellingAndHubRoutes(
   });
 
   // Save N3C Assessment (Individual or Mutual-Consent Paired!)
-  app.post('/api/hub/n3c/assessments', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/n3c/assessments', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const user = req.user!;
@@ -1502,7 +1783,7 @@ export function registerCounsellingAndHubRoutes(
   });
 
   // Habit Transformation Programme & Daily Logs
-  app.post('/api/hub/habits', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/habits', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const user = req.user!;
@@ -1531,7 +1812,7 @@ export function registerCounsellingAndHubRoutes(
     res.status(201).json({ programme });
   });
 
-  app.post('/api/hub/habits/:progId/log', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/habits/:progId/log', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     const prog = (db.habitProgrammes || []).find(
       (p) => p.id === req.params.progId && p.userId === req.user!.id,
@@ -1564,7 +1845,7 @@ export function registerCounsellingAndHubRoutes(
   });
 
   // Stress & Emotional Wellbeing Check-In
-  app.post('/api/hub/stress/check-in', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/stress/check-in', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const b = req.body || {};
@@ -1591,7 +1872,7 @@ export function registerCounsellingAndHubRoutes(
   });
 
   // Integrated StudyIQ Personalised Plan inside Student Hub (Zero Duplication!)
-  app.post('/api/hub/study-plan', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/hub/study-plan', requireAuth, requireIndividualActiveAccess, (req: AuthedRequest, res) => {
     const db = getDb();
     ensureCounsellingAndHubInitialized(db);
     const user = req.user!;

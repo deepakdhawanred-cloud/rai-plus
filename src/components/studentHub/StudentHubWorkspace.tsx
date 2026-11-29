@@ -31,6 +31,7 @@ import type {
   CounsellingAppointment,
   GuardianRelationship,
   HabitProgramme,
+  HubNotificationRecord,
   HubPaymentTransaction,
   HubSubscription,
   IndividualProfile,
@@ -42,12 +43,17 @@ import type {
   UnifiedPersonalGrowthReport,
 } from '../../types/counsellingAndHub';
 import type { StudyIqExamConfig, StudyIqGeneratedPlan } from '../../types/studyIq';
-import type { PublicCheckoutMerchantInfo } from '../../types/paymentConfig';
+import type {
+  PaymentOrderRecord,
+  PublicCheckoutMerchantInfo,
+} from '../../types/paymentConfig';
+import type { IndividualAccessEvaluation } from '../../utils/trialAccessEngine';
 import { calculateAgeFromDob, calculateCheckoutPricing } from '../../utils/studentHubEngine';
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
 import { BrainGamesArcade } from './BrainGamesArcade';
 import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
+import { StudentStaticUpiPaymentPanel } from '../payments/StudentStaticUpiPaymentPanel';
 
 interface StudentHubWorkspaceProps {
   initialSection?: string | null;
@@ -80,6 +86,9 @@ interface HubMePayload {
   ageBand: 'Under 12' | '12–15' | '16–18' | '18+';
   subscriptions: HubSubscription[];
   activeEntitlements: string[];
+  accessState?: IndividualAccessEvaluation | null;
+  platformOrders?: PaymentOrderRecord[];
+  notifications?: HubNotificationRecord[];
   receipts: HubPaymentTransaction[];
   catalogServices: ServiceCatalogItem[];
   brainGames: BrainGameSpec[];
@@ -166,8 +175,8 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
   const [selectedServiceId, setSelectedServiceId] = useState('svc-brain-basic');
   const [billingPref, setBillingPref] = useState<'Monthly' | 'Annual'>('Monthly');
   const [couponCode, setCouponCode] = useState('');
-  const [paymentMode, setPaymentMode] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
-  const [useFreeTrial, setUseFreeTrial] = useState(false);
+  const [paymentMode] = useState<'UPI'>('UPI');
+  const [useFreeTrial, setUseFreeTrial] = useState(true);
   const [regUtrNumber, setRegUtrNumber] = useState('');
   const [regUtrNote, setRegUtrNote] = useState('');
   const [pendingVerificationResult, setPendingVerificationResult] = useState<{
@@ -317,7 +326,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
           utrNote: regUtrNote.trim() || undefined,
         }),
       });
-      if (res.pendingVerification || !res.token || !res.user) {
+      if (!res.token || !res.user) {
         setPendingVerificationResult({
           orderRef: res.order?.orderRef || res.receipt.receiptNo,
           amountInr: res.order?.amountInr || res.receipt.totalPaidInr,
@@ -337,7 +346,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
         return;
       }
       setLatestReceipt(res.receipt);
-      setNotice(`Account activated! Automatic receipt generated: ${res.receipt.receiptNo}`);
+      setNotice(res.message || `7-Day Free Trial activated! Reference: ${res.receipt.receiptNo}`);
       onAuthSuccess?.({
         token: res.token,
         user: res.user,
@@ -619,8 +628,72 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'today' && (
+            {hubData && hubData.accessState && !hubData.accessState.hasAccess && dashTab !== 'profile' && (
+              <StudentStaticUpiPaymentPanel
+                token={token || ''}
+                accessState={hubData.accessState}
+                merchant={platformMerchant}
+                services={hubData.catalogServices}
+                orders={hubData.platformOrders || []}
+                receipts={hubData.receipts}
+                defaultServiceId={hubData.user.trialProductId || undefined}
+                onSubmitted={loadHubMe}
+                onNotice={(m) => setNotice(m)}
+                onError={(m) => setError(m)}
+              />
+            )}
+
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'today' && (
               <div className="space-y-5">
+                {/* Official 7-Day Free Trial Status Card */}
+                {hubData.accessState?.isTrialActive && (
+                  <div className="rounded-2xl bg-gradient-to-br from-[#142B46] via-[#1C3B61] to-[#10243C] p-6 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-300">My Rai Plus Account</span>
+                        <span className="rounded-full bg-[#D6B66D] px-2.5 py-0.5 text-[10px] font-extrabold text-[#142B46]">
+                          FREE TRIAL
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2.5">
+                        <p className="font-display text-3xl sm:text-4xl font-extrabold text-[#F5D88A]">
+                          {hubData.accessState.trialDaysRemaining}{' '}
+                          {hubData.accessState.trialDaysRemaining === 1 ? 'Day' : 'Days'}
+                        </p>
+                        <span className="text-xs text-slate-300">
+                          Remaining trial period (expires {hubData.accessState.trialExpiresAt?.slice(0, 10)})
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-200 max-w-xl">
+                        Upgrade to a paid plan via The Counsellor’s Static UPI QR to continue after your 7-day trial.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDashTab('games')}
+                        className="rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CA82]"
+                      >
+                        Explore Your Products
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDashTab('subscription')}
+                        className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
+                      >
+                        Upgrade to Paid Plan (UPI QR)
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {hubData.notifications && hubData.notifications.length > 0 && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <strong>{hubData.notifications[0].title}:</strong> {hubData.notifications[0].message}
+                    </span>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
                     <p className="text-[11px] font-bold text-slate-500 uppercase">Streak</p>
@@ -660,7 +733,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'games' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'games' && (
               <BrainGamesArcade
                 games={hubData.brainGames}
                 activeEntitlements={hubData.activeEntitlements}
@@ -671,7 +744,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               />
             )}
 
-            {hubData && dashTab === 'study_planner' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'study_planner' && (
               <div className="space-y-5">
                 <form onSubmit={handleGenerateHubStudyPlan} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -719,7 +792,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'goals' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'goals' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <h3 className="font-display text-base font-extrabold text-[#142B46]">My Personal &amp; Exam Goals</h3>
                 <form onSubmit={handleAddGoal} className="flex flex-wrap gap-2">
@@ -747,7 +820,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'tests' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'tests' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
                 <h3 className="font-display text-base font-extrabold text-[#142B46]">My Tests &amp; Mock Schedule</h3>
                 {hubData.studyPlans.length === 0 ? (
@@ -765,7 +838,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'performance' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'performance' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
                 <h3 className="font-display text-base font-extrabold text-[#142B46]">My Performance History</h3>
                 {hubData.gameAttempts.length === 0 ? (
@@ -786,7 +859,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'achievements' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'achievements' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-base font-extrabold text-[#142B46]">Achievements, Levels &amp; Streaks</h3>
@@ -808,7 +881,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'counselling' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'counselling' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -848,7 +921,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'reports' && (
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'reports' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -891,69 +964,19 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {hubData && dashTab === 'subscription' && (
-              <div className="space-y-5">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-base font-extrabold text-[#142B46]">My Active Subscriptions &amp; Programmes</h3>
-                    <input
-                      type="text"
-                      value={checkoutCoupon}
-                      onChange={(e) => setCheckoutCoupon(e.target.value)}
-                      placeholder="Promo Coupon (e.g., RAIPLUS20)"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs uppercase"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {hubData.catalogServices.filter((s) => s.vertical !== 'Personal Counselling').map((svc) => {
-                      const active = hubData.subscriptions.some((sub) => sub.serviceId === svc.id && sub.status === 'Active');
-                      return (
-                        <div key={svc.id} className="rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
-                          <div>
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs font-extrabold text-[#142B46]">{svc.name}</p>
-                              <span className="font-mono text-xs font-extrabold text-amber-800">
-                                {svc.priceInr === 0 ? 'FREE' : `₹${svc.priceInr}/${svc.billingCycle}`}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-600 mt-1">{svc.description}</p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={busy || active}
-                            onClick={() => void handleSubscribeUpgrade(svc.id)}
-                            className={`rounded-lg py-1.5 text-xs font-bold ${
-                              active ? 'bg-emerald-100 text-emerald-900' : 'bg-[#142B46] text-white hover:bg-[#1E3B5C]'
-                            }`}
-                          >
-                            {active ? 'Active Plan ✓' : svc.priceInr === 0 ? 'Activate Free' : 'Subscribe & Generate Receipt'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Automatic Receipts */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                  <h3 className="font-display text-base font-extrabold text-[#142B46] flex items-center gap-2">
-                    <Receipt className="h-4 w-4 text-emerald-700" /> Payment Receipts &amp; History
-                  </h3>
-                  <div className="space-y-2 text-xs">
-                    {hubData.receipts.map((r) => (
-                      <div key={r.id} className="rounded-lg border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-mono font-bold text-[#142B46]">{r.receiptNo} — {r.serviceName}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {r.createdAt.slice(0, 10)} · {r.paymentMode} {r.couponCode ? `· Coupon ${r.couponCode} (−₹${r.discountInr})` : ''} · GST ₹{r.gstAmountInr}
-                          </p>
-                        </div>
-                        <span className="font-mono text-sm font-extrabold text-emerald-800">₹{r.totalPaidInr} ({r.status})</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'subscription' && (
+              <StudentStaticUpiPaymentPanel
+                token={token || ''}
+                accessState={hubData.accessState}
+                merchant={platformMerchant}
+                services={hubData.catalogServices}
+                orders={hubData.platformOrders || []}
+                receipts={hubData.receipts}
+                defaultServiceId={hubData.user.trialProductId || undefined}
+                onSubmitted={loadHubMe}
+                onNotice={(m) => setNotice(m)}
+                onError={(m) => setError(m)}
+              />
             )}
 
             {hubData && dashTab === 'profile' && (
@@ -1338,71 +1361,47 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   </div>
                 ) : (
                   <>
+                    <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-4 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-display text-sm font-extrabold text-emerald-950">
+                          7 DAYS FREE TRIAL — Activated Automatically on First Account Activation
+                        </p>
+                        <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                          ₹0 TODAY
+                        </span>
+                      </div>
+                      <p className="text-emerald-900">
+                        Experience full eligible access to <strong>{selectedServiceObj.name}</strong> for 7 full days. After your trial expires, upgrade via <strong>The Counsellor’s Static UPI QR</strong> (verified manually by the COO) — all your data &amp; progress remain preserved.
+                      </p>
+                    </div>
+
                     <RaiPlusPaymentCard
                       upiId={platformMerchant?.upiId}
                       businessName={platformMerchant?.merchantLegalName || 'The Counsellor'}
-                      productName="Rai Plus"
+                      productName={`Rai Plus — ${selectedServiceObj.name}`}
                       underlyingPayeeName={platformMerchant?.upiUnderlyingPayeeName}
                       staticQrUrl={platformMerchant?.staticQrImageDataUrl}
                       verificationLines={platformMerchant?.verificationNoticeLines}
-                      amountInr={useFreeTrial ? 0 : previewPricing.totalPayableInr}
+                      amountInr={previewPricing.totalPayableInr}
                     />
 
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
                       <div className="flex justify-between font-bold"><span>Selected Programme</span><span>{selectedServiceObj.name}</span></div>
-                      <div className="flex justify-between"><span>Base Amount ({billingPref})</span><span className="font-mono">₹{previewPricing.baseAmountInr}</span></div>
-                      {previewPricing.discountInr > 0 && (
-                        <div className="flex justify-between text-emerald-700 font-bold"><span>Coupon ({previewPricing.appliedCoupon})</span><span className="font-mono">−₹{previewPricing.discountInr}</span></div>
-                      )}
-                      <div className="flex justify-between"><span>GST (18%)</span><span className="font-mono">₹{previewPricing.gstAmountInr}</span></div>
-                      <div className="flex justify-between text-base font-extrabold text-[#142B46] border-t border-slate-200 pt-2">
-                        <span>Total Payable</span>
-                        <span className="font-mono">₹{useFreeTrial ? 0 : previewPricing.totalPayableInr}</span>
-                      </div>
+                      <div className="flex justify-between"><span>First 7 Days (Eligible New Identity)</span><span className="font-mono font-bold text-emerald-700">₹0 (7-Day Free Trial)</span></div>
+                      <div className="flex justify-between"><span>Post-Trial Upgrade Price ({billingPref} incl. GST)</span><span className="font-mono">₹{previewPricing.totalPayableInr}</span></div>
+                      <div className="flex justify-between"><span>Payment Method (Post-Trial)</span><span className="font-bold text-[#142B46]">The Counsellor’s Static UPI QR Only</span></div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
-                      <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as typeof paymentMode)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                        <option value="UPI">Any UPI App (Scan QR / deepakdhawanred-1@okaxis)</option>
-                        <option value="Card">Debit / Credit Card</option>
-                        <option value="NetBanking">NetBanking</option>
-                      </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase" />
+                      <input
+                        type="text"
+                        value={regUtrNumber}
+                        onChange={(e) => setRegUtrNumber(e.target.value.toUpperCase())}
+                        placeholder="Optional: Already paid via UPI? Enter 12-digit UTR"
+                        className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase"
+                      />
                     </div>
-
-                    {!useFreeTrial && previewPricing.totalPayableInr > 0 && (
-                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5 text-xs">
-                        <p className="font-extrabold text-[#142B46]">
-                          Already scanned &amp; paid via UPI? Enter your 12-digit UTR for COO Verification:
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <input
-                            type="text"
-                            value={regUtrNumber}
-                            onChange={(e) => setRegUtrNumber(e.target.value.toUpperCase())}
-                            placeholder="UPI UTR / Transaction Ref (e.g., 433219847561)"
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs uppercase"
-                          />
-                          <input
-                            type="text"
-                            value={regUtrNote}
-                            onChange={(e) => setRegUtrNote(e.target.value)}
-                            placeholder="Optional note (e.g., Paid via GPay)"
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <p className="text-[11px] text-slate-600">
-                          Submitting a UTR queues your order for verification by the <strong>COO</strong>. Portal access and login credentials are issued strictly after verification.
-                        </p>
-                      </div>
-                    )}
-
-                    {selectedServiceObj.priceInr > 0 && (
-                      <label className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                        <input type="checkbox" checked={useFreeTrial} onChange={(e) => setUseFreeTrial(e.target.checked)} />
-                        <span>Activate 7-Day Free Introductory Trial (₹0 today) instead</span>
-                      </label>
-                    )}
                   </>
                 )}
               </div>
@@ -1439,10 +1438,8 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   className="rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {busy
-                    ? 'Submitting...'
-                    : !useFreeTrial && previewPricing && previewPricing.totalPayableInr > 0
-                      ? 'Submit Enrolment for COO Payment Verification'
-                      : 'Activate & Open Student Dashboard'}
+                    ? 'Activating 7-Day Trial...'
+                    : 'Start 7-Day Free Trial & Open Dashboard'}
                 </button>
               ))}
             </div>

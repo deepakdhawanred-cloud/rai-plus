@@ -111,6 +111,26 @@ export interface PromoCoupon {
   active: boolean;
 }
 
+export interface TrialIdentityRecord {
+  id: string;
+  normalizedEmail: string;
+  normalizedMobile: string;
+  firstUserId: string;
+  trialProductId: string;
+  trialStartedAt: string;
+  trialExpiresAt: string;
+}
+
+export interface HubNotificationRecord {
+  id: string;
+  userId: string;
+  category: 'trial_activated' | 'trial_expiring' | 'trial_expired' | 'payment_submitted' | 'payment_approved' | 'payment_rejected' | 'refund_status';
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
 export interface HubSubscription {
   id: string;
   userId: string;
@@ -121,6 +141,11 @@ export interface HubSubscription {
   status: 'Active' | 'Trial' | 'Pending Verification' | 'Expired' | 'Cancelled';
   startedAt: string;
   validUntil: string;
+  validUntilIso?: string;
+  durationDays?: number;
+  activatedByCooId?: string;
+  activatedByCooName?: string;
+  activatedAt?: string;
   autoRenew: boolean;
   entitlements: string[];
 }

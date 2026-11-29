@@ -37,6 +37,10 @@ import {
   sanitizePaymentConfigForClient,
   verifyWebhookSignature,
 } from './paymentVault.ts';
+import {
+  canActorVerifyCooPlatformPayment,
+  computePaidValidityWindow,
+} from '../src/utils/trialAccessEngine.ts';
 import type { DatabaseState } from './seedData.ts';
 import { getDb, saveDb } from './store.ts';
 import { createSlidingWindowRateLimiter } from './security.ts';
@@ -262,36 +266,134 @@ function reconcileConfirmedOrderToSchoolFeeLedger(
 }
 
 /**
- * Unlocks portal access & activates pending subscriptions when the COO (or verified gateway webhook)
+ * Unlocks portal access & activates paid subscriptions when the COO (or verified gateway webhook)
  * confirms a Platform ('The Counsellor') payment order.
+ * Records verifier ID, timestamp, UTR, configurable validity duration & pushes student notification.
  */
 function reconcileConfirmedPlatformAccountAccess(
   db: DatabaseState,
   order: PaymentOrderRecord,
   decision: 'Approved' | 'Rejected',
+  actor?: UserAccount,
+  durationDaysOverride?: number,
 ): void {
   if (order.scope !== 'platform' || !order.payerUserId) return;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  if (!Array.isArray(db.hubNotifications)) db.hubNotifications = [];
+
   const user = (db.users || []).find((u) => u.id === order.payerUserId);
-  if (user && (user.paymentVerificationStatus === 'pending_coo_verification' || user.pendingPaymentOrderRef === order.orderRef)) {
+  if (user) {
     user.paymentVerificationStatus = decision === 'Approved' ? 'verified' : 'rejected';
     if (decision === 'Approved') {
       user.pendingPaymentOrderRef = undefined;
     }
   }
+
   if (decision === 'Approved') {
-    for (const sub of db.hubSubscriptions || []) {
-      if (sub.userId === order.payerUserId && sub.status === 'Pending Verification') {
-        sub.status = 'Active';
+    const durationDays =
+      typeof durationDaysOverride === 'number' && durationDaysOverride > 0
+        ? Math.round(durationDaysOverride)
+        : order.subscriptionDurationDays || 30;
+    const window = computePaidValidityWindow(durationDays, nowMs);
+
+    const catalogService = (db.personalServiceCatalog || []).find(
+      (s) => s.id === order.serviceId,
+    );
+
+    // Upgrade matching Pending Verification subscription OR create a fresh Active paid subscription
+    let activatedSub = (db.hubSubscriptions || []).find(
+      (sub) =>
+        sub.userId === order.payerUserId &&
+        (sub.status === 'Pending Verification' ||
+          (order.serviceId && sub.serviceId === order.serviceId && sub.status === 'Trial')),
+    );
+
+    if (activatedSub) {
+      activatedSub.status = 'Active';
+      activatedSub.startedAt = window.startedAtDate;
+      activatedSub.validUntil = window.validUntilDate;
+      activatedSub.validUntilIso = window.validUntilIso;
+      activatedSub.durationDays = durationDays;
+      activatedSub.activatedByCooId = actor?.id || 'system';
+      activatedSub.activatedByCooName = actor?.name || 'COO';
+      activatedSub.activatedAt = nowIso;
+      if (catalogService) {
+        activatedSub.entitlements = [...catalogService.includedEntitlements];
+        activatedSub.billingCycle = durationDays >= 360 ? 'Annual' : catalogService.billingCycle === 'Free' ? 'Monthly' : catalogService.billingCycle;
       }
+    } else {
+      activatedSub = {
+        id: `sub-paid-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        userId: order.payerUserId,
+        serviceId: order.serviceId || catalogService?.id || 'svc-complete-bundle',
+        serviceName: catalogService?.name || order.purposeTitle,
+        vertical: catalogService?.vertical || 'Student Hub',
+        billingCycle: durationDays >= 360 ? 'Annual' : 'Monthly',
+        status: 'Active',
+        startedAt: window.startedAtDate,
+        validUntil: window.validUntilDate,
+        validUntilIso: window.validUntilIso,
+        durationDays,
+        activatedByCooId: actor?.id || 'system',
+        activatedByCooName: actor?.name || 'COO',
+        activatedAt: nowIso,
+        autoRenew: false,
+        entitlements: catalogService
+          ? [...catalogService.includedEntitlements]
+          : ['student_hub_core', 'brain_games_basic', 'brain_games_premium', 'study_iq_pro'],
+      };
+      if (!Array.isArray(db.hubSubscriptions)) db.hubSubscriptions = [];
+      db.hubSubscriptions.unshift(activatedSub);
     }
-    for (const tx of db.hubPaymentTransactions || []) {
-      if (tx.userId === order.payerUserId && tx.status === 'Pending COO Verification') {
-        tx.status = 'Paid';
-        if (order.receiptNo) {
-          tx.receiptNo = order.receiptNo;
-        }
-      }
+
+    order.activatedSubscriptionId = activatedSub.id;
+    order.verificationSubStatus = 'Verified';
+
+    let matchedTx = (db.hubPaymentTransactions || []).find(
+      (tx) => tx.userId === order.payerUserId && tx.status === 'Pending COO Verification',
+    );
+    if (matchedTx) {
+      matchedTx.status = 'Paid';
+      if (order.receiptNo) matchedTx.receiptNo = order.receiptNo;
+    } else {
+      if (!Array.isArray(db.hubPaymentTransactions)) db.hubPaymentTransactions = [];
+      db.hubPaymentTransactions.unshift({
+        id: `tx-coo-${Date.now()}`,
+        receiptNo: order.receiptNo || `TC-RCPT-${Date.now()}`,
+        userId: order.payerUserId,
+        payerName: order.payerName,
+        serviceId: activatedSub.serviceId,
+        serviceName: activatedSub.serviceName,
+        baseAmountInr: order.baseAmountInr,
+        discountInr: order.discountInr,
+        gstAmountInr: order.gstAmountInr,
+        totalPaidInr: order.amountInr,
+        paymentMode: 'UPI',
+        status: 'Paid',
+        createdAt: nowIso,
+      });
     }
+
+    db.hubNotifications.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId: order.payerUserId,
+      category: 'payment_approved',
+      title: 'Payment Verified by COO — Access Activated!',
+      message: `Your UPI payment (${order.orderRef}, UTR ${order.manualClaim?.utrNumber || 'Verified'}) was approved by ${actor?.name || 'COO'}. ${activatedSub.serviceName} is active until ${window.validUntilDate}. Receipt: ${order.receiptNo}.`,
+      read: false,
+      createdAt: nowIso,
+    });
+  } else {
+    db.hubNotifications.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId: order.payerUserId,
+      category: 'payment_rejected',
+      title: 'Payment Verification Not Approved',
+      message: `Order ${order.orderRef} could not be verified by the COO. Reason: ${order.rejectionReason || order.manualClaim?.reviewRemarks || 'Payment mismatch'}. Please re-submit a valid UTR and payment screenshot.`,
+      read: false,
+      createdAt: nowIso,
+    });
   }
 }
 
@@ -914,12 +1016,15 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
       return;
     }
 
-    const authz = canActorManageMerchantPayments({
-      actorRole: actor.role,
-      actorSchoolId: actor.schoolId || req.activeSchoolId || null,
-      targetScope: order.scope,
-      targetSchoolId: order.schoolId,
-    });
+    const authz =
+      order.scope === 'platform'
+        ? canActorVerifyCooPlatformPayment(actor)
+        : canActorManageMerchantPayments({
+            actorRole: actor.role,
+            actorSchoolId: actor.schoolId || req.activeSchoolId || null,
+            targetScope: order.scope,
+            targetSchoolId: order.schoolId,
+          });
     if (!authz.allowed) {
       logPaymentAudit(db, {
         scope: order.scope,
@@ -936,13 +1041,25 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
       return;
     }
 
-    const decision = req.body?.decision === 'Approved' ? 'Approved' : 'Rejected';
+    const rawAction = String(req.body?.action || req.body?.decision || 'Rejected');
+    const isFlagDuplicate = rawAction === 'FlagDuplicateUtr';
+    const decision: 'Approved' | 'Rejected' = rawAction === 'Approved' ? 'Approved' : 'Rejected';
     const bankStatementRef = String(req.body?.bankStatementRef || '').trim();
-    const remarks = String(req.body?.remarks || '').trim().slice(0, 300);
+    const remarks = String(req.body?.rejectionReason || req.body?.remarks || '').trim().slice(0, 300);
+    const durationDaysOverride =
+      typeof req.body?.durationDays === 'number' && req.body.durationDays > 0
+        ? Math.round(req.body.durationDays)
+        : undefined;
 
     if (decision === 'Approved' && bankStatementRef.length < 3) {
       res.status(400).json({
         error: 'Bank statement credit reference is mandatory to approve a manual payment.',
+      });
+      return;
+    }
+    if (decision === 'Rejected' && !isFlagDuplicate && order.scope === 'platform' && remarks.length < 3) {
+      res.status(400).json({
+        error: 'A clear rejection reason (mismatch detail) is required when rejecting a payment.',
       });
       return;
     }
@@ -964,16 +1081,26 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
 
     if (decision === 'Approved') {
       order.status = 'Confirmed';
+      order.verificationSubStatus = 'Verified';
+      order.rejectionReason = undefined;
       order.confirmedAt = nowIso;
       order.confirmationMethod = 'manual_finance_approval';
       if (!order.receiptNo) {
         order.receiptNo = generateImmutableReceiptNo(db, order.scope);
       }
       reconcileConfirmedOrderToSchoolFeeLedger(db, order);
-      reconcileConfirmedPlatformAccountAccess(db, order, 'Approved');
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Approved', actor, durationDaysOverride);
+    } else if (isFlagDuplicate) {
+      order.status = 'Rejected';
+      order.verificationSubStatus = 'Duplicate UTR Flagged';
+      order.flaggedForInvestigation = true;
+      order.rejectionReason = remarks || 'Flagged as Duplicate UTR for COO investigation.';
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Rejected', actor);
     } else {
       order.status = 'Rejected';
-      reconcileConfirmedPlatformAccountAccess(db, order, 'Rejected');
+      order.verificationSubStatus = 'Mismatch';
+      order.rejectionReason = remarks || 'Payment details did not match bank statement credit.';
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Rejected', actor);
     }
     order.updatedAt = nowIso;
 
@@ -985,7 +1112,7 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
       actorRole: actor.role,
       action: decision === 'Approved' ? 'MANUAL_CLAIM_APPROVED' : 'MANUAL_CLAIM_REJECTED',
       entityId: order.id,
-      detail: `${decision} ${order.orderRef} (UTR=${order.manualClaim.utrNumber}, BankRef=${bankStatementRef || 'N/A'}${order.receiptNo ? `, Receipt=${order.receiptNo}` : ''})`,
+      detail: `${isFlagDuplicate ? 'FLAGGED_DUPLICATE_UTR' : decision} ${order.orderRef} by ${actor.name} (${actor.id}) [UTR=${order.manualClaim.utrNumber}, BankRef=${bankStatementRef || 'N/A'}${order.receiptNo ? `, Receipt=${order.receiptNo}` : ''}${order.activatedSubscriptionId ? `, Sub=${order.activatedSubscriptionId}` : ''}${order.rejectionReason ? `, Reason=${order.rejectionReason}` : ''}]`,
     });
     appendAuditLog({
       schoolId: order.schoolId,

@@ -127,6 +127,12 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
 
   // Reconciliation & Refund inline states
   const [bankRefMap, setBankRefMap] = useState<Record<string, string>>({});
+  const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
+  const [durationDaysMap, setDurationDaysMap] = useState<Record<string, number>>({});
+  const [cooStatusFilter, setCooStatusFilter] = useState<
+    'all' | 'pending' | 'verified' | 'mismatch' | 'duplicate' | 'refund'
+  >('all');
+  const [previewScreenshotUrl, setPreviewScreenshotUrl] = useState<string | null>(null);
   const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
   const [refundAmount, setRefundAmount] = useState<number>(0);
   const [refundReason, setRefundReason] = useState('');
@@ -328,10 +334,19 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
     }
   }
 
-  async function handleManualReview(order: PaymentOrderRecord, decision: 'Approved' | 'Rejected') {
+  async function handleManualReview(
+    order: PaymentOrderRecord,
+    action: 'Approved' | 'Rejected' | 'FlagDuplicateUtr',
+  ) {
     const bankStatementRef = (bankRefMap[order.id] || '').trim();
-    if (decision === 'Approved' && bankStatementRef.length < 3) {
+    const rejectReason = (rejectReasonMap[order.id] || '').trim();
+    const durationDays = durationDaysMap[order.id] || order.subscriptionDurationDays || 30;
+    if (action === 'Approved' && bankStatementRef.length < 3) {
       setError('Enter the bank statement credit reference before approving.');
+      return;
+    }
+    if (action === 'Rejected' && order.scope === 'platform' && rejectReason.length < 3) {
+      setError('Enter a clear rejection reason (mismatch detail) before rejecting.');
       return;
     }
     setBusy(true);
@@ -342,17 +357,27 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
         {
           method: 'POST',
           body: JSON.stringify({
-            decision,
-            bankStatementRef: bankStatementRef || 'REJECTED-NOT-CREDITED',
-            remarks: decision === 'Approved' ? 'Verified against merchant bank statement' : 'Credit not received in bank statement',
+            action,
+            decision: action === 'Approved' ? 'Approved' : 'Rejected',
+            bankStatementRef: bankStatementRef || (action === 'FlagDuplicateUtr' ? 'FLAGGED-DUP-UTR' : 'REJECTED-MISMATCH'),
+            rejectionReason: rejectReason || undefined,
+            remarks:
+              action === 'Approved'
+                ? 'Verified against merchant bank statement by COO'
+                : action === 'FlagDuplicateUtr'
+                  ? rejectReason || 'Flagged as Duplicate UTR for COO investigation'
+                  : rejectReason || 'Credit mismatch in bank statement',
+            durationDays,
           }),
         },
         token || undefined,
       );
       flash(
-        decision === 'Approved'
-          ? `Approved ${res.order.orderRef} — Receipt ${res.order.receiptNo} issued!`
-          : `Rejected ${res.order.orderRef} cleanly with audit entry.`,
+        action === 'Approved'
+          ? `Approved & Activated ${res.order.orderRef} (${durationDays}d) — Receipt ${res.order.receiptNo} issued!`
+          : action === 'FlagDuplicateUtr'
+            ? `Flagged ${res.order.orderRef} as Duplicate UTR for investigation.`
+            : `Rejected ${res.order.orderRef} with recorded reason & audit entry.`,
       );
       await loadConfig();
       if (onRefresh) await onRefresh();
@@ -862,18 +887,80 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
         </div>
       )}
 
-      {/* TAB 3: RECONCILIATION QUEUE & REFUNDS */}
+      {/* TAB 3: COO VERIFICATION DASHBOARD, RECONCILIATION QUEUE & REFUNDS */}
       {subTab === 'reconcile' && data && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-            <h3 className="font-display text-base font-extrabold text-[#142B46]">
-              Orders, Audited Manual Approval &amp; Refunds
-            </h3>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-[#142B46]">
+                  {scope === 'platform'
+                    ? 'COO Payment Verification Dashboard (The Counsellor — Static UPI QR)'
+                    : 'School Fee Reconciliation Queue & Refunds'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Every approval records verifier User ID, timestamp, UTR, Bank Ref &amp; activated subscription validity.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {(
+                  [
+                    { id: 'all', label: `All (${data.orders.length})` },
+                    {
+                      id: 'pending',
+                      label: `Pending Verification (${data.orders.filter((o) => o.status === 'Pending Manual Verification').length})`,
+                    },
+                    {
+                      id: 'verified',
+                      label: `Verified (${data.orders.filter((o) => o.status === 'Confirmed').length})`,
+                    },
+                    {
+                      id: 'mismatch',
+                      label: `Mismatch (${data.orders.filter((o) => o.verificationSubStatus === 'Mismatch' || (o.status === 'Rejected' && !o.flaggedForInvestigation)).length})`,
+                    },
+                    {
+                      id: 'duplicate',
+                      label: `Duplicate UTR (${data.orders.filter((o) => o.flaggedForInvestigation || o.verificationSubStatus === 'Duplicate UTR Flagged').length})`,
+                    },
+                    {
+                      id: 'refund',
+                      label: `Refund Requested (${data.orders.filter((o) => o.verificationSubStatus === 'Refund Requested' || o.status === 'Partially Refunded' || o.status === 'Refunded').length})`,
+                    },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setCooStatusFilter(f.id)}
+                    className={`rounded-lg px-2.5 py-1 font-bold ${
+                      cooStatusFilter === f.id
+                        ? 'bg-[#142B46] text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {data.orders.length === 0 ? (
               <p className="text-xs text-slate-500">No payment orders recorded yet for this merchant tenant.</p>
             ) : (
               <div className="space-y-3">
-                {data.orders.map((ord) => (
+                {data.orders
+                  .filter((ord) => {
+                    if (cooStatusFilter === 'pending') return ord.status === 'Pending Manual Verification';
+                    if (cooStatusFilter === 'verified') return ord.status === 'Confirmed';
+                    if (cooStatusFilter === 'mismatch')
+                      return ord.verificationSubStatus === 'Mismatch' || (ord.status === 'Rejected' && !ord.flaggedForInvestigation);
+                    if (cooStatusFilter === 'duplicate')
+                      return Boolean(ord.flaggedForInvestigation || ord.verificationSubStatus === 'Duplicate UTR Flagged');
+                    if (cooStatusFilter === 'refund')
+                      return ord.verificationSubStatus === 'Refund Requested' || ord.status === 'Partially Refunded' || ord.status === 'Refunded';
+                    return true;
+                  })
+                  .map((ord) => (
                   <div key={ord.id} className="rounded-xl border border-slate-200 p-4 space-y-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -890,32 +977,84 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
                               ? 'bg-rose-100 text-rose-900'
                               : 'bg-blue-100 text-blue-900'
                       }`}>
-                        {ord.status} {ord.receiptNo ? `· ${ord.receiptNo}` : ''}
+                        {ord.verificationSubStatus || ord.status} {ord.receiptNo ? `· ${ord.receiptNo}` : ''}
                       </span>
                     </div>
 
                     {ord.manualClaim && (
-                      <p className="text-[11px] text-slate-600">
-                        <strong>Manual UTR:</strong> <span className="font-mono">{ord.manualClaim.utrNumber}</span> · Submitted by {ord.manualClaim.submittedBy}
-                        {ord.manualClaim.bankStatementRef ? ` · Bank Ref: ${ord.manualClaim.bankStatementRef}` : ''}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 bg-slate-50 rounded-lg p-2.5">
+                        <div className="space-y-0.5">
+                          <p>
+                            <strong>Manual UTR:</strong> <span className="font-mono font-bold text-slate-900">{ord.manualClaim.utrNumber}</span> · Submitted by {ord.manualClaim.submittedBy}
+                            {ord.manualClaim.bankStatementRef ? ` · Bank Ref: ${ord.manualClaim.bankStatementRef}` : ''}
+                          </p>
+                          {ord.manualClaim.reviewerName && (
+                            <p className="text-[10px] text-slate-500">
+                              Verified by: <strong>{ord.manualClaim.reviewerName}</strong> ({ord.manualClaim.reviewerUserId}) at {ord.manualClaim.reviewedAt?.slice(0, 19).replace('T', ' ')}
+                              {ord.activatedSubscriptionId ? ` · Activated Sub: ${ord.activatedSubscriptionId}` : ''}
+                            </p>
+                          )}
+                          {ord.rejectionReason && (
+                            <p className="text-rose-800 font-bold">Rejection / Flag Reason: {ord.rejectionReason}</p>
+                          )}
+                          {ord.refundRequestReason && (
+                            <p className="text-indigo-900 font-bold">Refund Requested: {ord.refundRequestReason}</p>
+                          )}
+                        </div>
+                        {ord.manualClaim.screenshotDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewScreenshotUrl(ord.manualClaim!.screenshotDataUrl!)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-900 hover:bg-indigo-50"
+                          >
+                            <img src={ord.manualClaim.screenshotDataUrl} alt="UTR Proof" className="h-6 w-6 rounded object-cover" />
+                            View Payment Screenshot
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     {ord.status === 'Pending Manual Verification' && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <input
-                          type="text"
-                          value={bankRefMap[ord.id] || ''}
-                          onChange={(e) => setBankRefMap((prev) => ({ ...prev, [ord.id]: e.target.value }))}
-                          placeholder="Bank Statement Credit Ref (mandatory to approve)"
-                          className="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
-                        />
-                        <button type="button" disabled={busy} onClick={() => void handleManualReview(ord, 'Approved')} className="rounded-lg bg-emerald-700 px-3 py-1.5 font-bold text-white hover:bg-emerald-800">
-                          Approve &amp; Issue Receipt
-                        </button>
-                        <button type="button" disabled={busy} onClick={() => void handleManualReview(ord, 'Rejected')} className="rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700">
-                          Reject
-                        </button>
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={bankRefMap[ord.id] || ''}
+                            onChange={(e) => setBankRefMap((prev) => ({ ...prev, [ord.id]: e.target.value }))}
+                            placeholder="Bank Statement Credit Ref (to approve)"
+                            className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={rejectReasonMap[ord.id] || ''}
+                            onChange={(e) => setRejectReasonMap((prev) => ({ ...prev, [ord.id]: e.target.value }))}
+                            placeholder="Mismatch / Rejection Reason (to reject)"
+                            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                          />
+                          {scope === 'platform' && (
+                            <input
+                              type="number"
+                              min={7}
+                              max={1825}
+                              value={durationDaysMap[ord.id] ?? ord.subscriptionDurationDays ?? 30}
+                              onChange={(e) => setDurationDaysMap((prev) => ({ ...prev, [ord.id]: Number(e.target.value) }))}
+                              placeholder="Validity Days"
+                              title="Subscription Validity Duration (Days)"
+                              className="rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
+                            />
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" disabled={busy} onClick={() => void handleManualReview(ord, 'Approved')} className="rounded-lg bg-emerald-700 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-800">
+                            Approve &amp; Activate Subscription
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => void handleManualReview(ord, 'Rejected')} className="rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700">
+                            Reject (Mismatch)
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => void handleManualReview(ord, 'FlagDuplicateUtr')} className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-1.5 font-bold text-amber-950 hover:bg-amber-100">
+                            Flag Duplicate UTR
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -932,7 +1071,7 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-900"
                         >
-                          <RotateCcw className="h-3 w-3" /> Issue Refund
+                          <RotateCcw className="h-3 w-3" /> {ord.verificationSubStatus === 'Refund Requested' ? 'Review Refund Request' : 'Issue Refund'}
                         </button>
                       </div>
                     )}
@@ -941,6 +1080,18 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
               </div>
             )}
           </div>
+
+          {previewScreenshotUrl && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+              <div className="max-w-lg w-full rounded-2xl bg-white p-4 space-y-3 shadow-2xl">
+                <div className="flex items-center justify-between">
+                  <p className="font-display text-sm font-extrabold text-[#142B46]">Submitted UPI Payment Screenshot</p>
+                  <button type="button" onClick={() => setPreviewScreenshotUrl(null)}><X className="h-4 w-4 text-slate-600" /></button>
+                </div>
+                <img src={previewScreenshotUrl} alt="Student payment screenshot" className="max-h-[70vh] w-full object-contain rounded-xl border border-slate-200 bg-slate-50" />
+              </div>
+            </div>
+          )}
 
           {refundOrderId && (
             <form onSubmit={handleIssueRefund} className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 space-y-3 text-xs">

@@ -91,6 +91,11 @@ export interface UserAccount {
   /** Platform paid-enrolment COO verification gate: portal access & login remain blocked until COO verifies payment */
   paymentVerificationStatus?: 'verified' | 'pending_coo_verification' | 'rejected';
   pendingPaymentOrderRef?: string;
+  /** Individual Rai Plus 7-Day Free Trial timestamps (server-side UTC only — NEVER reset on logout/device change) */
+  trialStartedAt?: string | null;
+  trialExpiresAt?: string | null;
+  trialProductId?: string | null;
+  trialConsumed?: boolean;
   productEntitlements?: Array<
     'ssb_academy' | 'career_intelligence' | 'student_hub' | 'personal_counselling'
   >;

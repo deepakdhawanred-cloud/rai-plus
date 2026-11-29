@@ -177,6 +177,20 @@ export interface PaymentOrderRecord {
   providerPaymentId?: string;
   upiIntentUri?: string;
   status: PaymentOrderStatus;
+  /** Granular COO verification workflow status */
+  verificationSubStatus?:
+    | 'Pending Verification'
+    | 'Verified'
+    | 'Mismatch'
+    | 'Duplicate UTR Flagged'
+    | 'Refund Requested';
+  serviceId?: string;
+  subscriptionDurationDays?: number;
+  rejectionReason?: string;
+  flaggedForInvestigation?: boolean;
+  refundRequestedAt?: string;
+  refundRequestReason?: string;
+  activatedSubscriptionId?: string;
   // Manual fallback claim (NEVER auto-confirms payment!)
   manualClaim?: {
     utrNumber: string;

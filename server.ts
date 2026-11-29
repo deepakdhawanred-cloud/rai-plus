@@ -849,19 +849,40 @@ async function startServer() {
       }
     }
 
-    if (user.paymentVerificationStatus === 'pending_coo_verification') {
-      res.status(403).json({
-        error:
-          'Portal access will not be granted until payment is verified. Login credentials will be issued only after payment verification by the COO.',
-      });
-      return;
-    }
-    if (user.paymentVerificationStatus === 'rejected') {
-      res.status(403).json({
-        error:
-          'Your payment verification was not approved by the COO. Please submit a valid UPI UTR or contact The Counsellor support.',
-      });
-      return;
+    // Individual Rai Plus 7-Day Free Trial: starts strictly on FIRST student activation (never when admin creates record!)
+    // Never resets on logout, device change, or password reset!
+    if (
+      (user.role === 'independent_student' || user.role === 'counselling_client') &&
+      !user.trialStartedAt &&
+      !user.trialConsumed
+    ) {
+      const nowMs = Date.now();
+      const trialEndMs = nowMs + 7 * 24 * 60 * 60 * 1000;
+      const trialStartedAt = new Date(nowMs).toISOString();
+      const trialExpiresAt = new Date(trialEndMs).toISOString();
+      const normEmail = user.email.trim().toLowerCase();
+      const reg = db.trialIdentityRegistry || [];
+      const priorTrial = reg.find((r) => r.normalizedEmail === normEmail);
+      if (priorTrial) {
+        user.trialStartedAt = priorTrial.trialStartedAt;
+        user.trialExpiresAt = priorTrial.trialExpiresAt;
+        user.trialConsumed = true;
+      } else {
+        user.trialStartedAt = trialStartedAt;
+        user.trialExpiresAt = trialExpiresAt;
+        user.trialConsumed = true;
+        if (!Array.isArray(db.trialIdentityRegistry)) db.trialIdentityRegistry = [];
+        db.trialIdentityRegistry.unshift({
+          id: `treg-${nowMs}-${Math.random().toString(36).slice(2, 5)}`,
+          normalizedEmail: normEmail,
+          normalizedMobile: '',
+          firstUserId: user.id,
+          trialProductId: user.trialProductId || 'svc-brain-basic',
+          trialStartedAt,
+          trialExpiresAt,
+        });
+      }
+      saveDb(db);
     }
 
     const token = crypto.randomBytes(24).toString('hex');

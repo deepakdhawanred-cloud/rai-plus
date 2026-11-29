@@ -455,3 +455,33 @@ alter table public.payment_orders enable row level security;
 alter table public.payment_webhook_events enable row level security;
 alter table public.payment_refunds enable row level security;
 alter table public.payment_audit_logs enable row level security;
+
+
+-- ============================================================================
+-- 7-DAY FREE TRIAL IDENTITY REGISTRY & PAYMENT NOTIFICATIONS (MIGRATION 20261137)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.trial_identity_registry (
+  id TEXT PRIMARY KEY,
+  normalized_email TEXT NOT NULL,
+  normalized_mobile TEXT NOT NULL DEFAULT '',
+  first_user_id TEXT NOT NULL,
+  trial_product_id TEXT NOT NULL,
+  trial_started_at TIMESTAMPTZ NOT NULL,
+  trial_expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_trial_identity_email ON public.trial_identity_registry (normalized_email);
+CREATE INDEX IF NOT EXISTS idx_trial_identity_mobile ON public.trial_identity_registry (normalized_mobile);
+ALTER TABLE public.trial_identity_registry ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.hub_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_hub_notifications_user ON public.hub_notifications (user_id, created_at DESC);
+ALTER TABLE public.hub_notifications ENABLE ROW LEVEL SECURITY;

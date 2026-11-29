@@ -344,6 +344,8 @@ export interface DatabaseState {
   guardianRelationships?: import('../src/types/counsellingAndHub').GuardianRelationship[];
   hubSubscriptions?: import('../src/types/counsellingAndHub').HubSubscription[];
   hubPaymentTransactions?: import('../src/types/counsellingAndHub').HubPaymentTransaction[];
+  trialIdentityRegistry?: import('../src/types/counsellingAndHub').TrialIdentityRecord[];
+  hubNotifications?: import('../src/types/counsellingAndHub').HubNotificationRecord[];
   counsellingConsents?: import('../src/types/counsellingAndHub').CounsellingConsentRecord[];
   counsellingAppointments?: import('../src/types/counsellingAndHub').CounsellingAppointment[];
   restrictedCounsellingNotes?: import('../src/types/counsellingAndHub').RestrictedCounsellingNote[];

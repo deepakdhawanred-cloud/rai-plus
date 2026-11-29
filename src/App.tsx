@@ -393,6 +393,7 @@ export default function App() {
               }}
               onAuthSuccess={(payload) => {
                 handleLoginSuccess(payload);
+                navigatePublicPath('/student-hub/dashboard');
               }}
             />
           </Suspense>

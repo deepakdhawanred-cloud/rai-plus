@@ -253,13 +253,81 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
     }
   }, [currentUser, loadHubMe]);
 
+  const [regErrorStepHint, setRegErrorStepHint] = useState<number | null>(null);
+
+  const validateStep1 = useCallback((): string | null => {
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      return 'Please enter the student’s full name (Step 1).';
+    }
+    if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+      return 'Please select a valid date of birth (Step 1).';
+    }
+    if (!mobile.trim() || mobile.replace(/\D/g, '').length < 10) {
+      return 'Please enter a valid 10-digit mobile number (Step 1).';
+    }
+    if (!email.trim() || !email.includes('@') || !email.includes('.')) {
+      return 'Please enter a valid email address (Step 1).';
+    }
+    if (!password || password.length < 6) {
+      return 'Please create a password with at least 6 characters (Step 1).';
+    }
+    if (isMinorReg) {
+      if (!guardianName.trim()) {
+        return 'Because the learner is under 18, please enter the Parent / Guardian Name in Step 1.';
+      }
+      if (!guardianConsent) {
+        return 'Please tick the Parent / Guardian consent checkbox in Step 1 to continue.';
+      }
+    }
+    if (!privacyConsent) {
+      return 'Please tick the Rai Plus DPDP privacy consent checkbox in Step 1 to continue.';
+    }
+    return null;
+  }, [fullName, dob, mobile, email, password, isMinorReg, guardianName, guardianConsent, privacyConsent]);
+
+  const handleAdvanceRegStep = useCallback(() => {
+    setError(null);
+    setRegErrorStepHint(null);
+    if (regStep === 1) {
+      const step1Err = validateStep1();
+      if (step1Err) {
+        setError(step1Err);
+        setRegErrorStepHint(1);
+        return;
+      }
+    }
+    setRegStep((s) => Math.min(5, s + 1) as 1 | 2 | 3 | 4 | 5);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [regStep, validateStep1]);
+
+  const fallbackServiceObj: ServiceCatalogItem = useMemo(
+    () => ({
+      id: selectedServiceId || 'svc-brain-basic',
+      code: 'TRIAL-BASIC',
+      name: 'Rai Plus Student Hub · 7-Day Free Trial',
+      vertical: 'Student Hub',
+      categoryTag: '7-Day Free Trial',
+      priceInr: 0,
+      billingCycle: 'Monthly',
+      description: 'Full 7-day free trial access to Class Learning Hub, Brain Games & StudyIQ Planner.',
+      features: ['Class Learning Hub (233 Chapters + Games & Lab)', 'Brain Games Arcade', 'StudyIQ AI Planner'],
+      includedEntitlements: ['student_hub_core', 'brain_games_basic', 'study_iq_pro'],
+      isIllustrativePricing: true,
+      active: true,
+      updatedAt: '2026-11-29T00:00:00.000Z',
+      updatedBy: 'system',
+    }),
+    [selectedServiceId],
+  );
+
   const selectedServiceObj = useMemo(
-    () => publicServices.find((s) => s.id === selectedServiceId) || publicServices[0] || null,
-    [publicServices, selectedServiceId],
+    () => publicServices.find((s) => s.id === selectedServiceId) || publicServices[0] || fallbackServiceObj,
+    [publicServices, selectedServiceId, fallbackServiceObj],
   );
 
   const previewPricing = useMemo(() => {
-    if (!selectedServiceObj) return null;
     return calculateCheckoutPricing({
       service: selectedServiceObj,
       billingCycle: billingPref,
@@ -276,14 +344,23 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
   async function handleCompleteRegistration(e: React.FormEvent) {
     e.preventDefault();
     if (regStep < 5) {
-      setRegStep((s) => Math.min(5, s + 1) as 1 | 2 | 3 | 4 | 5);
+      handleAdvanceRegStep();
+      return;
+    }
+    const step1Err = validateStep1();
+    if (step1Err) {
+      setError(step1Err);
+      setRegErrorStepHint(1);
       return;
     }
     setBusy(true);
     setError(null);
+    setRegErrorStepHint(null);
     try {
       const res = await apiRequest<{
         pendingVerification?: boolean;
+        trialGranted?: boolean;
+        duplicateTrialBlocked?: boolean;
         token: string | null;
         user: UserAccount | null;
         activeSchoolId: string | null;
@@ -295,24 +372,24 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
         method: 'POST',
         body: JSON.stringify({
           accountScope: 'independent_student',
-          fullName,
+          fullName: fullName.trim(),
           dateOfBirth: dob,
-          mobile,
-          email,
+          mobile: mobile.trim(),
+          email: email.trim(),
           password,
-          city,
-          state: stateName,
-          classOrEducationLevel: classLevel,
-          guardianName: isMinorReg ? guardianName : undefined,
+          city: city.trim() || 'India',
+          state: stateName.trim() || 'Haryana',
+          classOrEducationLevel: classLevel.trim() || 'Class 10',
+          guardianName: isMinorReg ? guardianName.trim() : undefined,
           guardianRelation,
-          guardianMobile,
-          guardianEmail,
+          guardianMobile: guardianMobile.trim(),
+          guardianEmail: guardianEmail.trim(),
           guardianConsentConfirmed: isMinorReg ? guardianConsent : true,
           consentAccepted: privacyConsent,
           unifiedGrowthConsent: growthConsent,
           objectives,
           initialAssessment: {
-            academicLevel: classLevel,
+            academicLevel: classLevel.trim() || 'Class 10',
             strengths: strengthsText.split(',').map((s) => s.trim()).filter(Boolean),
             weaknesses: weaknessesText.split(',').map((s) => s.trim()).filter(Boolean),
             learningPreference: learningPref,
@@ -320,9 +397,9 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
             targetExamSlug,
             personalGoalsSummary: personalGoalText,
           },
-          selectedServiceId,
+          selectedServiceId: selectedServiceObj.id,
           billingPreference: billingPref,
-          couponCode,
+          couponCode: couponCode.trim(),
           paymentMode,
           freeTrial: useFreeTrial,
           utrNumber: regUtrNumber.trim() || undefined,
@@ -349,14 +426,26 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
         return;
       }
       setLatestReceipt(res.receipt);
-      setNotice(res.message || `7-Day Free Trial activated! Reference: ${res.receipt.receiptNo}`);
+      setDashTab('today');
+      setNotice(
+        res.message ||
+          `7-Day Free Trial activated for ${selectedServiceObj.name}! Welcome to your Rai Plus Trial Dashboard.`,
+      );
       onAuthSuccess?.({
         token: res.token,
         user: res.user,
         activeSchoolId: null,
       });
+      onNavigatePath('/student-hub/dashboard');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed.');
+      const msg = err instanceof Error ? err.message : 'Registration failed. Please check your details and try again.';
+      setError(msg);
+      if (/email|password|name|guardian|consent|under 18|already exists/i.test(msg)) {
+        setRegErrorStepHint(1);
+      }
     } finally {
       setBusy(false);
     }
@@ -591,7 +680,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             </div>
 
-            <nav className="rounded-2xl border border-slate-200 bg-white p-2 space-y-1">
+            <nav className="hidden lg:block rounded-2xl border border-slate-200 bg-white p-2 space-y-1">
               {navTabs.map((t) => {
                 const Icon = t.icon;
                 const active = dashTab === t.id;
@@ -606,6 +695,32 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Compact Mobile Horizontal Tab Rail so the 7-Day Free Trial Dashboard stays right at the top on phones */}
+            <nav
+              aria-label="Student Hub mobile navigation"
+              className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+            >
+              {navTabs.map((t) => {
+                const Icon = t.icon;
+                const active = dashTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setDashTab(t.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold border transition-colors ${
+                      active
+                        ? 'bg-[#142B46] border-[#142B46] text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{t.label}</span>
                   </button>
                 );
               })}
@@ -647,47 +762,155 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               />
             )}
 
-            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'today' && (
-              <div className="space-y-5">
-                {/* Official 7-Day Free Trial Status Card */}
-                {hubData.accessState?.isTrialActive && (
-                  <div className="rounded-2xl bg-gradient-to-br from-[#142B46] via-[#1C3B61] to-[#10243C] p-6 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-300">My Rai Plus Account</span>
+            {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'today' && (() => {
+              const optedSub = hubData.subscriptions[0] || null;
+              const optedServiceName = optedSub?.serviceName || 'Rai Plus Student Hub';
+              const userObjectives = hubData.profile.objectives || [];
+              const optedExam = userObjectives.some((o) => ['jee', 'neet', 'nda', 'ssb', 'other_exam'].includes(o)) || /study|exam|ssb|bundle/i.test(optedServiceName);
+              const optedGames = userObjectives.includes('memory_concentration') || /brain|game|bundle/i.test(optedServiceName);
+              const optedCounselling = userObjectives.includes('personality_life_skills') || /counsel|habit|bundle/i.test(optedServiceName);
+              const primaryOptedTab: HubDashTab = /study|jee|neet|nda/i.test(optedServiceName)
+                ? 'study_planner'
+                : /brain|game/i.test(optedServiceName)
+                  ? 'games'
+                  : 'learning_hub';
+              const primaryOptedLabel =
+                primaryOptedTab === 'study_planner'
+                  ? 'Open StudyIQ Planner →'
+                  : primaryOptedTab === 'games'
+                    ? 'Launch Brain Games Now →'
+                    : `Open Class Learning Hub (${hubData.profile.classOrEducationLevel}) →`;
+
+              const trialAccessCards: Array<{
+                tab: HubDashTab;
+                title: string;
+                badge: string;
+                opted: boolean;
+                desc: string;
+                cta: string;
+                tone: string;
+              }> = [
+                {
+                  tab: 'learning_hub',
+                  title: `Class Learning Hub (${hubData.profile.classOrEducationLevel})`,
+                  badge: '233 Ch · Games + Lab',
+                  opted: true,
+                  desc: 'Interactive chapters, 234 visual packs, 3D models & Quick Revise Study Games + Concept Lab for your class.',
+                  cta: 'Open Learning Hub',
+                  tone: 'border-amber-300 bg-amber-50/70 hover:border-amber-500',
+                },
+                {
+                  tab: 'games',
+                  title: 'Brain Games Arcade (10 Games)',
+                  badge: 'Cognitive Training',
+                  opted: optedGames,
+                  desc: 'Play Memory Matrix, Focus Challenge, Pattern Logic, Spatial Reasoning & Mental Maths with live streaks.',
+                  cta: 'Play Brain Games',
+                  tone: 'border-indigo-200 bg-indigo-50/60 hover:border-indigo-400',
+                },
+                {
+                  tab: 'study_planner',
+                  title: 'StudyIQ AI Study Planner',
+                  badge: '1-4-7-15-30 Revision',
+                  opted: optedExam,
+                  desc: hubData.studyPlans.length > 0
+                    ? `${hubData.studyPlans[0].examName} 4-level roadmap & revision timetable active.`
+                    : 'Generate your personalised 4-level study roadmap for JEE, NEET, NDA, CUET, Sainik & Boards.',
+                  cta: 'Open Study Planner',
+                  tone: 'border-blue-200 bg-blue-50/60 hover:border-blue-400',
+                },
+                {
+                  tab: 'goals',
+                  title: 'My Goals & Daily Routine',
+                  badge: `${hubData.goals.length} Active`,
+                  opted: userObjectives.includes('study_habits'),
+                  desc: 'Track exam milestones, daily study targets, and consistency progress throughout your 7-day trial.',
+                  cta: 'Manage Goals',
+                  tone: 'border-emerald-200 bg-emerald-50/60 hover:border-emerald-400',
+                },
+                {
+                  tab: 'counselling',
+                  title: 'Personal Counselling (4D N3C)',
+                  badge: '100% Private',
+                  opted: optedCounselling,
+                  desc: 'Explore 4D N3C relationship clarity, Break the Loop habit tools, and exam stress check-ins.',
+                  cta: 'Open Counselling',
+                  tone: 'border-rose-200 bg-rose-50/60 hover:border-rose-400',
+                },
+                {
+                  tab: 'reports',
+                  title: 'My Growth Reports',
+                  badge: 'Coaching Insights',
+                  opted: Boolean(hubData.profile.unifiedGrowthConsent),
+                  desc: 'View non-diagnostic personal reflections combining your games, goals, study consistency & wellbeing.',
+                  cta: 'View Growth Report',
+                  tone: 'border-slate-200 bg-white hover:border-slate-400',
+                },
+              ];
+
+              return (
+              <div className="space-y-5" data-testid="seven-day-trial-dashboard">
+                {/* Official 7-Day Free Trial Status & Direct Launch Card */}
+                {hubData.accessState?.isTrialActive ? (
+                  <div className="rounded-2xl bg-gradient-to-br from-[#142B46] via-[#1C3B61] to-[#10243C] p-6 text-white shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                          7-DAY FREE TRIAL ACTIVE
+                        </span>
                         <span className="rounded-full bg-[#D6B66D] px-2.5 py-0.5 text-[10px] font-extrabold text-[#142B46]">
-                          FREE TRIAL
+                          OPTED: {optedServiceName}
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-2.5">
+                      <div className="flex flex-wrap items-baseline gap-2.5">
                         <p className="font-display text-3xl sm:text-4xl font-extrabold text-[#F5D88A]">
                           {hubData.accessState.trialDaysRemaining}{' '}
-                          {hubData.accessState.trialDaysRemaining === 1 ? 'Day' : 'Days'}
+                          {hubData.accessState.trialDaysRemaining === 1 ? 'Day' : 'Days'} Left
                         </p>
                         <span className="text-xs text-slate-300">
-                          Remaining trial period (expires {hubData.accessState.trialExpiresAt?.slice(0, 10)})
+                          Full trial access until {hubData.accessState.trialExpiresAt?.slice(0, 10)} · ₹0 Today
                         </span>
                       </div>
                       <p className="text-xs text-slate-200 max-w-xl">
-                        Upgrade to a paid plan via The Counsellor’s Static UPI QR to continue after your 7-day trial.
+                        Welcome, <strong>{hubData.profile.fullName}</strong>! Every feature included in your opted trial is unlocked below. Upgrade anytime before expiry via The Counsellor’s Static UPI QR.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setDashTab('games')}
-                        className="rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CA82]"
+                        data-testid="trial-launch-opted-btn"
+                        onClick={() => setDashTab(primaryOptedTab)}
+                        className="min-h-[44px] rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CA82]"
                       >
-                        Explore Your Products
+                        {primaryOptedLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDashTab('learning_hub')}
+                        className="min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-500"
+                      >
+                        Class Learning Hub
                       </button>
                       <button
                         type="button"
                         onClick={() => setDashTab('subscription')}
-                        className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
+                        className="min-h-[44px] rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
                       >
-                        Upgrade to Paid Plan (UPI QR)
+                        Upgrade (UPI QR)
                       </button>
                     </div>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[#142B46] p-5 text-white flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                        ACTIVE SUBSCRIPTION · {optedServiceName}
+                      </span>
+                      <h3 className="font-display text-xl font-extrabold mt-1">Welcome back, {hubData.profile.fullName}</h3>
+                    </div>
+                    <button type="button" onClick={() => setDashTab(primaryOptedTab)} className="min-h-[44px] rounded-xl bg-[#D6B66D] px-4 py-2 text-xs font-extrabold text-[#142B46]">
+                      {primaryOptedLabel}
+                    </button>
                   </div>
                 )}
 
@@ -698,6 +921,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                     </span>
                   </div>
                 )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
                     <p className="text-[11px] font-bold text-slate-500 uppercase">Streak</p>
@@ -712,34 +936,59 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                     <p className="text-2xl font-extrabold text-emerald-800">{hubData.goals.length}</p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-white p-4">
-                    <p className="text-[11px] font-bold text-slate-500 uppercase">Active Plans</p>
-                    <p className="text-2xl font-extrabold text-amber-800">{hubData.subscriptions.length}</p>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase">Opted Plan</p>
+                    <p className="text-sm font-extrabold text-amber-800 mt-1 leading-snug">{optedServiceName}</p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                  <h3 className="font-display text-base font-extrabold text-[#142B46]">Today’s Actionable Plan</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                    <button type="button" onClick={() => setDashTab('learning_hub')} className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-left hover:border-amber-400">
-                      <p className="font-extrabold text-[#142B46]">1. Class Learning Hub</p>
-                      <p className="text-slate-600 mt-1">233 chapters, 234 visual packs &amp; Quick Revise Study Games + Lab for <strong>{hubData.profile.classOrEducationLevel}</strong>.</p>
-                    </button>
-                    <button type="button" onClick={() => setDashTab('games')} className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-left hover:border-indigo-400">
-                      <p className="font-extrabold text-indigo-950">2. Daily 5-Min Brain Workout</p>
-                      <p className="text-slate-600 mt-1">Play Memory Matrix or Focus Challenge to extend your streak.</p>
-                    </button>
-                    <button type="button" onClick={() => setDashTab('study_planner')} className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-left hover:border-blue-400">
-                      <p className="font-extrabold text-blue-950">3. StudyIQ Daily Blocks</p>
-                      <p className="text-slate-600 mt-1">{hubData.studyPlans.length > 0 ? `${hubData.studyPlans[0].examName} timetable active` : 'Generate your 4-level AI study timetable.'}</p>
-                    </button>
-                    <button type="button" onClick={() => setDashTab('reports')} className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-left hover:border-emerald-400">
-                      <p className="font-extrabold text-emerald-950">4. Personal Growth Insights</p>
-                      <p className="text-slate-600 mt-1">Review non-diagnostic coaching reflections across study &amp; mood.</p>
-                    </button>
+                {/* Direct Launchpad for Everything Opted & Unlocked in the 7-Day Free Trial */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-extrabold text-[#142B46]">
+                        Your Unlocked 7-Day Free Trial Workspace
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Tap any module below to immediately access the learning tools, games &amp; planners you opted for.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-[10px] font-extrabold text-emerald-900">
+                      ALL TRIAL TOOLS READY
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    {trialAccessCards.map((card) => (
+                      <button
+                        key={card.tab}
+                        type="button"
+                        data-testid={`trial-card-${card.tab}`}
+                        onClick={() => setDashTab(card.tab)}
+                        className={`rounded-xl border p-4 text-left transition-all flex flex-col justify-between gap-3 ${card.tone}`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="rounded-full bg-white/90 border border-slate-200 px-2 py-0.5 text-[10px] font-extrabold text-[#142B46]">
+                              {card.badge}
+                            </span>
+                            {card.opted && (
+                              <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                                Opted · Unlocked
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-display text-sm font-extrabold text-[#142B46]">{card.title}</p>
+                          <p className="text-slate-600 leading-relaxed">{card.desc}</p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 font-extrabold text-[#142B46]">
+                          {card.cta} <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {hubData && (!hubData.accessState || hubData.accessState.hasAccess) && dashTab === 'learning_hub' && (
               <LearningPortalModule
@@ -1351,7 +1600,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             )}
 
-            {regStep === 5 && selectedServiceObj && previewPricing && (
+            {regStep === 5 && (
               <div className="space-y-4">
                 {pendingVerificationResult ? (
                   <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-5 space-y-4">
@@ -1406,59 +1655,108 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   </div>
                 ) : (
                   <>
-                    <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 p-4 space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
+                    <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/80 p-4 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-display text-sm font-extrabold text-emerald-950">
-                          7 DAYS FREE TRIAL — Activated Automatically on First Account Activation
+                          7 DAYS FREE TRIAL — Instant Dashboard Access
                         </p>
                         <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
-                          ₹0 TODAY
+                          ₹0 TODAY · NO PAYMENT NEEDED NOW
                         </span>
                       </div>
-                      <p className="text-emerald-900">
-                        Experience full eligible access to <strong>{selectedServiceObj.name}</strong> for 7 full days. After your trial expires, upgrade via <strong>The Counsellor’s Static UPI QR</strong> (verified manually by the COO) — all your data &amp; progress remain preserved.
+                      <p className="text-emerald-900 leading-relaxed">
+                        Click <strong>Start 7-Day Free Trial &amp; Open Dashboard</strong> below to open your personalised trial workspace immediately with full eligible access to <strong>{selectedServiceObj.name}</strong> and <strong>Class Learning Hub ({classLevel || 'Class 10'})</strong>.
                       </p>
                     </div>
 
-                    <RaiPlusPaymentCard
-                      upiId={platformMerchant?.upiId}
-                      businessName={platformMerchant?.merchantLegalName || 'The Counsellor'}
-                      productName={`Rai Plus — ${selectedServiceObj.name}`}
-                      underlyingPayeeName={platformMerchant?.upiUnderlyingPayeeName}
-                      staticQrUrl={platformMerchant?.staticQrImageDataUrl}
-                      verificationLines={platformMerchant?.verificationNoticeLines}
-                      amountInr={previewPricing.totalPayableInr}
-                    />
-
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                      <div className="flex justify-between font-bold"><span>Selected Programme</span><span>{selectedServiceObj.name}</span></div>
-                      <div className="flex justify-between"><span>First 7 Days (Eligible New Identity)</span><span className="font-mono font-bold text-emerald-700">₹0 (7-Day Free Trial)</span></div>
-                      <div className="flex justify-between"><span>Post-Trial Upgrade Price ({billingPref} incl. GST)</span><span className="font-mono">₹{previewPricing.totalPayableInr}</span></div>
-                      <div className="flex justify-between"><span>Payment Method (Post-Trial)</span><span className="font-bold text-[#142B46]">The Counsellor’s Static UPI QR Only</span></div>
+                      <div className="flex justify-between gap-2 font-bold"><span>Student Account</span><span className="text-right">{fullName || 'Not entered'} ({classLevel || 'Class 10'})</span></div>
+                      <div className="flex justify-between gap-2 font-bold"><span>Selected Programme</span><span className="text-right text-[#142B46]">{selectedServiceObj.name}</span></div>
+                      <div className="flex justify-between gap-2"><span>First 7 Days (Eligible New Identity)</span><span className="font-mono font-bold text-emerald-700">₹0 (7-Day Free Trial)</span></div>
+                      <div className="flex justify-between gap-2"><span>Post-Trial Upgrade Price ({billingPref} incl. GST)</span><span className="font-mono">₹{previewPricing.totalPayableInr}</span></div>
+                      <div className="flex justify-between gap-2"><span>Payment Method (After Trial)</span><span className="font-bold text-[#142B46]">The Counsellor’s Static UPI QR</span></div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase" />
-                      <input
-                        type="text"
-                        value={regUtrNumber}
-                        onChange={(e) => setRegUtrNumber(e.target.value.toUpperCase())}
-                        placeholder="Optional: Already paid via UPI? Enter 12-digit UTR"
-                        className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase"
-                      />
-                    </div>
+                    <details className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                      <summary className="cursor-pointer font-bold text-[#142B46] select-none">
+                        Optional: Have a Promo Code or want to view The Counsellor’s Static UPI QR now?
+                      </summary>
+                      <div className="mt-3 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase" />
+                          <input
+                            type="text"
+                            value={regUtrNumber}
+                            onChange={(e) => setRegUtrNumber(e.target.value.toUpperCase())}
+                            placeholder="Optional: Already paid via UPI? Enter 12-digit UTR"
+                            className="rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase"
+                          />
+                        </div>
+                        <RaiPlusPaymentCard
+                          compact
+                          upiId={platformMerchant?.upiId}
+                          businessName={platformMerchant?.merchantLegalName || 'The Counsellor'}
+                          productName={`Rai Plus — ${selectedServiceObj.name}`}
+                          underlyingPayeeName={platformMerchant?.upiUnderlyingPayeeName}
+                          staticQrUrl={platformMerchant?.staticQrImageDataUrl}
+                          verificationLines={platformMerchant?.verificationNoticeLines}
+                          amountInr={previewPricing.totalPayableInr}
+                        />
+                      </div>
+                    </details>
                   </>
                 )}
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+            {/* Inline Error Alert right above action buttons so mobile users NEVER miss validation or server errors */}
+            {error && (
+              <div
+                role="alert"
+                data-testid="reg-inline-error"
+                className="rounded-xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 space-y-2"
+              >
+                <p>{error}</p>
+                <div className="flex flex-wrap gap-2">
+                  {regErrorStepHint === 1 && regStep !== 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRegStep(1);
+                        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-800"
+                    >
+                      ← Fix Details in Step 1
+                    </button>
+                  )}
+                  {/already exists/i.test(error) && (
+                    <button
+                      type="button"
+                      onClick={onOpenLogin}
+                      className="rounded-lg bg-[#142B46] px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-[#1E3B5C]"
+                    >
+                      Sign In to Existing Account →
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-4 border-t border-slate-100">
               {regStep > 1 ? (
-                <button type="button" onClick={() => setRegStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setRegStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5);
+                  }}
+                  className="min-h-[44px] rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700"
+                >
                   ← Previous Step
                 </button>
               ) : (
-                <button type="button" onClick={() => setPublicView('landing')} className="text-xs font-semibold text-slate-500">
+                <button type="button" onClick={() => setPublicView('landing')} className="min-h-[44px] px-2 text-xs font-semibold text-slate-500">
                   Cancel
                 </button>
               )}
@@ -1467,11 +1765,12 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                 <button
                   key="reg-continue-btn"
                   type="button"
+                  data-testid="reg-continue-btn"
                   onClick={(e) => {
                     e.preventDefault();
-                    setRegStep((s) => (s + 1) as 1 | 2 | 3 | 4 | 5);
+                    handleAdvanceRegStep();
                   }}
-                  className="rounded-xl bg-[#142B46] px-5 py-2.5 text-xs font-extrabold text-white"
+                  className="min-h-[44px] rounded-xl bg-[#142B46] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#1E3B5C]"
                 >
                   Continue →
                 </button>
@@ -1479,8 +1778,9 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                 <button
                   key="reg-activate-btn"
                   type="submit"
+                  data-testid="reg-activate-btn"
                   disabled={busy}
-                  className="rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className="min-h-[44px] rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {busy
                     ? 'Activating 7-Day Trial...'

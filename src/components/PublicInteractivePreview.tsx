@@ -57,7 +57,7 @@ export const PublicInteractivePreview: React.FC<PublicInteractivePreviewProps> =
     <section
       id="section-sample"
       data-testid="public-interactive-sample"
-      className="mx-auto max-w-7xl px-6 py-16 space-y-8"
+      className="mx-auto max-w-7xl px-4 sm:px-6 py-12 space-y-6"
     >
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="max-w-2xl space-y-2">
@@ -314,9 +314,9 @@ export const PublicFaqAccordion: React.FC<PublicFaqAccordionProps> = ({ lang }) 
     <section
       id="section-faq"
       data-testid="public-faq-section"
-      className="bg-white border-t border-slate-200 py-16"
+      className="bg-white border-t border-slate-200 py-12"
     >
-      <div className="mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-4 space-y-3">
           <p className="text-xs font-semibold text-blue-900">
             {isHi ? 'प्रिंसिपल और अभिभावकों के प्रमुख प्रश्न' : 'Principal & Parent FAQ'}

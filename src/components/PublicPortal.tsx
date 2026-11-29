@@ -202,6 +202,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [activeSection, setActiveSection] = useState<
     'home' | 'architecture' | 'roles' | 'pricing' | 'career' | 'blog' | 'contact'
   >('home');
+  const [heroAudience, setHeroAudience] = useState<'individuals' | 'schools'>('individuals');
   const [legalDocOpen, setLegalDocOpen] = useState<LegalDocKind | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [lang, setLang] = useState<PublicLang>('en');
@@ -589,10 +590,10 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold text-[#142B46]">Personal Counselling Centre</p>
                       <span className="rounded bg-rose-700 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        N3C · HABITS
+                        4D N3C · HABITS
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600">Stress, Break the Loop Habits &amp; N3C Relationship Model</p>
+                    <p className="text-[11px] text-slate-600">4D N3C Relationships (SSLD), Break the Loop &amp; Stress Care</p>
                   </button>
                   <button
                     type="button"
@@ -605,10 +606,10 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold text-[#142B46]">Rai Plus Student Hub</p>
                       <span className="rounded bg-[#142B46] px-1.5 py-0.5 text-[9px] font-bold text-[#D6B66D]">
-                        INDEPENDENT
+                        7-DAY TRIAL
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600">10 Brain Games, Study Plans, JEE/NEET/NDA &amp; Growth Profile</p>
+                    <p className="text-[11px] text-slate-600">Class 6–12 Learning Hub, 10 Brain Games &amp; Study Plans</p>
                   </button>
                   <button
                     type="button"
@@ -785,7 +786,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             <button
               type="button"
               onClick={onOpenLogin}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#142B46] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D3A5C] shadow-xs transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#142B46] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D3A5C] shadow-xs transition-all whitespace-nowrap shrink-0"
             >
               Portal Login
             </button>
@@ -794,25 +795,41 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen((prev) => !prev)}
-              className="md:hidden rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100"
+              className="md:hidden inline-flex items-center justify-center h-11 w-11 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
             >
-              {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Navigation Drawer */}
         {mobileNavOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-6 py-4 space-y-2 text-sm font-medium text-slate-700">
+          <div className="md:hidden border-t border-slate-200 bg-white px-5 py-3 divide-y divide-slate-100 text-sm font-medium text-slate-700 max-h-[75vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                onOpenStudyPlanner?.('/student-hub/register');
+              }}
+              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-amber-800"
+            >
+              <span>Student Hub + Class Learning Hub</span>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                7-DAY FREE
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {
                 setMobileNavOpen(false);
                 onOpenStudyPlanner?.('/counselling');
               }}
-              className="block w-full text-left py-2 font-bold text-rose-800"
+              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-rose-800"
             >
-              Personal Counselling Centre (No School Needed)
+              <span>Personal Counselling (4D N3C SSLD)</span>
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900">
+                PRIVATE
+              </span>
             </button>
             <button
               type="button"
@@ -820,31 +837,24 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 setMobileNavOpen(false);
                 onOpenStudyPlanner?.('/study-planner');
               }}
-              className="block w-full text-left py-2 font-bold text-indigo-800"
+              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-indigo-800"
             >
-              StudyIQ AI Study Planner (Free Preview)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                onOpenStudyPlanner?.('/student-hub');
-              }}
-              className="block w-full text-left py-2 font-bold text-amber-800"
-            >
-              Independent Student Hub (10 Brain Games)
+              <span>StudyIQ AI Study Planner</span>
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-900">
+                FREE PLAN
+              </span>
             </button>
             <button
               type="button"
               onClick={() => navigatePublicPage('ssb_academy')}
-              className="block w-full text-left py-2 font-bold text-[#142B46]"
+              className="block w-full text-left min-h-[44px] py-2.5 font-bold text-[#142B46]"
             >
               SSB Academy (100 Practice Sets)
             </button>
             <button
               type="button"
               onClick={() => navigatePublicPage('career_intelligence')}
-              className="block w-full text-left py-2 font-bold text-emerald-700"
+              className="block w-full text-left min-h-[44px] py-2.5 font-bold text-emerald-700"
             >
               Career Intelligence (100% Free)
             </button>
@@ -855,49 +865,49 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
                 )
               }
-              className="block w-full text-left py-2 font-semibold text-[#142B46] hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 font-semibold text-[#142B46] hover:text-blue-900"
             >
-              School Websites
+              Partner School Websites
             </button>
             <button
               type="button"
               onClick={() => navigatePublicPage('pricing')}
-              className="block w-full text-left py-2 hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
             >
               Pricing &amp; Packages
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('architecture')}
-              className="block w-full text-left py-2 hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
             >
               Architecture
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('roles')}
-              className="block w-full text-left py-2 hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
             >
               Role Workspaces
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('career')}
-              className="block w-full text-left py-2 hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
             >
               Career Guidance
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('blog')}
-              className="block w-full text-left py-2 hover:text-blue-900"
+              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
             >
               Knowledge Centre
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="block w-full text-left py-2 text-blue-900 font-semibold"
+              className="block w-full text-left min-h-[44px] py-2.5 text-blue-900 font-semibold"
             >
               Schedule School Walkthrough
             </button>
@@ -934,193 +944,293 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         />
       ) : (
       <main>
-        {/* ==================== SECTION 1: MODERN HERO PROPOSITION + 3 FLAGSHIP JOURNEYS ==================== */}
+        {/* ==================== SECTION 1: HIGH-CONVERTING DUAL-AUDIENCE HERO + FLAGSHIP BENTO ==================== */}
         <section
           id="section-home"
           className="relative overflow-hidden bg-gradient-to-b from-[#FAF5EC] via-white to-[#F5F8FC] border-b border-slate-200/80"
         >
-          <div className="mx-auto max-w-7xl px-6 pt-10 pb-14 lg:pt-14 lg:pb-18">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
-                <div className="inline-flex items-center gap-2 self-start rounded-full border border-[#D6B66D]/60 bg-[#FAF1DF] px-3.5 py-1 text-[11px] font-bold text-[#7B5D1C]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#937024]" />
-                  <span>
-                    {isHi
-                      ? 'राय प्लस · संपूर्ण शिक्षा इंटेलिजेंस प्लेटफ़ॉर्म · Powered by The Counsellor'
-                      : 'Complete Education Intelligence Platform · Powered by The Counsellor'}
-                  </span>
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-7 pb-10 lg:pt-10 lg:pb-12 space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
+                {/* Instant Audience Pathway Toggle */}
+                <div
+                  role="tablist"
+                  aria-label="Choose your Rai Plus pathway"
+                  className="inline-flex self-start rounded-xl border border-[#D6B66D]/60 bg-[#FAF1DF] p-1 text-xs font-bold"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={heroAudience === 'individuals'}
+                    onClick={() => setHeroAudience('individuals')}
+                    className={`rounded-lg px-3 py-1.5 min-h-[36px] transition-all ${
+                      heroAudience === 'individuals'
+                        ? 'bg-[#142B46] text-white shadow-xs'
+                        : 'text-[#7B5D1C] hover:text-[#142B46]'
+                    }`}
+                  >
+                    {isHi ? 'व्यक्ति व छात्र (7-दिन निःशुल्क)' : 'Individuals & Students · 7-Day Free Trial'}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={heroAudience === 'schools'}
+                    onClick={() => setHeroAudience('schools')}
+                    className={`rounded-lg px-3 py-1.5 min-h-[36px] transition-all ${
+                      heroAudience === 'schools'
+                        ? 'bg-[#142B46] text-white shadow-xs'
+                        : 'text-[#7B5D1C] hover:text-[#142B46]'
+                    }`}
+                  >
+                    {isHi ? 'स्कूल और कैंपस ERP' : 'K–12 Schools & Campuses'}
+                  </button>
                 </div>
+
                 <h1
-                  className="font-display text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight text-[#142B46] leading-[1.07]"
+                  className="font-display text-3xl sm:text-5xl lg:text-[3.1rem] font-extrabold tracking-tight text-[#142B46] leading-[1.08]"
                   style={{ textWrap: 'balance' }}
                 >
-                  {isHi
-                    ? 'एक शिक्षा मंच। हर विद्यालय और विद्यार्थी की संपूर्ण 360° स्पष्टता।'
-                    : 'One education platform. Complete 360° clarity for every school & learner.'}
+                  {heroAudience === 'individuals'
+                    ? isHi
+                      ? 'सीखें, संतुलित बनें और आगे बढ़ें — बिना किसी स्कूल के सीधे जुड़ें।'
+                      : 'Learn smarter. Grow stronger. Start directly with zero school needed.'
+                    : isHi
+                      ? 'एक शिक्षा मंच। हर विद्यालय और विद्यार्थी की संपूर्ण 360° स्पष्टता।'
+                      : 'One education platform. Complete 360° clarity for every K–12 campus.'}
                 </h1>
-                <p className="text-base leading-relaxed text-slate-600 max-w-xl">
-                  {isHi
-                    ? 'बिना किसी विद्यालय के सीधे जुड़ें — व्यक्तिगत काउंसलिंग (N3C, आदत सुधार व तनाव प्रबंधन), StudyIQ AI स्टडी प्लानर (JEE/NEET/NDA/सामान्य दिनचर्या), स्वतंत्र स्टूडेंट हब, और विद्यालयों के लिए संपूर्ण ERP।'
-                    : 'Open directly to every individual, parent & student — no school subscription needed. Access Personal Counselling (N3C Relationships, Break the Loop Habits & Stress Care), StudyIQ AI Study Planner (Free Preview), Independent Student Hub, and complete K–12 School ERP.'}
+
+                <p className="text-sm sm:text-base leading-relaxed text-slate-600 max-w-xl">
+                  {heroAudience === 'individuals'
+                    ? isHi
+                      ? '7-दिन के निःशुल्क ट्रायल के साथ क्लास 6–12 लर्निंग हब, 10 ब्रेन गेम्स, StudyIQ AI स्टडी प्लानर और The Counsellor की 4D N3C रिलेशनशिप व हैबिट काउंसलिंग सीधे शुरू करें।'
+                      : 'Experience Class 6–12 interactive chapters, 10 cognitive Brain Games, StudyIQ AI Study Planner, and The Counsellor’s confidential 4D N3C Relationship & Habit Counselling — open directly to every individual, parent, and student.'
+                    : isHi
+                      ? 'अटेंडेंस, फाइनेंस 360° (डायरेक्ट स्कूल UPI सेटलमेंट), क्लास 6–12 लर्निंग पोर्टल, VCIP कॉग्निटिव प्रोफाइल और स्कूल वेबसाइट — एक ही सुरक्षित मल्टी-टेनेंट प्लेटफॉर्म पर।'
+                      : 'Unify Daily Operations, Direct School UPI Fee Settlement, Classes 6–12 Learning Portal, 15 OLQs, VCIP Cognitive Profiles, and a live school website in one isolated K–12 platform.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpenStudyPlanner?.('/counselling')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-rose-800 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-rose-700 transition-all whitespace-nowrap shrink-0"
-                  >
-                    <Sparkles className="h-4 w-4 text-amber-200" />
-                    {isHi ? 'पर्सनल काउंसलिंग केंद्र' : 'Personal Counselling'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenStudyPlanner?.('/study-planner')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-indigo-800 transition-all whitespace-nowrap shrink-0"
-                  >
-                    <Sparkles className="h-4 w-4 text-[#D6B66D]" />
-                    {isHi ? 'StudyIQ AI प्लानर (निःशुल्क)' : 'StudyIQ AI Planner (Free)'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#D6B66D] px-4 py-3 text-sm font-extrabold text-[#142B46] shadow-sm hover:bg-[#E5C87E] transition-all whitespace-nowrap shrink-0"
-                  >
-                    {isHi ? 'स्वतंत्र छात्र पंजीकरण' : 'Student Hub'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenLogin}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#142B46]/25 bg-white px-4 py-3 text-sm font-bold text-[#142B46] shadow-xs hover:border-[#142B46]/50 hover:bg-slate-50 transition-all whitespace-nowrap shrink-0"
-                  >
-                    {isHi ? 'पोर्टल लॉगिन' : 'Portal Login'}
-                    <ArrowRight className="h-4 w-4 text-[#937024]" />
-                  </button>
-                </div>
+                {/* Focused Single-Row CTA Hierarchy (Zero wrapping, Zero duplicate Portal Login!) */}
+                {heroAudience === 'individuals' ? (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-xl bg-[#D6B66D] px-4 py-2.5 text-sm font-extrabold text-[#142B46] shadow-md hover:bg-[#E5C87E] transition-all whitespace-nowrap"
+                    >
+                      <Sparkles className="h-4 w-4 text-[#142B46]" />
+                      {isHi ? '7-दिन निःशुल्क ट्रायल' : 'Start 7-Day Free Trial'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/counselling')}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-xl bg-rose-800 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition-all whitespace-nowrap"
+                    >
+                      {isHi ? '4D N3C काउंसलिंग' : '4D N3C Counselling'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/study-planner')}
+                      className="inline-flex items-center gap-1 min-h-[44px] px-1.5 text-sm font-bold text-indigo-900 hover:text-indigo-700 hover:underline whitespace-nowrap"
+                    >
+                      {isHi ? 'StudyIQ फ्री' : 'Try StudyIQ'}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => navigatePublicPage('pricing')}
+                      className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#142B46] px-5 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#1E3B5C] transition-all whitespace-nowrap"
+                    >
+                      {isHi ? 'स्कूल पैकेज देखें (₹199/वर्ष से)' : 'Compare School Packages (From ₹199/yr)'}
+                      <ArrowRight className="h-4 w-4 text-[#D6B66D]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('contact', 'School Demo & Onboarding')}
+                      className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl border border-[#142B46]/25 bg-white px-5 py-3 text-sm font-bold text-[#142B46] shadow-xs hover:bg-slate-50 transition-all whitespace-nowrap"
+                    >
+                      {isHi ? '15-मिनट डेमो बुक करें' : 'Book 15-Min Walkthrough'}
+                    </button>
+                  </div>
+                )}
 
-                <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
-                  <span className="whitespace-nowrap font-semibold text-rose-800">
-                    {isHi ? 'बिना स्कूल के सीधे उपयोग करें' : 'No School Involvement Required'}
+                <div className="pt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-800 whitespace-nowrap">
+                    <Check className="h-3.5 w-3.5" />
+                    {isHi ? 'कार्ड की आवश्यकता नहीं · 7-दिन ट्रायल' : '7-Day Free Trial · No Card Needed'}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="whitespace-nowrap font-semibold text-[#2F6A4A]">
-                    {isHi ? 'बुद्धि · विकास · मार्गदर्शन' : 'Intelligence · Growth · Guidance'}
+                  <span className="font-semibold text-rose-800 whitespace-nowrap">
+                    {isHi ? '4D N3C (SSLD) गोपनीय काउंसलिंग' : '4D N3C Confidential Counselling'}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    {isHi ? 'DPDP 2023 व पूर्ण गोपनीयता' : 'DPDP 2023 & Strictly Confidential'}
+                    {isHi ? 'DPDP 2023 सुरक्षित' : 'DPDP 2023 Compliant'}
                   </span>
                 </div>
               </div>
 
               <div className="lg:col-span-6">
-                <div className="relative h-full min-h-[340px] lg:min-h-[420px] overflow-hidden rounded-2xl border border-[#D6B66D]/45 bg-[#142B46] shadow-xl">
+                <div className="relative h-full min-h-[300px] lg:min-h-[380px] overflow-hidden rounded-2xl border border-[#D6B66D]/45 bg-[#142B46] shadow-xl">
                   <img
                     src="/assets/images/hero_campus_india_1794713007660.jpg"
-                    alt="North India senior secondary school campus courtyard"
+                    alt="Rai Plus campuses and student learning ecosystem across North India"
                     referrerPolicy="no-referrer"
                     fetchPriority="high"
                     decoding="async"
                     className="h-full w-full object-cover"
                   />
-                  <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-full bg-[#142B46]/85 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-[#F3E6D8]">
-                      Active North India Campuses · {activeSchoolCities}
+                      Powered by The Counsellor · {activeSchoolCities}
                     </span>
                     <span className="rounded-full bg-emerald-600/95 px-3 py-1 text-[11px] font-extrabold text-white shadow-sm">
                       Session 2026–27 Live
                     </span>
                   </div>
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0D1E33] via-[#142B46]/80 to-transparent p-6 pt-20 text-white">
-                    <p className="font-display text-base sm:text-lg font-bold leading-snug text-white">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0D1E33] via-[#142B46]/85 to-transparent p-5 pt-16 text-white space-y-2.5">
+                    <p className="font-display text-sm sm:text-base font-bold leading-snug text-white">
                       {isHi
-                        ? 'प्रधानाचार्य, शिक्षक, लेखा विभाग, क्लिनिकल विशेषज्ञ, SSB अभ्यर्थी और विद्यार्थियों के लिए एकीकृत मंच।'
-                        : 'Built for Principals, Teachers, Accounts, RCI Clinicians, Parents, SSB Aspirants & Career Explorers.'}
+                        ? 'व्यक्तिगत काउंसलिंग, स्वतंत्र स्टूडेंट हब (कक्षा 6–12), StudyIQ AI और K–12 स्कूल ERP — एक विश्वसनीय मंच।'
+                        : 'Personal Counselling, Independent Student Hub (Classes 6–12), StudyIQ AI & K–12 School ERP in one trusted platform.'}
                     </p>
+                    <div className="grid grid-cols-3 gap-2 text-[10px] sm:text-[11px]">
+                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
+                        <span className="block font-extrabold text-[#F5D88A]">7 Days Free</span>
+                        <span className="text-slate-200">Individual Trial</span>
+                      </div>
+                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
+                        <span className="block font-extrabold text-emerald-300">127 Chapters</span>
+                        <span className="text-slate-200">Class 6–12 Hub</span>
+                      </div>
+                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
+                        <span className="block font-extrabold text-rose-200">4D N3C SSLD</span>
+                        <span className="text-slate-200">Private Care</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* PRIORITY DIRECT-TO-CLIENT SECTION (ZERO SCHOOL INVOLVEMENT REQUIRED) */}
-            <div className="mt-10 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* UNIFIED 3-CARD DIRECT-TO-CLIENT BENTO (ZERO SCHOOL INVOLVEMENT NEEDED) */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
                     Open Directly to Everyone · Zero School Involvement Needed
                   </p>
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#142B46]">
+                  <h2 className="font-display text-lg sm:text-2xl font-extrabold text-[#142B46]">
                     Start Directly as an Individual, Parent, or Independent Student
                   </h2>
                 </div>
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                  100% Standalone · Strictly Confidential
-                </span>
               </div>
 
-              {/* 1. Primary Dual Direct-Client Cards: Personal Counselling Centre + StudyIQ AI Planner */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/40 p-6 shadow-sm flex flex-col justify-between gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Card 1: Independent Student Hub + Class 6-12 Learning Hub */}
+                <div className="rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-white to-indigo-50/30 p-5 shadow-xs flex flex-col justify-between gap-4">
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full bg-rose-700 px-3 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                        Personal Counselling | The Counsellor
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
+                        Student Hub · 7-Day Free Trial
                       </span>
-                      <span className="text-[11px] font-bold text-rose-900">Direct Client Access</span>
+                      <span className="text-[11px] font-bold text-amber-900">Classes 6–12</span>
                     </div>
-                    <h3 className="font-display text-xl font-extrabold text-[#142B46]">
-                      Personal Counselling, N3C Relationships &amp; Habit Transformation
+                    <h3 className="font-display text-lg font-extrabold text-[#142B46] leading-snug">
+                      Class Learning Hub, 10 Brain Games &amp; Growth Profile
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      Book confidential 1-on-1 counselling directly without any school link. Includes our signature <strong>N3C Relationship Model</strong>, <strong>Break the Loop</strong> (mobile, gaming, smoking, alcohol, procrastination), and <strong>Stress &amp; Box-Breathing</strong> wellbeing tools.
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Access your exact class’s interactive chapters &amp; 3D visuals, 10 cognitive Brain Games, personal goals, and StudyIQ timetable — free for 7 days, then Static UPI QR verified by the COO.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling')} className="rounded-xl bg-rose-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-rose-700 shadow-xs">
-                      Open Counselling Portal
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
+                      className="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]"
+                    >
+                      Start 7-Day Trial
                     </button>
-                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/n3c')} className="rounded-xl border border-rose-300 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-900 hover:bg-rose-50">
-                      N3C Relationship Test
-                    </button>
-                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/habits')} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50">
-                      Break the Loop
-                    </button>
-                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/book')} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100">
-                      Book 1-on-1 Session
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/student-hub/games')}
+                      className="inline-flex items-center justify-center min-h-[44px] rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50"
+                    >
+                      Try Games Free
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-[#142B46] via-[#1C3B63] to-[#10243C] p-6 text-white shadow-md flex flex-col justify-between gap-4">
+                {/* Card 2: Personal Counselling Centre + 4D N3C */}
+                <div className="rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/30 p-5 shadow-xs flex flex-col justify-between gap-4">
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D6B66D]/20 px-3 py-0.5 text-[10px] font-extrabold uppercase text-[#F3D892]">
-                        <Sparkles className="h-3 w-3" /> Rai Plus StudyIQ · Free Instant Preview
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-rose-700 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                        Personal Counselling | The Counsellor
                       </span>
-                      <span className="text-[11px] font-bold text-emerald-300">No Login Required</span>
+                      <span className="text-[11px] font-bold text-rose-900">100% Private</span>
                     </div>
-                    <h3 className="font-display text-xl font-extrabold tracking-tight">
-                      AI Study Planner — Your Goal. Your Plan. Your Success.
+                    <h3 className="font-display text-lg font-extrabold text-[#142B46] leading-snug">
+                      4D N3C Relationship Framework, Habits &amp; Stress Care
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                      Generate a personalised 4-level roadmap, Target Achievement Calculator, <strong>1-4-7-15-30 spaced revision</strong> &amp; anti-burnout daily timetable for JEE, NEET, NDA (+ Physical/SSB), UPSC, SSC, CUET, Boards &amp; General Daily Routines.
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Understand relationships deeply through <strong>Needs, Circumstances, Characteristics &amp; Capacity</strong> (SSLD-aligned), transform habits with <strong>Break the Loop</strong>, or book confidential 1-on-1 counselling.
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => onOpenStudyPlanner?.('/study-planner')} className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82] shadow-sm">
-                      Build My Free Plan <ArrowRight className="h-3.5 w-3.5" />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/counselling/n3c')}
+                      className="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-xl bg-rose-800 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700"
+                    >
+                      4D N3C Assessment
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/counselling/book')}
+                      className="inline-flex items-center justify-center min-h-[44px] rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-900 hover:bg-rose-50"
+                    >
+                      Book Session
+                    </button>
+                  </div>
+                </div>
+
+                {/* Card 3: StudyIQ AI Study Planner */}
+                <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-[#142B46] via-[#1C3B63] to-[#10243C] p-5 text-white shadow-md flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D6B66D]/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#F3D892]">
+                        <Sparkles className="h-3 w-3" /> StudyIQ AI Planner
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-300">No Login Needed</span>
+                    </div>
+                    <h3 className="font-display text-lg font-extrabold leading-snug">
+                      Personalised Exam Roadmap &amp; 1-4-7-15-30 Revision
+                    </h3>
+                    <p className="text-xs text-slate-200 leading-relaxed">
+                      Build a 4-level roadmap, Target Achievement Calculator &amp; anti-burnout daily schedule for JEE, NEET, NDA (+ SSB), UPSC, CUET, Boards &amp; General Daily Routines.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyPlanner?.('/study-planner')}
+                      className="flex-1 inline-flex items-center justify-center gap-1 min-h-[44px] rounded-xl bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82]"
+                    >
+                      Build Free Plan <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                     {[
                       { label: 'JEE', path: '/study-planner/jee' },
                       { label: 'NEET', path: '/study-planner/neet' },
-                      { label: 'NDA + SSB', path: '/study-planner/nda' },
-                      { label: 'General Routine', path: '/study-planner/general' },
+                      { label: 'NDA', path: '/study-planner/nda' },
                     ].map((item) => (
                       <button
                         key={item.path}
                         type="button"
                         onClick={() => onOpenStudyPlanner?.(item.path)}
-                        className="rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
+                        className="min-h-[44px] rounded-xl border border-white/25 bg-white/10 px-2.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
                       >
                         {item.label}
                       </button>
@@ -1128,188 +1238,96 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   </div>
                 </div>
               </div>
-
-              {/* 2. Independent Student Hub Strip */}
-              <div className="rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50/80 via-white to-indigo-50/50 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1 max-w-2xl">
-                  <span className="inline-block rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
-                    Rai Plus Student Hub · Independent Learners
-                  </span>
-                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#142B46]">
-                    10 Cognitive Brain Games, Study Programmes, SSB Academy &amp; Personal Growth Report
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    Students can enrol independently in 5 simple steps (with guardian consent for minors) without waiting for their school to adopt Rai Plus.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/register')} className="rounded-xl bg-[#D6B66D] px-4 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]">
-                    Register Independently
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/games')} className="rounded-xl border border-indigo-300 bg-white px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50">
-                    Play 10 Brain Games Free
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub')} className="rounded-xl bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
-                    Explore Student Hub
-                  </button>
-                </div>
-              </div>
             </div>
 
-            {/* 3 Additional Ecosystem Entry Cards — Schools, SSB & Free Career */}
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* COMPACT 4-COLUMN SECONDARY ECOSYSTEM & PARTNER SITES BAR */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button
                 type="button"
                 onClick={() => navigatePublicPage('pricing')}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs hover:border-[#142B46] hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                className="group min-h-[44px] rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#142B46]">
-                      For Schools &amp; Campuses
-                    </span>
-                    <span className="font-mono text-xs font-extrabold text-[#142B46]">From ₹199/yr</span>
-                  </div>
-                  <h3 className="font-display text-base font-extrabold text-[#142B46]">
-                    School ERP + AI Campus 360°
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Attendance, Finance 360°, Inventory AI, Learning Portal (Classes 6–12), VCIP &amp; Clinical Care.
-                  </p>
+                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                  <span className="text-[#142B46]">School ERP 360°</span>
+                  <span className="font-mono text-blue-900">From ₹199/yr</span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#142B46] group-hover:translate-x-0.5 transition-transform">
-                  Compare 4 Annual Packages <ArrowRight className="h-3.5 w-3.5" />
+                <p className="text-xs text-slate-600 leading-snug">Direct School UPI Fees, Attendance, HR, VCIP &amp; Clinical Care.</p>
+                <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  Compare 4 Packages <ArrowRight className="h-3 w-3" />
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => navigatePublicPage('ssb_academy')}
-                className="group rounded-2xl border border-amber-200/90 bg-gradient-to-br from-[#FFFDF7] to-amber-50/40 p-5 text-left shadow-xs hover:border-[#142B46] hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                className="group min-h-[44px] rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
-                      For Defence Aspirants
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-amber-800">100 Full Sets</span>
-                  </div>
-                  <h3 className="font-display text-base font-extrabold text-[#142B46]">
-                    Rai Plus SSB Academy
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    60-word WAT, 60-situation SRT, TAT, PPDT + Voice Narration &amp; GD Simulator with 15-OLQ profile.
-                  </p>
+                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                  <span className="text-[#142B46]">SSB Academy</span>
+                  <span className="font-mono text-amber-800">100 Sets</span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#142B46] group-hover:translate-x-0.5 transition-transform">
-                  Explore SSB Academy &amp; Free Demo <ArrowRight className="h-3.5 w-3.5" />
+                <p className="text-xs text-slate-600 leading-snug">WAT, SRT, TAT, PPDT + Voice GD Simulator &amp; 15 OLQ profile.</p>
+                <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  Explore SSB Academy <ArrowRight className="h-3 w-3" />
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => navigatePublicPage('career_intelligence')}
-                className="group rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white p-5 text-left shadow-xs hover:border-emerald-700 hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                className="group min-h-[44px] rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-left hover:border-emerald-700 hover:shadow-sm transition-all flex flex-col justify-between gap-2"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                      100% Free · ₹0 Forever
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-emerald-800">5 Stages</span>
-                  </div>
-                  <h3 className="font-display text-base font-extrabold text-[#0F2A3F]">
-                    Free Career Intelligence
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    IQ/EQ/AQ/CQ profile, 12 work environments, verified Budget Bypass schemes &amp; 12-month roadmap.
-                  </p>
+                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                  <span className="text-emerald-900">Career Intelligence</span>
+                  <span className="font-mono text-emerald-700">₹0 Forever</span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 group-hover:translate-x-0.5 transition-transform">
-                  Start Free Career Discovery <ArrowRight className="h-3.5 w-3.5" />
+                <p className="text-xs text-slate-600 leading-snug">5-Stage IQ/EQ/AQ/CQ, Budget Bypass &amp; 12-month roadmap.</p>
+                <span className="text-[11px] font-bold text-emerald-800 inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  Start Free Discovery <ArrowRight className="h-3 w-3" />
                 </span>
               </button>
+
+              {schools.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateSchoolWebsite(
+                      toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
+                    )
+                  }
+                  className="group min-h-[44px] rounded-xl border border-blue-200 bg-blue-50/40 p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
+                    <span className="text-[#142B46]">Partner School Sites</span>
+                    <span className="font-mono text-blue-900">{schools.length} Live</span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-snug truncate">
+                    {schools.map((s) => s.name.split(',')[0]).join(' · ')}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                    Visit {schools[0]?.name.split(',')[0]} <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              )}
             </div>
 
-            {/* Onboarded Partner School Dedicated Websites Strip */}
-            {schools.length > 0 && (
-              <div className="mt-8 rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-xs space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
-                      Included Free for Every Onboarded School
-                    </p>
-                    <h2 className="font-display text-base font-extrabold text-[#142B46]">
-                      Live Official Websites of Onboarded Partner Schools
-                    </h2>
-                  </div>
-                  <span className="text-[11px] text-slate-500">
-                    Salient Features · Management · Photo Gallery · Direct Admission Enquiry
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {schools.map((sc) => {
-                    const slug = toSchoolWebsiteSlug(sc.code || sc.name);
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        onClick={() => navigateSchoolWebsite(slug)}
-                        className="rai-card-interactive group rounded-xl border border-slate-200 bg-[#FAFBFD] p-4 text-left hover:border-[#142B46] transition-all flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <span className="inline-block rounded bg-[#142B46] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#D6B66D]">
-                            {sc.board} · {sc.city}
-                          </span>
-                          <p className="mt-1 font-display text-xs font-extrabold text-[#142B46] truncate">
-                            {sc.name}
-                          </p>
-                          <p className="text-[11px] text-slate-500 truncate">/school/{slug}</p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#F3E6D8] px-2.5 py-1.5 text-[11px] font-bold text-[#142B46] group-hover:bg-[#142B46] group-hover:text-white transition-colors shrink-0">
-                          Visit Site
-                          <ArrowRight className="h-3 w-3" />
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Compact 4-Column Proof Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#29486B] rounded-2xl border border-[#142B46] bg-[#142B46] text-[#F3E6D8] shadow-sm">
+              <div className="p-4">
+                <p className="font-mono text-xl font-bold text-[#D6B66D] tabular-nums">{schoolsCount} Campuses</p>
+                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Isolated school tenants + standalone Student Hub</p>
               </div>
-            )}
-
-            {/* Full-Width 4-Column Institutional Proof Strip — Midnight Navy with Champagne Gold, Sage Green & Soft Blue Accents */}
-            <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#29486B] rounded-2xl border border-[#142B46] bg-[#142B46] text-[#F3E6D8] shadow-md">
-              <div className="p-5">
-                <p className="font-mono text-2xl font-bold text-[#D6B66D] tabular-nums">
-                  {schoolsCount} Tenants
-                </p>
-                <p className="text-xs text-[#F3E6D8]/85 mt-1 leading-relaxed">
-                  Isolated institutional sandboxes with dedicated UDISE+ &amp; Haryana MIS tracking
-                </p>
+              <div className="p-4">
+                <p className="font-mono text-xl font-bold text-[#D6B66D] tabular-nums">7-Day Trial</p>
+                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Full individual product access · Static UPI QR verified by COO</p>
               </div>
-              <div className="p-5">
-                <p className="font-mono text-2xl font-bold text-[#D6B66D] tabular-nums">
-                  5 Pillars
-                </p>
-                <p className="text-xs text-[#F3E6D8]/85 mt-1 leading-relaxed">
-                  ERP &amp; Finance 360°, 15 OLQs, Cognitive Engine, Mindmaps &amp; Clinical Care 360°
-                </p>
+              <div className="p-4">
+                <p className="font-mono text-xl font-bold text-[#6E987A] tabular-nums">4D N3C SSLD</p>
+                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Needs · Circumstances · Characteristics · Capacity counselling</p>
               </div>
-              <div className="p-5">
-                <p className="font-mono text-2xl font-bold text-[#6E987A] tabular-nums">
-                  11 Roles
-                </p>
-                <p className="text-xs text-[#F3E6D8]/85 mt-1 leading-relaxed">
-                  Strict role isolation across Leadership, Teachers, Accounts, RCI Clinicians &amp; Families
-                </p>
-              </div>
-              <div className="p-5">
-                <p className="font-mono text-2xl font-bold text-[#A9C5D8] tabular-nums">
-                  Classes 1–12
-                </p>
-                <p className="text-xs text-[#F3E6D8]/85 mt-1 leading-relaxed">
-                  Age-calibrated assessments, Daily Brain Gym, Speech Therapy IEPs &amp; Career Guidance
-                </p>
+              <div className="p-4">
+                <p className="font-mono text-xl font-bold text-[#A9C5D8] tabular-nums">Classes 1–12</p>
+                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">127 interactive chapters, 394 visuals, 10 Brain Games &amp; VCIP</p>
               </div>
             </div>
           </div>
@@ -1319,7 +1337,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <section
           id="section-architecture"
           data-testid="home-architecture-section"
-          className="mx-auto max-w-7xl px-6 py-16 lg:py-20 space-y-12"
+          className="mx-auto max-w-7xl px-4 sm:px-6 py-12 lg:py-16 space-y-8"
         >
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-2xl space-y-2">
@@ -1585,9 +1603,9 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <section
           id="section-roles"
           data-testid="home-roles-section"
-          className="bg-white border-y border-slate-200 py-16 lg:py-20"
+          className="bg-white border-y border-slate-200 py-12 lg:py-16"
         >
-          <div className="mx-auto max-w-7xl px-6 space-y-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-7">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="max-w-2xl space-y-2">
                 <p className="text-xs font-semibold text-blue-900">
@@ -1687,7 +1705,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         <PublicInteractivePreview lang={lang} onOpenLogin={onOpenLogin} />
 
         {/* ==================== SECTION 4: OPEN PUBLIC CAREER COUNSELLING ==================== */}
-        <section id="section-career" className="mx-auto max-w-7xl px-6 py-16 lg:py-20">
+        <section id="section-career" className="mx-auto max-w-7xl px-4 sm:px-6 py-12 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5 space-y-5">
               <p className="text-xs font-semibold text-amber-800">
@@ -1936,8 +1954,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         </section>
 
         {/* ==================== SECTION 5: BLOG & KNOWLEDGE CENTRE ==================== */}
-        <section id="section-blog" className="bg-white border-t border-slate-200 py-16">
-          <div className="mx-auto max-w-7xl px-6">
+        <section id="section-blog" className="bg-white border-t border-slate-200 py-12">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
               <div>
                 <p className="text-xs font-semibold text-blue-900">
@@ -2064,8 +2082,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         />
 
         {/* ==================== SECTION 6: PARENT ADMISSIONS & SCHOOL ONBOARDING ==================== */}
-        <section id="section-contact" className="bg-slate-900 text-white py-16 lg:py-20">
-          <div className="mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <section id="section-contact" className="bg-slate-900 text-white py-12 lg:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5 space-y-5">
               <p className="text-xs font-semibold text-amber-400">
                 {enquiryType === 'Parent Admission & Campus Visit'
@@ -2470,8 +2488,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       </AnimatedPageTransition>
 
       {/* Quiet Footer */}
-      <footer className="border-t border-slate-200 bg-[#F3E6D8]/45">
-        <div className="mx-auto max-w-7xl px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-600">
+      <footer className="border-t border-slate-200 bg-[#F3E6D8]/45 pb-20 md:pb-0">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-600">
           <div className="flex flex-wrap items-center gap-2.5">
             <img
               src={RAI_PLUS_LOGO_URL}
@@ -2628,24 +2646,24 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
         </div>
       )}
-      {/* Compact Mobile Sticky Action Bar (h-14) */}
+      {/* High-Conversion Mobile Sticky Action Bar (Zero Duplicate Portal Login) */}
       <div
         data-testid="public-mobile-sticky-bar"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 border-t border-slate-200 bg-white/95 backdrop-blur-xs px-4 flex items-center gap-2.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 border-t border-slate-200 bg-white/95 backdrop-blur-md px-3.5 flex items-center gap-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
       >
         <button
           type="button"
-          onClick={() => scrollToSection('contact', 'Parent Admission & Campus Visit')}
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap"
+          onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-amber-500 px-3 py-2 text-xs font-extrabold text-[#142B46] hover:bg-amber-400 transition-colors whitespace-nowrap shadow-xs"
         >
-          {isHi ? 'प्रवेश पूछताछ' : 'Admissions Enquiry'}
+          {isHi ? '7-दिन फ्री ट्रायल' : '7-Day Free Trial'}
         </button>
         <button
           type="button"
-          onClick={onOpenLogin}
-          className="flex-1 rounded-lg bg-blue-900 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap"
+          onClick={() => onOpenStudyPlanner?.('/counselling')}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-800 transition-colors whitespace-nowrap shadow-xs"
         >
-          {isHi ? 'पोर्टल लॉगिन' : 'Portal Login'}
+          {isHi ? 'पर्सनल काउंसलिंग' : '4D N3C Counselling'}
         </button>
       </div>
     </div>

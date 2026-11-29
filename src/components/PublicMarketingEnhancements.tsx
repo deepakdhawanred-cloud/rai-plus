@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -64,9 +64,9 @@ export const PublicPricingAndRoiSection: React.FC<PricingAndRoiSectionProps> = (
     <section
       id="section-pricing"
       data-testid="home-pricing-section"
-      className="border-t border-slate-200 bg-gradient-to-b from-slate-50 via-white to-[#FAF6EE]/60 py-16 lg:py-24"
+      className="border-t border-slate-200 bg-gradient-to-b from-slate-50 via-white to-[#FAF6EE]/60 py-12 lg:py-16"
     >
-      <div className="mx-auto max-w-7xl px-6 space-y-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-2.5">
@@ -198,7 +198,7 @@ export const PublicPricingAndRoiSection: React.FC<PricingAndRoiSectionProps> = (
                       setSelectedTierId(pkg.id);
                       onSelectPlan(`${pkg.name} (₹${pkg.annualPerStudentInr}/student/year)`);
                     }}
-                    className={`mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${
+                    className={`mt-5 w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${
                       isPopular
                         ? 'bg-[#D6B66D] text-[#142B46] hover:bg-amber-300'
                         : 'bg-[#142B46] text-white hover:bg-[#1E3A5F]'
@@ -422,20 +422,36 @@ export const PublicPricingAndRoiSection: React.FC<PricingAndRoiSectionProps> = (
 };
 
 export const FloatingWhatsAppDemoButton: React.FC<{ isHi: boolean }> = ({ isHi }) => {
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolledPastHero(window.scrollY > 240);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const waMessage = encodeURIComponent(
-    'Hello Rai Plus Team! I would like to book a 15-minute live walkthrough of Rai Plus Education Intelligence Platform for our school.',
+    'Hello Rai Plus Team! I would like to know more about Rai Plus (7-Day Free Trial, Personal Counselling 4D N3C, or School ERP Demo).',
   );
   return (
     <a
-      href={`https://wa.me/919812000000?text=${waMessage}`}
+      href={`https://wa.me/919992023224?text=${waMessage}`}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Chat on WhatsApp to book a Rai Plus school demo"
+      aria-label="Chat on WhatsApp with Rai Plus (+91 9992023224)"
+      title={isHi ? 'WhatsApp सहायता (+91 9992023224)' : 'WhatsApp Rai Plus (+91 9992023224)'}
       data-testid="whatsapp-demo-cta"
-      className="fixed bottom-16 md:bottom-6 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#1F7A4D] px-4 py-3 text-xs font-bold text-white shadow-lg hover:bg-[#17613C] hover:scale-[1.02] transition-all print:hidden"
+      className={`fixed bottom-20 md:bottom-5 right-4 z-40 inline-flex items-center justify-center gap-2 h-12 w-12 2xl:w-auto 2xl:px-4 rounded-full bg-[#1F7A4D] text-xs font-bold text-white shadow-lg ring-2 ring-white/80 hover:bg-[#17613C] hover:scale-[1.03] transition-all duration-200 print:hidden ${
+        scrolledPastHero
+          ? 'opacity-100 translate-y-0 pointer-events-auto'
+          : 'md:opacity-0 md:translate-y-3 md:pointer-events-none'
+      }`}
     >
-      <MessageCircle className="h-4 w-4 shrink-0" />
-      <span className="hidden sm:inline">{isHi ? 'WhatsApp डेमो बुक करें' : 'WhatsApp 15-Min Demo'}</span>
+      <MessageCircle className="h-5 w-5 2xl:h-4 2xl:w-4 shrink-0" />
+      <span className="hidden 2xl:inline">{isHi ? 'WhatsApp सहायता' : 'WhatsApp Demo'}</span>
     </a>
   );
 };

@@ -349,6 +349,9 @@ export interface DatabaseState {
   restrictedCounsellingNotes?: import('../src/types/counsellingAndHub').RestrictedCounsellingNote[];
   counsellingAccessLogs?: import('../src/types/counsellingAndHub').CounsellingAccessLog[];
   n3cAssessments?: import('../src/types/counsellingAndHub').N3cIndividualAssessment[];
+  n3cQuestions?: import('../src/types/counsellingAndHub').N3cQuestionItem[];
+  n3cAssessmentVersions?: import('../src/types/counsellingAndHub').N3cAssessmentVersion[];
+  n3cInterpretationRules?: import('../src/types/counsellingAndHub').N3cInterpretationRulesConfig;
   habitProgrammes?: import('../src/types/counsellingAndHub').HabitProgramme[];
   habitDailyLogs?: import('../src/types/counsellingAndHub').HabitDailyLog[];
   stressCheckIns?: import('../src/types/counsellingAndHub').StressCheckInRecord[];

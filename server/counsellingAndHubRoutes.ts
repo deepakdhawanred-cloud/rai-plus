@@ -25,11 +25,20 @@ import type {
 import {
   COUNSELLING_CATEGORIES,
   CRISIS_SUPPORT_HELPLINES,
+  DEFAULT_N3C_INTERPRETATION_RULES,
+  DEFAULT_N3C_QUESTIONS,
+  DEFAULT_N3C_VERSIONS,
+  N3C_COUNSELLING_SERVICES,
   N3C_ETHICAL_DISCLAIMER,
+  N3C_FOUR_DIMENSIONS,
+  N3C_FRAMEWORK_ATTRIBUTION,
+  N3C_WHO_SHOULD_USE,
   SUBSTANCE_SAFETY_NOTICE,
   buildHabitTransformationPlan,
   evaluateStressCheckIn,
   generateN3cRelationshipReport,
+  makeDefaultNeedsProfile,
+  normalizeN3cAssessment,
   recalculateHabitStreaks,
 } from '../src/utils/personalCounsellingEngine.ts';
 import {
@@ -141,6 +150,26 @@ export function ensureCounsellingAndHubInitialized(db: DatabaseState): boolean {
   }
   if (!Array.isArray(db.n3cAssessments)) {
     db.n3cAssessments = [];
+    dirty = true;
+  } else {
+    // Migrate any legacy 3D assessments seamlessly to full 4-dimensional N3C structure
+    for (let i = 0; i < db.n3cAssessments.length; i++) {
+      if (!db.n3cAssessments[i].needs) {
+        db.n3cAssessments[i] = normalizeN3cAssessment(db.n3cAssessments[i]);
+        dirty = true;
+      }
+    }
+  }
+  if (!Array.isArray(db.n3cQuestions) || db.n3cQuestions.length === 0) {
+    db.n3cQuestions = DEFAULT_N3C_QUESTIONS.map((q) => ({ ...q }));
+    dirty = true;
+  }
+  if (!Array.isArray(db.n3cAssessmentVersions) || db.n3cAssessmentVersions.length === 0) {
+    db.n3cAssessmentVersions = DEFAULT_N3C_VERSIONS.map((v) => ({ ...v }));
+    dirty = true;
+  }
+  if (!db.n3cInterpretationRules) {
+    db.n3cInterpretationRules = { ...DEFAULT_N3C_INTERPRETATION_RULES };
     dirty = true;
   }
   if (!Array.isArray(db.habitProgrammes)) {
@@ -363,38 +392,56 @@ export function registerCounsellingAndHubRoutes(
     });
   });
 
-  // Public N3C Assessment Preview (no login required to experience the framework!)
-  app.post('/api/public/counselling-hub/n3c-preview', publicActionLimiter, (req, res) => {
-    const b = req.body || {};
+  // Public 4-Dimensional N3C Configuration (Dimensions, Active Questions, Versions & Services)
+  app.get('/api/public/counselling-hub/n3c-config', (_req, res) => {
+    const db = getDb();
+    if (ensureCounsellingAndHubInitialized(db)) {
+      saveDb(db);
+    }
+    const activeVersion =
+      (db.n3cAssessmentVersions || []).find((v) => v.active) || DEFAULT_N3C_VERSIONS[0];
+    res.json({
+      frameworkAttribution: N3C_FRAMEWORK_ATTRIBUTION,
+      ethicalDisclaimer: N3C_ETHICAL_DISCLAIMER,
+      dimensions: N3C_FOUR_DIMENSIONS,
+      whoShouldUse: N3C_WHO_SHOULD_USE,
+      counsellingServices: N3C_COUNSELLING_SERVICES,
+      activeVersion,
+      questions: (db.n3cQuestions || []).filter((q) => q.active),
+    });
+  });
+
+  // Helper to build a normalized 4D N3C assessment from request payload
+  const build4dN3cFromBody = (
+    b: Record<string, any>,
+    userId: string,
+    defaultName: string,
+    activeVersionId: string,
+  ): N3cIndividualAssessment => {
     const nowIso = new Date().toISOString();
-    const assessment: N3cIndividualAssessment = {
-      id: `n3c-prev-${Date.now()}`,
-      userId: 'public-preview',
-      personName: String(b.personName || 'Individual A').trim(),
+    const feelsSafe = b.safeguarding?.feelsSafeInRelationship !== false;
+    const coercionOrAbuse = Boolean(b.safeguarding?.coercionOrAbuseConcern);
+    return normalizeN3cAssessment({
+      id: `n3c-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      userId,
+      personName: String(b.personName || defaultName).trim(),
+      assessmentMode: b.assessmentMode === 'couple' ? 'couple' : b.assessmentMode === 'professional_assisted' ? 'professional_assisted' : 'individual',
+      assessmentVersionId: String(b.assessmentVersionId || activeVersionId),
       relationshipContext: b.relationshipContext || 'Couple / Partner',
+      preferredServiceType: b.preferredServiceType || undefined,
       pairInviteCode: `N3C-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       partnerComparisonConsent: Boolean(b.partnerComparisonConsent),
-      characteristics: {
-        communicationStyle: b.characteristics?.communicationStyle || 'Reflective',
-        attachmentPattern: b.characteristics?.attachmentPattern || 'Secure',
-        coreValues: Array.isArray(b.characteristics?.coreValues)
-          ? b.characteristics.coreValues
-          : ['Respect', 'Honesty', 'Stability'],
-        temperament: String(b.characteristics?.temperament || 'Calm and thoughtful'),
-        emotionalNeeds: Array.isArray(b.characteristics?.emotionalNeeds)
-          ? b.characteristics.emotionalNeeds
-          : ['Being heard', 'Appreciation'],
-        expectations: String(b.characteristics?.expectations || 'Mutual respect and clear communication'),
-      },
-      capacity: {
-        emotionalMaturity: Number(b.capacity?.emotionalMaturity) || 4,
-        empathy: Number(b.capacity?.empathy) || 4,
-        activeListening: Number(b.capacity?.activeListening) || 3,
-        conflictResolution: Number(b.capacity?.conflictResolution) || 3,
-        patience: Number(b.capacity?.patience) || 3,
-        responsibility: Number(b.capacity?.responsibility) || 4,
-        willingnessToChange: Number(b.capacity?.willingnessToChange) || 4,
-      },
+      needs: makeDefaultNeedsProfile({
+        emotionalNeeds: Number(b.needs?.emotionalNeeds) || 4,
+        securityNeeds: Number(b.needs?.securityNeeds) || 4,
+        communicationNeeds: Number(b.needs?.communicationNeeds) || 4,
+        personalSpace: Number(b.needs?.personalSpace) || 3,
+        practicalNeeds: Number(b.needs?.practicalNeeds) || 3,
+        intimacyNeeds: Number(b.needs?.intimacyNeeds) || 4,
+        recognition: Number(b.needs?.recognition) || 4,
+        futureExpectations: Number(b.needs?.futureExpectations) || 4,
+        topUnmetNeedsText: String(b.needs?.topUnmetNeedsText || '').trim().slice(0, 280),
+      }),
       circumstances: {
         familyInterference: Number(b.circumstances?.familyInterference) || 3,
         financialStress: Number(b.circumstances?.financialStress) || 3,
@@ -402,14 +449,74 @@ export function registerCounsellingAndHubRoutes(
         socialExpectations: Number(b.circumstances?.socialExpectations) || 2,
         distanceOrTimeGap: Number(b.circumstances?.distanceOrTimeGap) || 2,
         healthOrCaregivingLoad: Number(b.circumstances?.healthOrCaregivingLoad) || 2,
-        lifeStageNotes: String(b.circumstances?.lifeStageNotes || ''),
+        lifeTransitions: Number(b.circumstances?.lifeTransitions) || 2,
+        externalStressors: Number(b.circumstances?.externalStressors) || 2,
+        livingArrangementType: b.circumstances?.livingArrangementType || 'Nuclear',
+        lifeStageNotes: String(b.circumstances?.lifeStageNotes || '').trim().slice(0, 280),
       },
+      characteristics: {
+        communicationStyle: b.characteristics?.communicationStyle || 'Reflective',
+        attachmentPattern: b.characteristics?.attachmentPattern || 'Secure',
+        coreValues: Array.isArray(b.characteristics?.coreValues)
+          ? b.characteristics.coreValues
+          : String(b.characteristics?.coreValues || 'Respect, Honesty, Stability')
+              .split(',')
+              .map((s: string) => s.trim())
+              .filter(Boolean),
+        temperament: String(b.characteristics?.temperament || 'Calm and thoughtful').trim(),
+        personality: b.characteristics?.personality || 'Ambivert',
+        emotionalExpression: b.characteristics?.emotionalExpression || 'Measured & Reflective',
+        conflictBehaviour: b.characteristics?.conflictBehaviour || 'Calm Compromise',
+        habitsSummary: String(b.characteristics?.habitsSummary || '').trim().slice(0, 200),
+        emotionalNeeds: Array.isArray(b.characteristics?.emotionalNeeds)
+          ? b.characteristics.emotionalNeeds
+          : ['Being heard', 'Appreciation'],
+        expectations: String(b.characteristics?.expectations || 'Mutual respect and clear communication').trim(),
+      },
+      capacity: {
+        emotionalMaturity: Number(b.capacity?.emotionalMaturity) || 4,
+        empathy: Number(b.capacity?.empathy) || 4,
+        activeListening: Number(b.capacity?.activeListening) || 3,
+        adaptability: Number(b.capacity?.adaptability) || 4,
+        conflictResolution: Number(b.capacity?.conflictResolution) || 3,
+        timeAvailability: Number(b.capacity?.timeAvailability) || 3,
+        financialCapacity: Number(b.capacity?.financialCapacity) || 4,
+        patience: Number(b.capacity?.patience) || 3,
+        responsibility: Number(b.capacity?.responsibility) || 4,
+        willingnessToChange: Number(b.capacity?.willingnessToChange) || 4,
+      },
+      safeguarding: {
+        feelsSafeInRelationship: feelsSafe,
+        coercionOrAbuseConcern: coercionOrAbuse,
+        safetyNotes: String(b.safeguarding?.safetyNotes || '').trim().slice(0, 280) || undefined,
+        escalationTriggered: !feelsSafe || coercionOrAbuse,
+      },
+      assignedCounsellorId: null,
       createdAt: nowIso,
       updatedAt: nowIso,
-    };
+    });
+  };
 
-    const report = generateN3cRelationshipReport(assessment, null);
-    res.json({ assessment, report });
+  // Public 4D N3C Assessment Preview (Individual OR Mutual-Consent Couple Mode!)
+  app.post('/api/public/counselling-hub/n3c-preview', publicActionLimiter, (req, res) => {
+    const db = getDb();
+    ensureCounsellingAndHubInitialized(db);
+    const activeVersion =
+      (db.n3cAssessmentVersions || []).find((v) => v.active) || DEFAULT_N3C_VERSIONS[0];
+    const b = req.body || {};
+
+    const assessment = build4dN3cFromBody(b, 'public-preview', 'Individual A', activeVersion.id);
+    const partnerAssessment =
+      b.partner && typeof b.partner === 'object'
+        ? build4dN3cFromBody(b.partner, 'public-preview-partner', 'Individual B', activeVersion.id)
+        : null;
+
+    const report = generateN3cRelationshipReport(
+      assessment,
+      partnerAssessment,
+      db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
+    );
+    res.json({ assessment, partnerAssessment, report });
   });
 
   // Public Break the Loop Habit Baseline Preview (includes substance medical safety screening!)
@@ -1281,58 +1388,25 @@ export function registerCounsellingAndHubRoutes(
     const b = req.body || {};
     const nowIso = new Date().toISOString();
 
-    const assessment: N3cIndividualAssessment = {
-      id: `n3c-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      userId: user.id,
-      personName: String(b.personName || user.name).trim(),
-      relationshipContext: b.relationshipContext || 'Couple / Partner',
-      pairInviteCode: `N3C-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-      partnerComparisonConsent: Boolean(b.partnerComparisonConsent),
-      characteristics: {
-        communicationStyle: b.characteristics?.communicationStyle || 'Reflective',
-        attachmentPattern: b.characteristics?.attachmentPattern || 'Secure',
-        coreValues: Array.isArray(b.characteristics?.coreValues)
-          ? b.characteristics.coreValues
-          : ['Respect', 'Trust'],
-        temperament: String(b.characteristics?.temperament || 'Balanced'),
-        emotionalNeeds: Array.isArray(b.characteristics?.emotionalNeeds)
-          ? b.characteristics.emotionalNeeds
-          : ['Emotional safety', 'Appreciation'],
-        expectations: String(b.characteristics?.expectations || 'Honest partnership'),
-      },
-      capacity: {
-        emotionalMaturity: Number(b.capacity?.emotionalMaturity) || 4,
-        empathy: Number(b.capacity?.empathy) || 4,
-        activeListening: Number(b.capacity?.activeListening) || 3,
-        conflictResolution: Number(b.capacity?.conflictResolution) || 3,
-        patience: Number(b.capacity?.patience) || 3,
-        responsibility: Number(b.capacity?.responsibility) || 4,
-        willingnessToChange: Number(b.capacity?.willingnessToChange) || 4,
-      },
-      circumstances: {
-        familyInterference: Number(b.circumstances?.familyInterference) || 3,
-        financialStress: Number(b.circumstances?.financialStress) || 3,
-        workPressure: Number(b.circumstances?.workPressure) || 3,
-        socialExpectations: Number(b.circumstances?.socialExpectations) || 2,
-        distanceOrTimeGap: Number(b.circumstances?.distanceOrTimeGap) || 2,
-        healthOrCaregivingLoad: Number(b.circumstances?.healthOrCaregivingLoad) || 2,
-        lifeStageNotes: String(b.circumstances?.lifeStageNotes || ''),
-      },
-      assignedCounsellorId: null,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
+    const activeVersion =
+      (db.n3cAssessmentVersions || []).find((v) => v.active) || DEFAULT_N3C_VERSIONS[0];
+    const assessment = build4dN3cFromBody(b, user.id, user.name, activeVersion.id);
 
     // Optional mutual-consent pairing via partner invite code
     let partnerAssessment: N3cIndividualAssessment | null = null;
     const inviteCode = String(b.joinPairInviteCode || '').trim().toUpperCase();
     if (inviteCode && assessment.partnerComparisonConsent) {
       const found = (db.n3cAssessments || []).find(
-        (a) => a.pairInviteCode.toUpperCase() === inviteCode && a.partnerComparisonConsent,
+        (a) =>
+          a.pairInviteCode.toUpperCase() === inviteCode &&
+          a.partnerComparisonConsent &&
+          !a.partnerConsentWithdrawnAt,
       );
       if (found) {
         assessment.pairedWithAssessmentId = found.id;
+        assessment.assessmentMode = 'couple';
         found.pairedWithAssessmentId = assessment.id;
+        found.assessmentMode = 'couple';
         found.updatedAt = nowIso;
         partnerAssessment = found;
         db.counsellingConsents!.unshift({
@@ -1348,11 +1422,82 @@ export function registerCounsellingAndHubRoutes(
     }
 
     db.n3cAssessments!.unshift(assessment);
+    logCounsellingAccess(db, {
+      actorUserId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
+      targetUserId: user.id,
+      resourceType: 'n3c_profile',
+      action: 'WRITE',
+      detail: `Submitted 4D N3C assessment ${assessment.id} (${assessment.assessmentMode}${assessment.safeguarding?.escalationTriggered ? ', SAFEGUARDING FLAGGED' : ''}).`,
+    });
     saveDb(db);
 
     res.status(201).json({
       assessment,
-      report: generateN3cRelationshipReport(assessment, partnerAssessment),
+      report: generateN3cRelationshipReport(
+        assessment,
+        partnerAssessment,
+        db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
+      ),
+    });
+  });
+
+  // Grant or Withdraw N3C Partner Sharing Consent (DPDP Consent Withdrawal Support!)
+  app.post('/api/hub/n3c/:assessmentId/consent', requireAuth, (req: AuthedRequest, res) => {
+    const db = getDb();
+    ensureCounsellingAndHubInitialized(db);
+    const user = req.user!;
+    const assessment = (db.n3cAssessments || []).find((a) => a.id === req.params.assessmentId);
+    if (!assessment) {
+      res.status(404).json({ error: 'N3C assessment not found.' });
+      return;
+    }
+    if (assessment.userId !== user.id && user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Only the profile owner may update or withdraw partner sharing consent.' });
+      return;
+    }
+    const grant = Boolean(req.body?.partnerComparisonConsent);
+    const nowIso = new Date().toISOString();
+    assessment.partnerComparisonConsent = grant;
+    assessment.partnerConsentWithdrawnAt = grant ? undefined : nowIso;
+    assessment.updatedAt = nowIso;
+
+    db.counsellingConsents!.unshift({
+      id: `cons-n3c-${Date.now()}`,
+      userId: user.id,
+      consentType: 'n3c_partner_comparison',
+      granted: grant,
+      actorName: user.name,
+      timestamp: nowIso,
+      notes: grant
+        ? `Partner sharing consent granted for ${assessment.id}`
+        : `Partner sharing consent WITHDRAWN for ${assessment.id} — paired comparison disabled immediately`,
+    });
+    logCounsellingAccess(db, {
+      actorUserId: user.id,
+      actorName: user.name,
+      actorRole: user.role,
+      targetUserId: assessment.userId,
+      resourceType: 'n3c_profile',
+      action: 'WRITE',
+      detail: grant
+        ? `Granted N3C partner comparison consent on ${assessment.id}`
+        : `WITHDREW N3C partner comparison consent on ${assessment.id}`,
+    });
+    saveDb(db);
+
+    const partner =
+      grant && assessment.pairedWithAssessmentId
+        ? (db.n3cAssessments || []).find((p) => p.id === assessment.pairedWithAssessmentId) || null
+        : null;
+    res.json({
+      assessment,
+      report: generateN3cRelationshipReport(
+        assessment,
+        partner,
+        db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
+      ),
     });
   });
 
@@ -1539,13 +1684,20 @@ export function registerCounsellingAndHubRoutes(
         .filter((a) =>
           isCounsellorOnly
             ? a.assignedCounsellorId === actor.id || assignedClientIds.has(a.userId)
-            : actor.role === 'counselling_manager',
+            : actor.role === 'counselling_manager' || actor.role === 'super_admin',
         )
         .map((a) => {
           const partner = a.pairedWithAssessmentId
             ? (db.n3cAssessments || []).find((p) => p.id === a.pairedWithAssessmentId) || null
             : null;
-          return { assessment: a, report: generateN3cRelationshipReport(a, partner) };
+          return {
+            assessment: a,
+            report: generateN3cRelationshipReport(
+              a,
+              partner,
+              db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
+            ),
+          };
         });
 
       const scopedHabits = (db.habitProgrammes || []).filter((h) =>
@@ -1569,6 +1721,9 @@ export function registerCounsellingAndHubRoutes(
         appointments: scopedAppointments,
         assignedClinicalNotes: scopedNotes,
         n3cCases: scopedN3c,
+        n3cQuestions: db.n3cQuestions || [],
+        n3cVersions: db.n3cAssessmentVersions || [],
+        n3cInterpretationRules: db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
         habitCases: scopedHabits,
         independentProfiles: isCounsellorOnly ? [] : (db.individualProfiles || []).slice(0, 100),
         subscriptions: isCounsellorOnly ? [] : (db.hubSubscriptions || []).slice(0, 100),
@@ -1826,6 +1981,267 @@ export function registerCounsellingAndHubRoutes(
         saveDb(db);
       }
       res.json({ permissions: db.managementPermissions });
+    },
+  );
+
+  // ============================================================================
+  // 5. ADMIN N3C MANAGEMENT: QUESTIONS, VERSIONS, INTERPRETATION RULES & CASE REVIEW
+  // ============================================================================
+
+  // Create a new N3C Question categorized under one of the 4 dimensions
+  app.post(
+    '/api/admin/counselling-hub/n3c/questions',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const b = req.body || {};
+      const dimension = ['needs', 'circumstances', 'characteristics', 'capacity'].includes(b.dimension)
+        ? b.dimension
+        : 'needs';
+      const areaLabel = String(b.areaLabel || '').trim();
+      const prompt = String(b.prompt || '').trim();
+      if (!areaLabel || !prompt) {
+        res.status(400).json({ error: 'Area label and question prompt are required.' });
+        return;
+      }
+      const activeVersion =
+        (db.n3cAssessmentVersions || []).find((v) => v.active) || DEFAULT_N3C_VERSIONS[0];
+      const question = {
+        id: `n3c-q-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        dimension,
+        areaKey: areaLabel.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+        areaLabel,
+        prompt,
+        reflectionHint: String(b.reflectionHint || '').trim() || areaLabel,
+        scaleType: (['likert_1_5', 'choice', 'reflection'].includes(b.scaleType) ? b.scaleType : 'likert_1_5') as 'likert_1_5' | 'choice' | 'reflection',
+        versionId: String(b.versionId || activeVersion.id),
+        orderIndex: (db.n3cQuestions || []).length + 1,
+        active: true,
+      };
+      db.n3cQuestions!.push(question);
+      appendAuditLog({
+        schoolId: null,
+        actor: req.user!,
+        action: 'N3C_QUESTION_CREATED',
+        entityType: 'n3c_question',
+        entityId: question.id,
+        detail: `Added N3C ${dimension.toUpperCase()} question (${areaLabel}).`,
+      });
+      saveDb(db);
+      res.status(201).json({ question });
+    },
+  );
+
+  // Edit or toggle an N3C Question
+  app.patch(
+    '/api/admin/counselling-hub/n3c/questions/:questionId',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const q = (db.n3cQuestions || []).find((item) => item.id === req.params.questionId);
+      if (!q) {
+        res.status(404).json({ error: 'N3C question not found.' });
+        return;
+      }
+      const b = req.body || {};
+      if (['needs', 'circumstances', 'characteristics', 'capacity'].includes(b.dimension)) {
+        q.dimension = b.dimension;
+      }
+      if (typeof b.areaLabel === 'string' && b.areaLabel.trim()) q.areaLabel = b.areaLabel.trim();
+      if (typeof b.prompt === 'string' && b.prompt.trim()) q.prompt = b.prompt.trim();
+      if (typeof b.reflectionHint === 'string') q.reflectionHint = b.reflectionHint.trim();
+      if (typeof b.active === 'boolean') q.active = b.active;
+      saveDb(db);
+      res.json({ question: q });
+    },
+  );
+
+  // Create & optionally activate a new N3C Assessment Version
+  app.post(
+    '/api/admin/counselling-hub/n3c/versions',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const b = req.body || {};
+      const code = String(b.code || '').trim();
+      const title = String(b.title || '').trim();
+      if (!code || !title) {
+        res.status(400).json({ error: 'Version code and title are required.' });
+        return;
+      }
+      const setActive = Boolean(b.active);
+      if (setActive) {
+        for (const v of db.n3cAssessmentVersions || []) v.active = false;
+      }
+      const version = {
+        id: `n3c-ver-${Date.now()}`,
+        code,
+        title,
+        description: String(b.description || '').trim(),
+        active: setActive,
+        publishedAt: new Date().toISOString(),
+        publishedBy: req.user!.name,
+      };
+      db.n3cAssessmentVersions!.unshift(version);
+      saveDb(db);
+      res.status(201).json({ version });
+    },
+  );
+
+  // Activate a specific N3C Assessment Version
+  app.patch(
+    '/api/admin/counselling-hub/n3c/versions/:versionId/activate',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const target = (db.n3cAssessmentVersions || []).find((v) => v.id === req.params.versionId);
+      if (!target) {
+        res.status(404).json({ error: 'Assessment version not found.' });
+        return;
+      }
+      for (const v of db.n3cAssessmentVersions || []) {
+        v.active = v.id === target.id;
+      }
+      saveDb(db);
+      res.json({ version: target });
+    },
+  );
+
+  // Configure transparent N3C Interpretation Rules (ethical locks strictly preserved!)
+  app.patch(
+    '/api/admin/counselling-hub/n3c/rules',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const b = req.body || {};
+      const current = db.n3cInterpretationRules || { ...DEFAULT_N3C_INTERPRETATION_RULES };
+      const clamp15 = (v: unknown, fb: number) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(1, Math.min(5, Math.round(n))) : fb;
+      };
+      db.n3cInterpretationRules = {
+        ...current,
+        highNeedThreshold: clamp15(b.highNeedThreshold, current.highNeedThreshold),
+        unmetNeedGapThreshold: Math.max(1, Math.min(4, Number(b.unmetNeedGapThreshold) || current.unmetNeedGapThreshold)),
+        highCircumstancePressureThreshold: clamp15(b.highCircumstancePressureThreshold, current.highCircumstancePressureThreshold),
+        lowCapacityThreshold: clamp15(b.lowCapacityThreshold, current.lowCapacityThreshold),
+        strongCapacityThreshold: clamp15(b.strongCapacityThreshold, current.strongCapacityThreshold),
+        // Non-negotiable ethical locks — cannot be disabled via API
+        forbidCompatibilityPercentage: true,
+        forbidClinicalDiagnosis: true,
+        requireMutualConsentForPairing: true,
+        autoEscalateSafeguardingConcerns: true,
+        updatedAt: new Date().toISOString(),
+        updatedBy: req.user!.name,
+      };
+      appendAuditLog({
+        schoolId: null,
+        actor: req.user!,
+        action: 'N3C_INTERPRETATION_RULES_UPDATED',
+        entityType: 'n3c_rules',
+        entityId: db.n3cInterpretationRules.id,
+        detail: 'Updated N3C non-scoring interpretation thresholds (ethical locks preserved).',
+      });
+      saveDb(db);
+      res.json({ rules: db.n3cInterpretationRules });
+    },
+  );
+
+  // Review N3C Case: Assign Counsellor, Add Professional Observations, Interview Notes, Intervention Plan & Follow-Up Schedule
+  app.patch(
+    '/api/admin/counselling-hub/n3c/cases/:assessmentId',
+    requireAuth,
+    requireRoles(['super_admin', 'counselling_manager', 'counsellor']),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      ensureCounsellingAndHubInitialized(db);
+      const actor = req.user!;
+      const assessment = (db.n3cAssessments || []).find((a) => a.id === req.params.assessmentId);
+      if (!assessment) {
+        res.status(404).json({ error: 'N3C case not found.' });
+        return;
+      }
+      if (actor.role === 'counsellor' && assessment.assignedCounsellorId !== actor.id) {
+        logCounsellingAccess(db, {
+          actorUserId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.role,
+          targetUserId: assessment.userId,
+          resourceType: 'n3c_profile',
+          action: 'DENIED',
+          detail: `Denied unassigned counsellor access to N3C case ${assessment.id}.`,
+        });
+        saveDb(db);
+        res.status(403).json({ error: 'Access denied: counsellors may only update their assigned N3C cases.' });
+        return;
+      }
+
+      const b = req.body || {};
+      if (typeof b.assignedCounsellorId === 'string' && b.assignedCounsellorId.trim()) {
+        const cUser = db.users.find((u) => u.id === b.assignedCounsellorId);
+        if (cUser) {
+          assessment.assignedCounsellorId = cUser.id;
+          assessment.assignedCounsellorName = cUser.name;
+        }
+      }
+      if (typeof b.counsellorObservations === 'string') {
+        assessment.counsellorObservations = b.counsellorObservations.trim().slice(0, 2000);
+      }
+      if (typeof b.counsellorInterviewSummary === 'string') {
+        assessment.counsellorInterviewSummary = b.counsellorInterviewSummary.trim().slice(0, 2000);
+      }
+      if (typeof b.counsellorInterventionPlan === 'string') {
+        assessment.counsellorInterventionPlan = b.counsellorInterventionPlan.trim().slice(0, 2500);
+      }
+      if (b.newFollowUp && typeof b.newFollowUp === 'object') {
+        const scheduledDate = String(b.newFollowUp.scheduledDate || '').slice(0, 10);
+        const goalSummary = String(b.newFollowUp.goalSummary || '').trim();
+        if (scheduledDate && goalSummary) {
+          if (!Array.isArray(assessment.followUpSchedule)) assessment.followUpSchedule = [];
+          assessment.followUpSchedule.push({
+            id: `n3c-fu-${Date.now()}`,
+            scheduledDate,
+            focusDimension: b.newFollowUp.focusDimension || 'all_four',
+            goalSummary,
+            status: 'Scheduled',
+            counsellorNotes: String(b.newFollowUp.counsellorNotes || '').trim() || undefined,
+          });
+        }
+      }
+      assessment.updatedAt = new Date().toISOString();
+
+      logCounsellingAccess(db, {
+        actorUserId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        targetUserId: assessment.userId,
+        resourceType: 'n3c_profile',
+        action: 'WRITE',
+        detail: `Updated N3C case ${assessment.id} (observations / intervention plan / follow-up).`,
+      });
+      saveDb(db);
+
+      const partner = assessment.pairedWithAssessmentId
+        ? (db.n3cAssessments || []).find((p) => p.id === assessment.pairedWithAssessmentId) || null
+        : null;
+      res.json({
+        assessment,
+        report: generateN3cRelationshipReport(
+          assessment,
+          partner,
+          db.n3cInterpretationRules || DEFAULT_N3C_INTERPRETATION_RULES,
+        ),
+      });
     },
   );
 }

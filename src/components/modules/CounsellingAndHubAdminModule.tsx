@@ -22,13 +22,17 @@ import type {
   HubPaymentTransaction,
   IndividualProfile,
   ManagementRolePermissions,
+  N3cAssessmentVersion,
   N3cIndividualAssessment,
+  N3cInterpretationRulesConfig,
+  N3cQuestionItem,
   N3cRelationshipReport,
   PromoCoupon,
   RestrictedCounsellingNote,
   ServiceCatalogItem,
 } from '../../types/counsellingAndHub';
 import { apiRequest } from '../../utils/api';
+import { N3cAdminConsole } from '../n3c/N3cAdminConsole';
 
 interface CounsellingAndHubAdminModuleProps {
   token: string;
@@ -45,6 +49,9 @@ interface AdminOverviewData {
   appointments: CounsellingAppointment[];
   assignedClinicalNotes: RestrictedCounsellingNote[];
   n3cCases: Array<{ assessment: N3cIndividualAssessment; report: N3cRelationshipReport }>;
+  n3cQuestions?: N3cQuestionItem[];
+  n3cVersions?: N3cAssessmentVersion[];
+  n3cInterpretationRules?: N3cInterpretationRulesConfig;
   habitCases: HabitProgramme[];
   independentProfiles: IndividualProfile[];
   transactions: HubPaymentTransaction[];
@@ -71,7 +78,7 @@ export const CounsellingAndHubAdminModule: React.FC<CounsellingAndHubAdminModule
   const [busy, setBusy] = useState(false);
 
   const [tab, setTab] = useState<
-    'analytics' | 'services' | 'appointments' | 'clinical_desk' | 'games' | 'permissions'
+    'analytics' | 'n3c_admin' | 'services' | 'appointments' | 'clinical_desk' | 'games' | 'permissions'
   >(() => (userRole === 'counsellor' ? 'clinical_desk' : 'analytics'));
 
   // New Coupon form
@@ -301,6 +308,7 @@ export const CounsellingAndHubAdminModule: React.FC<CounsellingAndHubAdminModule
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'analytics', label: 'Revenue, Enrolments & Logs', icon: BarChart3, show: userRole !== 'counsellor' },
+          { id: 'n3c_admin', label: '4D N3C Framework & Cases', icon: HeartHandshake, show: true },
           { id: 'services', label: 'Services, Pricing & Coupons', icon: CreditCard, show: userRole === 'super_admin' },
           { id: 'appointments', label: 'Counselling Bookings & Allocation', icon: Users, show: true },
           { id: 'clinical_desk', label: 'Assigned Counsellor Desk (Private)', icon: Lock, show: userRole === 'counsellor' || userRole === 'counselling_manager' },
@@ -324,6 +332,22 @@ export const CounsellingAndHubAdminModule: React.FC<CounsellingAndHubAdminModule
             );
           })}
       </div>
+
+      {/* TAB 1B: 4D N3C FRAMEWORK, QUESTIONNAIRE, VERSIONS, RULES & CASES */}
+      {tab === 'n3c_admin' && data && data.n3cInterpretationRules && (
+        <N3cAdminConsole
+          token={token}
+          userRole={userRole}
+          cases={data.n3cCases}
+          questions={data.n3cQuestions || []}
+          versions={data.n3cVersions || []}
+          rules={data.n3cInterpretationRules}
+          counsellors={data.counsellors}
+          onRefresh={loadData}
+          onFlash={flash}
+          onError={(msg) => setError(msg)}
+        />
+      )}
 
       {/* TAB 1: ANALYTICS & REVENUE */}
       {tab === 'analytics' && data && (

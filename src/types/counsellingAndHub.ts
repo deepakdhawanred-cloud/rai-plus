@@ -205,90 +205,240 @@ export interface CounsellingAccessLog {
   detail: string;
 }
 
-// ---------------- N3C RELATIONSHIP COUNSELLING MODEL ----------------
+// ---------------- 4-DIMENSIONAL N3C RELATIONSHIP COUNSELLING MODEL (SSLD-ALIGNED) ----------------
 
+export type N3cDimensionKey = 'needs' | 'circumstances' | 'characteristics' | 'capacity';
+
+export type N3cAssessmentMode = 'individual' | 'couple' | 'professional_assisted';
+
+export type N3cRelationshipServiceType =
+  | 'Individual Relationship Counselling'
+  | 'Couple Counselling'
+  | 'Pre-Marital Counselling'
+  | 'Married-Life Counselling'
+  | 'Family Relationship Counselling'
+  | 'Communication Improvement'
+  | 'Conflict Resolution';
+
+/** Dimension 1 (N): NEEDS — What each person expects and requires from the relationship (1–5 importance / intensity) */
+export interface N3cNeedsProfile {
+  emotionalNeeds: number; // Love, affection, reassurance, appreciation
+  securityNeeds: number; // Trust, stability, commitment and safety
+  communicationNeeds: number; // Listening, sharing, openness
+  personalSpace: number; // Independence, privacy and freedom
+  practicalNeeds: number; // Financial support, responsibilities and cooperation
+  intimacyNeeds: number; // Emotional and physical closeness
+  recognition: number; // Respect, appreciation and acknowledgement
+  futureExpectations: number; // Marriage, children, lifestyle and shared goals
+  topUnmetNeedsText?: string;
+}
+
+/** Dimension 2 (C): CIRCUMSTANCES — External conditions surrounding the relationship (1–5 pressure / impact) */
+export interface N3cCircumstancesProfile {
+  familyInterference: number; // Family environment, expectations and interference
+  financialStress: number; // Income, debt, financial responsibilities
+  workPressure: number; // Professional life, job/business hours
+  socialExpectations: number; // Culture, friends and social expectations
+  distanceOrTimeGap: number; // Living arrangements: joint/nuclear family, distance
+  healthOrCaregivingLoad: number; // Physical and emotional health / caregiving load
+  lifeTransitions?: number; // Marriage, parenthood, relocation (1–5)
+  externalStressors?: number; // Unexpected conflicts and external situations (1–5)
+  livingArrangementType?: 'Nuclear' | 'Joint Family' | 'Long Distance' | 'Living Independently' | 'Other';
+  lifeStageNotes: string;
+}
+
+/** Dimension 3 (C): CHARACTERISTICS — Personal traits, values, habits & behavioural tendencies */
 export interface N3cDimensionScores {
-  // 1-5 Likert averages & structured traits
-  communicationStyle: 'Direct' | 'Reflective' | 'Expressive' | 'Avoidant under Stress';
+  communicationStyle: 'Direct' | 'Passive' | 'Assertive' | 'Reflective' | 'Expressive' | 'Avoidant under Stress';
   attachmentPattern: 'Secure' | 'Anxious / Reassurance-Seeking' | 'Independent / Space-Seeking' | 'Mixed';
   coreValues: string[];
-  temperament: string;
-  emotionalNeeds: string[];
-  expectations: string;
+  temperament: string; // Calm, reactive, expressive, reserved
+  personality?: 'Introverted' | 'Extroverted' | 'Ambivert' | 'Structured / Analytical' | 'Spontaneous / Intuitive';
+  emotionalExpression?: 'Open & Expressive' | 'Measured & Reflective' | 'Reserved / Internalising' | 'Reactive under Pressure';
+  conflictBehaviour?: 'Calm Compromise' | 'Direct Confrontation' | 'Withdrawal / Silence' | 'Appeasing / Avoiding';
+  habitsSummary?: string; // Daily routines and lifestyle
+  emotionalNeeds: string[]; // Legacy/summary tags for backward compatibility
+  expectations: string; // Attitudes towards roles and responsibilities
 }
 
+/** Dimension 4 (C): CAPACITY — What each person is realistically able & willing to contribute (1–5) */
 export interface N3cCapacityProfile {
-  emotionalMaturity: number; // 1-5
-  empathy: number; // 1-5
-  activeListening: number; // 1-5
-  conflictResolution: number; // 1-5
-  patience: number; // 1-5
-  responsibility: number; // 1-5
-  willingnessToChange: number; // 1-5
+  emotionalMaturity: number; // Emotional capacity / ability to regulate emotions
+  empathy: number; // Ability to understand another person
+  activeListening: number; // Communication capacity: listen & express needs
+  adaptability?: number; // Ability to adjust to changing circumstances
+  conflictResolution: number; // Ability to resolve disagreements constructively
+  timeAvailability?: number; // Realistic time available for the relationship
+  financialCapacity?: number; // Available financial resources / bandwidth
+  patience: number; // Composure and patience
+  responsibility: number; // Accountability & follow-through
+  willingnessToChange: number; // Commitment capacity: willingness & ability to sustain effort
 }
 
-export interface N3cCircumstancesProfile {
-  familyInterference: number; // 1-5 pressure level
-  financialStress: number; // 1-5
-  workPressure: number; // 1-5
-  socialExpectations: number; // 1-5
-  distanceOrTimeGap: number; // 1-5
-  healthOrCaregivingLoad: number; // 1-5
-  lifeStageNotes: string;
+export interface N3cSafeguardingAssessment {
+  feelsSafeInRelationship: boolean;
+  coercionOrAbuseConcern: boolean;
+  safetyNotes?: string;
+  escalationTriggered: boolean;
+}
+
+export interface N3cFollowUpCheckpoint {
+  id: string;
+  scheduledDate: string;
+  focusDimension: N3cDimensionKey | 'all_four';
+  goalSummary: string;
+  status: 'Scheduled' | 'Completed' | 'Rescheduled';
+  counsellorNotes?: string;
+}
+
+export interface N3cQuestionItem {
+  id: string;
+  dimension: N3cDimensionKey;
+  areaKey: string;
+  areaLabel: string;
+  prompt: string;
+  reflectionHint: string;
+  scaleType: 'likert_1_5' | 'choice' | 'reflection';
+  versionId: string;
+  orderIndex: number;
+  active: boolean;
+}
+
+export interface N3cAssessmentVersion {
+  id: string;
+  code: string; // e.g., 'N3C-4D-v2.0'
+  title: string;
+  description: string;
+  active: boolean;
+  publishedAt: string;
+  publishedBy: string;
+}
+
+export interface N3cInterpretationRulesConfig {
+  id: string;
+  versionId: string;
+  highNeedThreshold: number; // default 4
+  unmetNeedGapThreshold: number; // default 2
+  highCircumstancePressureThreshold: number; // default 4
+  lowCapacityThreshold: number; // default 3
+  strongCapacityThreshold: number; // default 4
+  /** Non-negotiable ethical locks */
+  forbidCompatibilityPercentage: true;
+  forbidClinicalDiagnosis: true;
+  requireMutualConsentForPairing: true;
+  autoEscalateSafeguardingConcerns: true;
+  updatedAt: string;
+  updatedBy: string;
 }
 
 export interface N3cIndividualAssessment {
   id: string;
   userId: string;
   personName: string;
-  relationshipContext: 'Couple / Partner' | 'Parent & Child' | 'Family Members' | 'Individual Self-Understanding';
+  assessmentMode?: N3cAssessmentMode;
+  assessmentVersionId?: string;
+  relationshipContext:
+    | 'Couple / Partner'
+    | 'Pre-Marital / Planning Marriage'
+    | 'Married Couple'
+    | 'Parent & Child'
+    | 'Family Members'
+    | 'Individual Self-Understanding';
+  preferredServiceType?: N3cRelationshipServiceType;
   pairInviteCode: string;
   pairedWithAssessmentId?: string;
   partnerComparisonConsent: boolean;
+  partnerConsentWithdrawnAt?: string;
+  needs?: N3cNeedsProfile;
+  circumstances: N3cCircumstancesProfile;
   characteristics: N3cDimensionScores;
   capacity: N3cCapacityProfile;
-  circumstances: N3cCircumstancesProfile;
+  safeguarding?: N3cSafeguardingAssessment;
   assignedCounsellorId?: string | null;
+  assignedCounsellorName?: string;
   counsellorObservations?: string;
+  counsellorInterviewSummary?: string;
+  counsellorInterventionPlan?: string;
+  followUpSchedule?: N3cFollowUpCheckpoint[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface N3cPersonDimensionSummary {
+  name: string;
+  needsSummary: string;
+  topNeeds: string[];
+  needsAvg: number;
+  circumstancesSummary: string;
+  circumstancesPressureAvg: number;
+  characteristicsSummary: string;
+  capacitySummary: string;
+  capacityAvg: number;
+  topStrengths: string[];
 }
 
 export interface N3cRelationshipReport {
   reportId: string;
   generatedAt: string;
+  frameworkAttribution: string;
+  assessmentMode: N3cAssessmentMode;
   isPairedReport: boolean;
-  individualA: {
-    name: string;
-    characteristicsSummary: string;
-    capacityAvg: number;
-    circumstancesPressureAvg: number;
-    topStrengths: string[];
+  mutualConsentVerified: boolean;
+  safeguardingEscalation: {
+    triggered: boolean;
+    message: string;
+    jointSessionPaused: boolean;
+    helplines: Array<{ name: string; number: string }>;
   };
-  individualB?: {
-    name: string;
-    characteristicsSummary: string;
-    capacityAvg: number;
-    circumstancesPressureAvg: number;
-    topStrengths: string[];
+  /** Explicit attribution separating self-report, system observation, and counsellor conclusion */
+  attributionLegend: {
+    selfReported: string;
+    systemGenerated: string;
+    professionalConclusion: string;
   };
+  individualA: N3cPersonDimensionSummary;
+  individualB?: N3cPersonDimensionSummary;
   primaryFrictionSource:
     | 'External Circumstances (High Capacity Present)'
+    | 'Unmet or Competing Relationship Needs'
+    | 'Need vs Current Capacity Bandwidth Gap'
     | 'Characteristic & Communication Differences'
     | 'Capacity Building Needed (Empathy & Conflict Skills)'
+    | 'Safeguarding Priority — Individual Safety First'
     | 'Balanced — Preventive Relationship Strengthening';
-  sharedStrengths: string[];
-  characteristicDifferences: string[];
-  capacityGaps: string[];
+  /** 12 Signature Report Sections */
+  needsComparison: {
+    fulfilledNeeds: string[];
+    unmetNeeds: string[];
+    conflictingNeeds: string[];
+    needVsCapacityInsight: string;
+  };
   circumstantialPressures: string[];
+  characteristicDifferences: string[];
+  capacityAnalysis: {
+    availableCapacities: string[];
+    capacityGaps: string[];
+    realisticLimitationsNote: string;
+  };
+  /** Legacy alias kept for full backward compatibility */
+  capacityGaps: string[];
+  sharedStrengths: string[];
+  conflictTriggers: string[];
   mutualAdjustmentAreas: string[];
   communicationRecommendations: string[];
+  counsellingRecommendations: string[];
   counsellorObservations: string;
+  counsellorInterventionPlan?: string;
   thirtyDayImprovementPlan: Array<{
     week: string;
     focus: string;
     jointExercise: string;
     individualReflection: string;
+  }>;
+  followUpAssessmentSchedule: Array<{
+    checkpoint: string;
+    timeframe: string;
+    reassessFocus: string;
   }>;
   ethicalDisclaimer: string;
 }

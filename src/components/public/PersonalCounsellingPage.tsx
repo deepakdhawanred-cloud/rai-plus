@@ -34,6 +34,7 @@ import {
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
 import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
+import { N3cPublicExperience } from '../n3c/N3cPublicExperience';
 
 interface PersonalCounsellingPageProps {
   initialSection?: string | null;
@@ -610,168 +611,17 @@ export const PersonalCounsellingPage: React.FC<PersonalCounsellingPageProps> = (
           </div>
         )}
 
-        {/* TAB 2: SIGNATURE N3C RELATIONSHIP COUNSELLING MODEL */}
+        {/* TAB 2: SIGNATURE 4-DIMENSIONAL N3C RELATIONSHIP COUNSELLING EXPERIENCE */}
         {activeTab === 'n3c' && (
-          <div className="space-y-6">
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950 flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
-              <div>
-                <strong>Ethical Design Principle:</strong> {N3C_ETHICAL_DISCLAIMER}
-              </div>
-            </div>
-
-            <form onSubmit={handleRunN3c} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h2 className="font-display text-xl font-extrabold text-[#142B46]">
-                  N3C Assessment — Nature/Characteristics · Capacity · Circumstances
-                </h2>
-                <p className="text-xs text-slate-600">
-                  Complete independently. With both individuals’ explicit consent, invite your partner/family member using your Pair Invite Code for a structured professional comparison.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
-                  <input type="text" required value={n3cName} onChange={(e) => setN3cName(e.target.value)} placeholder="e.g., Priya" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Relationship Context</label>
-                  <select value={n3cContext} onChange={(e) => setN3cContext(e.target.value as N3cIndividualAssessment['relationshipContext'])} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <option value="Couple / Partner">Couple / Partner</option>
-                    <option value="Parent & Child">Parent &amp; Child</option>
-                    <option value="Family Members">Family Members</option>
-                    <option value="Individual Self-Understanding">Individual Self-Understanding</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Optional Partner Pair Code</label>
-                  <input type="text" value={n3cJoinCode} onChange={(e) => setN3cJoinCode(e.target.value)} placeholder="e.g., N3C-AB12 (if invited)" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                {/* Dimension 1: Characteristics */}
-                <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
-                  <h3 className="font-display text-sm font-extrabold text-blue-950">1. Nature / Characteristics</h3>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Communication Style</label>
-                    <select value={n3cComm} onChange={(e) => setN3cComm(e.target.value as N3cIndividualAssessment['characteristics']['communicationStyle'])} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
-                      <option value="Direct">Direct</option>
-                      <option value="Reflective">Reflective</option>
-                      <option value="Expressive">Expressive</option>
-                      <option value="Avoidant under Stress">Avoidant under Stress</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Emotional Attachment Pattern</label>
-                    <select value={n3cAttach} onChange={(e) => setN3cAttach(e.target.value as N3cIndividualAssessment['characteristics']['attachmentPattern'])} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
-                      <option value="Secure">Secure</option>
-                      <option value="Anxious / Reassurance-Seeking">Anxious / Reassurance-Seeking</option>
-                      <option value="Independent / Space-Seeking">Independent / Space-Seeking</option>
-                      <option value="Mixed">Mixed</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Dimension 2: Capacity */}
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2.5">
-                  <h3 className="font-display text-sm font-extrabold text-emerald-950">2. Relational Capacity (1–5)</h3>
-                  {[
-                    { label: 'Empathy', val: n3cEmpathy, set: setN3cEmpathy },
-                    { label: 'Active Listening', val: n3cListening, set: setN3cListening },
-                    { label: 'Conflict Resolution', val: n3cConflict, set: setN3cConflict },
-                    { label: 'Patience', val: n3cPatience, set: setN3cPatience },
-                    { label: 'Willingness to Change', val: n3cChange, set: setN3cChange },
-                  ].map((s) => (
-                    <label key={s.label} className="block text-xs">
-                      <div className="flex justify-between font-semibold text-slate-700"><span>{s.label}</span><span>{s.val}/5</span></div>
-                      <input type="range" min={1} max={5} value={s.val} onChange={(e) => s.set(Number(e.target.value))} className="w-full accent-emerald-700" />
-                    </label>
-                  ))}
-                </div>
-
-                {/* Dimension 3: Circumstances */}
-                <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-2.5">
-                  <h3 className="font-display text-sm font-extrabold text-amber-950">3. External Circumstances (1–5 Pressure)</h3>
-                  {[
-                    { label: 'Family Interference / Expectations', val: n3cFamily, set: setN3cFamily },
-                    { label: 'Financial Stress', val: n3cFinance, set: setN3cFinance },
-                    { label: 'Work / Schedule Pressure', val: n3cWork, set: setN3cWork },
-                  ].map((s) => (
-                    <label key={s.label} className="block text-xs">
-                      <div className="flex justify-between font-semibold text-slate-700"><span>{s.label}</span><span>{s.val}/5</span></div>
-                      <input type="range" min={1} max={5} value={s.val} onChange={(e) => s.set(Number(e.target.value))} className="w-full accent-amber-700" />
-                    </label>
-                  ))}
-                  <label className="flex items-start gap-2 text-xs font-semibold text-slate-800 pt-2">
-                    <input type="checkbox" checked={n3cPartnerConsent} onChange={(e) => setN3cPartnerConsent(e.target.checked)} className="mt-0.5" />
-                    <span>Allow counsellor-assisted N3C comparison if my partner also consents.</span>
-                  </label>
-                </div>
-              </div>
-
-              <button type="submit" disabled={busy} className="rounded-xl bg-[#142B46] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#1E3B5C] disabled:opacity-50">
-                {busy ? 'Generating N3C Report...' : 'Generate N3C Profile & 30-Day Improvement Plan'}
-              </button>
-            </form>
-
-            {n3cResult && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div>
-                    <span className="rounded-full bg-indigo-100 px-3 py-1 text-[11px] font-extrabold text-indigo-900">
-                      Primary Finding: {n3cResult.report.primaryFrictionSource}
-                    </span>
-                    <h3 className="font-display text-xl font-extrabold text-[#142B46] mt-2">
-                      N3C Structured Relationship Report — {n3cResult.report.individualA.name}
-                      {n3cResult.report.individualB ? ` & ${n3cResult.report.individualB.name}` : ''}
-                    </h3>
-                  </div>
-                  <div className="rounded-xl bg-slate-100 px-4 py-2 text-right">
-                    <p className="text-[10px] uppercase font-bold text-slate-500">Partner Pair Invite Code</p>
-                    <p className="font-mono text-sm font-extrabold text-[#142B46]">{n3cResult.assessment.pairInviteCode}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1">
-                    <p className="font-bold text-emerald-950">Shared Strengths</p>
-                    {n3cResult.report.sharedStrengths.map((s) => <p key={s}>• {s}</p>)}
-                  </div>
-                  <div className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 space-y-1">
-                    <p className="font-bold text-blue-950">Characteristics &amp; Styles</p>
-                    {n3cResult.report.characteristicDifferences.map((s) => <p key={s}>• {s}</p>)}
-                  </div>
-                  <div className="rounded-xl bg-purple-50 border border-purple-200 p-3.5 space-y-1">
-                    <p className="font-bold text-purple-950">Capacity Building</p>
-                    {n3cResult.report.capacityGaps.map((s) => <p key={s}>• {s}</p>)}
-                  </div>
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-1">
-                    <p className="font-bold text-amber-950">Circumstantial Pressures</p>
-                    {n3cResult.report.circumstantialPressures.map((s) => <p key={s}>• {s}</p>)}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="font-display text-sm font-bold text-[#142B46] mb-2">30-Day Relationship Improvement Plan</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {n3cResult.report.thirtyDayImprovementPlan.map((w) => (
-                      <div key={w.week} className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1">
-                        <p className="font-extrabold text-[#142B46]">{w.week} — {w.focus}</p>
-                        <p><strong>Joint Exercise:</strong> {w.jointExercise}</p>
-                        <p className="text-slate-600"><strong>Reflection:</strong> {w.individualReflection}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-3">
-                  <strong>Counsellor Notes:</strong> {n3cResult.report.counsellorObservations}
-                </p>
-              </div>
-            )}
-          </div>
+          <N3cPublicExperience
+            currentUser={currentUser}
+            token={token}
+            onBookService={(svcType) => {
+              setBookCategory('relationship_n3c');
+              setBookConcern(`Requesting ${svcType} (4-Dimensional N3C Relationship Counselling)`);
+              switchTab('book');
+            }}
+          />
         )}
 
         {/* TAB 3: BREAK THE LOOP – HABIT TRANSFORMATION PROGRAMME */}

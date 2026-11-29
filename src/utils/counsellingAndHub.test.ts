@@ -2,11 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COUNSELLING_CATEGORIES,
+  DEFAULT_N3C_INTERPRETATION_RULES,
+  DEFAULT_N3C_QUESTIONS,
+  N3C_COUNSELLING_SERVICES,
   N3C_ETHICAL_DISCLAIMER,
+  N3C_FOUR_DIMENSIONS,
+  N3C_ILLUSTRATIVE_SCENARIO,
   SUBSTANCE_SAFETY_NOTICE,
   buildHabitTransformationPlan,
+  buildN3cDownloadableReportHtml,
   evaluateStressCheckIn,
   generateN3cRelationshipReport,
+  makeDefaultNeedsProfile,
   recalculateHabitStreaks,
 } from './personalCounsellingEngine';
 import {
@@ -88,6 +95,79 @@ test('N3C Model distinguishes High Capacity + External Circumstances from Charac
   const soloReport = generateN3cRelationshipReport(personA, unconsentedPartner);
   assert.equal(soloReport.isPairedReport, false);
   assert.equal(soloReport.individualB, undefined);
+
+  // Consent withdrawal revokes partner comparison immediately
+  const withdrawnPartner = makeN3cAssessment({
+    id: 'n3c-w',
+    partnerComparisonConsent: true,
+    partnerConsentWithdrawnAt: '2026-11-29T05:00:00.000Z',
+  });
+  const afterWithdraw = generateN3cRelationshipReport(personA, withdrawnPartner);
+  assert.equal(afterWithdraw.isPairedReport, false);
+  assert.equal(afterWithdraw.individualB, undefined);
+});
+
+test('4D N3C SSLD Framework: covers all 4 dimensions (32 areas), Need-vs-Capacity analysis, safeguarding escalation, and downloadable report', () => {
+  // All 4 interconnected dimensions × 8 areas = 32 areas & 32 default questions
+  assert.equal(N3C_FOUR_DIMENSIONS.length, 4);
+  assert.deepEqual(
+    N3C_FOUR_DIMENSIONS.map((d) => d.key),
+    ['needs', 'circumstances', 'characteristics', 'capacity'],
+  );
+  for (const dim of N3C_FOUR_DIMENSIONS) {
+    assert.equal(dim.areas.length, 8, `${dim.title} must measure all 8 assessment areas`);
+  }
+  assert.equal(DEFAULT_N3C_QUESTIONS.length, 32);
+  assert.equal(N3C_COUNSELLING_SERVICES.length, 7);
+  assert.equal(DEFAULT_N3C_INTERPRETATION_RULES.forbidCompatibilityPercentage, true);
+  assert.equal(DEFAULT_N3C_INTERPRETATION_RULES.forbidClinicalDiagnosis, true);
+
+  // Illustrative SSLD scenario: Partner A emotional communication vs Partner B personal space + work/family load
+  const pA = makeN3cAssessment({
+    id: 'n3c-ex-a',
+    personName: N3C_ILLUSTRATIVE_SCENARIO.partnerA.personName,
+    needs: N3C_ILLUSTRATIVE_SCENARIO.partnerA.needs,
+    circumstances: N3C_ILLUSTRATIVE_SCENARIO.partnerA.circumstances,
+    characteristics: N3C_ILLUSTRATIVE_SCENARIO.partnerA.characteristics,
+    capacity: N3C_ILLUSTRATIVE_SCENARIO.partnerA.capacity,
+  });
+  const pB = makeN3cAssessment({
+    id: 'n3c-ex-b',
+    personName: N3C_ILLUSTRATIVE_SCENARIO.partnerB.personName,
+    needs: N3C_ILLUSTRATIVE_SCENARIO.partnerB.needs,
+    circumstances: N3C_ILLUSTRATIVE_SCENARIO.partnerB.circumstances,
+    characteristics: N3C_ILLUSTRATIVE_SCENARIO.partnerB.characteristics,
+    capacity: N3C_ILLUSTRATIVE_SCENARIO.partnerB.capacity,
+  });
+  const dynamicsReport = generateN3cRelationshipReport(pA, pB);
+  assert.equal(dynamicsReport.isPairedReport, true);
+  assert.ok(dynamicsReport.needsComparison.conflictingNeeds.some((c) => /Personal Space/i.test(c)));
+  assert.ok(dynamicsReport.needsComparison.unmetNeeds.length >= 1);
+  assert.ok(dynamicsReport.needsComparison.needVsCapacityInsight.includes('NOT automatically a lack of love'));
+  assert.ok(dynamicsReport.conflictTriggers.length >= 1);
+  assert.ok(dynamicsReport.followUpAssessmentSchedule.length >= 3);
+  assert.ok(dynamicsReport.frameworkAttribution.includes('Ka-Tat Tsang'));
+
+  // Downloadable HTML report builds cleanly with zero compatibility percentage
+  const html = buildN3cDownloadableReportHtml(dynamicsReport);
+  assert.ok(html.includes('N3C RELATIONSHIP DYNAMICS REPORT'));
+  assert.ok(html.includes('Partner A (Aarav)'));
+  assert.ok(html.includes('Partner B (Meera)'));
+
+  // Safeguarding & domestic abuse escalation pauses joint sessions
+  const unsafeAssessment = makeN3cAssessment({
+    id: 'n3c-safe-1',
+    needs: makeDefaultNeedsProfile(),
+    safeguarding: {
+      feelsSafeInRelationship: false,
+      coercionOrAbuseConcern: true,
+      escalationTriggered: true,
+    },
+  });
+  const safeReport = generateN3cRelationshipReport(unsafeAssessment, pB);
+  assert.equal(safeReport.safeguardingEscalation.triggered, true);
+  assert.equal(safeReport.safeguardingEscalation.jointSessionPaused, true);
+  assert.equal(safeReport.primaryFrictionSource, 'Safeguarding Priority — Individual Safety First');
 });
 
 test('Break the Loop Habit Engine enforces medical withdrawal warnings for Alcohol/Smoking and tracks streaks', () => {

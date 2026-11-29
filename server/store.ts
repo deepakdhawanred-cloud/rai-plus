@@ -19,6 +19,7 @@ import {
 } from '../src/utils/transportEngine.ts';
 import { ensureStudyIqInitialized } from './studyIqRoutes.ts';
 import { ensureCounsellingAndHubInitialized } from './counsellingAndHubRoutes.ts';
+import { ensurePaymentConfigInitialized } from './paymentRoutes.ts';
 
 const PRIMARY_DATA_DIR = path.resolve(process.cwd(), '.data');
 const FALLBACK_DATA_DIR = path.join(os.tmpdir(), 'virat-student-360-data');
@@ -29,7 +30,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261133;
+const CURRENT_DB_SCHEMA_VERSION = 20261134;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;
@@ -948,6 +949,9 @@ function applyDatabaseMigrations(parsed: PersistedDatabaseState): boolean {
         migrated = true;
       }
       if (ensureCounsellingAndHubInitialized(parsed)) {
+        migrated = true;
+      }
+      if (ensurePaymentConfigInitialized(parsed)) {
         migrated = true;
       }
 

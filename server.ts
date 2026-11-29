@@ -88,6 +88,7 @@ import { registerSchoolWebsiteRoutes } from './server/schoolWebsiteRoutes.ts';
 import { registerSeatingAndPreboardRoutes } from './server/seatingAndPreboardRoutes.ts';
 import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
 import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
+import { registerPaymentRoutes } from './server/paymentRoutes.ts';
 import {
   getDefaultDesignationPassword,
   matchesDefaultDesignationPassword,
@@ -8558,6 +8559,7 @@ async function startServer() {
       return token;
     },
   });
+  registerPaymentRoutes(app, { requireAuth, requireRoles, appendAuditLog });
 
   // Ensure unmatched API routes always return JSON instead of falling through to SPA HTML
   app.use('/api', (_req, res) => {

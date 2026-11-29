@@ -363,3 +363,95 @@ alter table public.game_attempts enable row level security;
 alter table public.student_achievements enable row level security;
 alter table public.subscriptions enable row level security;
 alter table public.payment_transactions enable row level security;
+
+-- ============================================================================
+-- Additive Migration: Multi-Tenant Payment Configuration & Direct Settlement
+-- Platform Merchant ('The Counsellor', school_id IS NULL) vs Per-School Tenants
+-- ============================================================================
+create table if not exists public.merchant_payment_configs (
+  id text primary key,
+  scope text not null check (scope in ('platform', 'school')),
+  school_id text references public.rai_schools(id) on delete cascade,
+  merchant_legal_name text not null,
+  merchant_display_name text not null,
+  upi_id text not null,
+  upi_payee_name text not null,
+  gateway_provider text not null default 'none',
+  gateway_mode text not null default 'test',
+  gateway_key_id text,
+  bank_account_encrypted jsonb,
+  gateway_key_secret_encrypted jsonb,
+  gateway_webhook_secret_encrypted jsonb,
+  enabled_rails jsonb not null default '{}'::jsonb,
+  active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  updated_by text not null
+);
+create unique index if not exists idx_merchant_payment_cfg_scope_school
+  on public.merchant_payment_configs (scope, coalesce(school_id, '__platform__'));
+
+create table if not exists public.payment_orders (
+  id text primary key,
+  order_ref text not null unique,
+  idempotency_key text not null,
+  scope text not null check (scope in ('platform', 'school')),
+  school_id text references public.rai_schools(id) on delete cascade,
+  merchant_config_id text not null references public.merchant_payment_configs(id),
+  product_domain text not null,
+  payer_user_id text,
+  student_id text,
+  amount_inr numeric(12,2) not null,
+  selected_rail text not null,
+  status text not null,
+  receipt_no text,
+  refunded_amount_inr numeric(12,2) not null default 0,
+  payload jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_payment_orders_scope_school on public.payment_orders(scope, school_id, created_at desc);
+
+create table if not exists public.payment_webhook_events (
+  id text primary key,
+  provider text not null,
+  provider_event_id text not null,
+  merchant_config_id text not null,
+  scope text not null,
+  school_id text,
+  order_ref text,
+  event_type text not null,
+  signature_valid boolean not null default false,
+  status text not null,
+  received_at timestamptz not null default now()
+);
+
+create table if not exists public.payment_refunds (
+  id text primary key,
+  refund_ref text not null unique,
+  order_id text not null references public.payment_orders(id),
+  scope text not null,
+  school_id text,
+  amount_inr numeric(12,2) not null,
+  reason text not null,
+  status text not null,
+  initiated_by text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.payment_audit_logs (
+  id text primary key,
+  scope text not null,
+  school_id text,
+  actor_user_id text not null,
+  actor_role text not null,
+  action text not null,
+  entity_id text not null,
+  detail text not null,
+  logged_at timestamptz not null default now()
+);
+
+alter table public.merchant_payment_configs enable row level security;
+alter table public.payment_orders enable row level security;
+alter table public.payment_webhook_events enable row level security;
+alter table public.payment_refunds enable row level security;
+alter table public.payment_audit_logs enable row level security;

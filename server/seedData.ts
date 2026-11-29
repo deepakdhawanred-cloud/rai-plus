@@ -355,6 +355,12 @@ export interface DatabaseState {
   studentGoals?: import('../src/types/counsellingAndHub').StudentGoalRecord[];
   brainGameAttempts?: import('../src/types/counsellingAndHub').BrainGameAttempt[];
   studentAchievements?: Record<string, import('../src/types/counsellingAndHub').StudentAchievementState>;
+  // Multi-Tenant Payment Configuration, Settlement Vault, Webhooks, Reconciliation & Refunds
+  merchantPaymentConfigs?: import('../src/types/paymentConfig').MerchantPaymentConfigRecord[];
+  paymentOrders?: import('../src/types/paymentConfig').PaymentOrderRecord[];
+  paymentWebhookEvents?: import('../src/types/paymentConfig').PaymentWebhookEventRecord[];
+  paymentRefunds?: import('../src/types/paymentConfig').PaymentRefundRecord[];
+  paymentAuditLogs?: import('../src/types/paymentConfig').PaymentAuditLogEntry[];
   dataDeletionRequests?: Array<{
     id: string;
     userId: string;

@@ -42,6 +42,11 @@ import type {
   UnifiedPersonalGrowthReport,
 } from '../../types/counsellingAndHub';
 import type { StudyIqExamConfig, StudyIqGeneratedPlan } from '../../types/studyIq';
+import type { PublicCheckoutMerchantInfo } from '../../types/paymentConfig';
+import {
+  buildUpiPaymentUri,
+  generateDeterministicQrSvgDataUrl,
+} from '../../utils/paymentEngine';
 import { calculateAgeFromDob, calculateCheckoutPricing } from '../../utils/studentHubEngine';
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
@@ -123,6 +128,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
   const [publicServices, setPublicServices] = useState<ServiceCatalogItem[]>([]);
   const [publicGames, setPublicGames] = useState<BrainGameSpec[]>([]);
   const [publicCoupons, setPublicCoupons] = useState<Array<{ code: string; discountPct: number; maxDiscountInr: number }>>([]);
+  const [platformMerchant, setPlatformMerchant] = useState<PublicCheckoutMerchantInfo | null>(null);
   const [hubData, setHubData] = useState<HubMePayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -203,6 +209,9 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
         setPublicGames(res.games || []);
         setPublicCoupons(res.couponsHint || []);
       })
+      .catch(() => {});
+    void apiRequest<{ merchant: PublicCheckoutMerchantInfo }>('/api/public/payments/platform-checkout-info')
+      .then((res) => setPlatformMerchant(res.merchant))
       .catch(() => {});
   }, []);
 
@@ -1244,6 +1253,32 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
 
             {regStep === 5 && selectedServiceObj && previewPricing && (
               <div className="space-y-4">
+                {platformMerchant && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="space-y-0.5">
+                      <p className="font-extrabold text-[#142B46] flex items-center gap-1.5">
+                        <Lock className="h-3.5 w-3.5 text-indigo-800" />
+                        Merchant of Record: {platformMerchant.merchantLegalName}
+                      </p>
+                      <p className="text-[11px] text-slate-600">{platformMerchant.settlementNotice}</p>
+                      <p className="font-mono text-[11px] text-indigo-900">Direct UPI: {platformMerchant.upiId}</p>
+                    </div>
+                    {!useFreeTrial && previewPricing.totalPayableInr > 0 && platformMerchant.enabledRails.dynamicUpiQr && (
+                      <img
+                        src={generateDeterministicQrSvgDataUrl(
+                          buildUpiPaymentUri({
+                            upiId: platformMerchant.upiId,
+                            payeeName: platformMerchant.upiPayeeName,
+                            amountInr: previewPricing.totalPayableInr,
+                            transactionNote: selectedServiceObj.name,
+                          }),
+                        )}
+                        alt="The Counsellor Dynamic UPI QR"
+                        className="h-20 w-20 rounded-lg border border-indigo-200 bg-white p-1"
+                      />
+                    )}
+                  </div>
+                )}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
                   <div className="flex justify-between font-bold"><span>Selected Programme</span><span>{selectedServiceObj.name}</span></div>
                   <div className="flex justify-between"><span>Base Amount ({billingPref})</span><span className="font-mono">₹{previewPricing.baseAmountInr}</span></div>

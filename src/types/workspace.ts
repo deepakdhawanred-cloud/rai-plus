@@ -205,6 +205,7 @@ export type WorkspaceTab =
   | 'flagship_products'
   | 'study_iq_admin'
   | 'counselling_hub_admin'
+  | 'payment_config'
   | 'overview'
   | 'control_room'
   | 'academic_calendar'

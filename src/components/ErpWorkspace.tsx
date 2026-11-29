@@ -177,6 +177,11 @@ const CounsellingAndHubAdminModule = lazy(() =>
     default: m.CounsellingAndHubAdminModule,
   })),
 );
+const PaymentConfigModule = lazy(() =>
+  import('./modules/PaymentConfigModule').then((m) => ({
+    default: m.PaymentConfigModule,
+  })),
+);
 import {
   buildUnifiedWorkspaceAlerts,
   computeAlertCenterCounts,
@@ -260,6 +265,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: HeartHandshake,
     roles: ['super_admin', 'counselling_manager', 'counsellor'],
+  },
+  {
+    id: 'payment_config',
+    label: 'Payment Setup & UPI',
+    section: 'School Operations',
+    icon: WalletCards,
+    roles: ['super_admin', 'school_admin', 'principal', 'accountant'],
   },
   {
     id: 'today_workspace',
@@ -953,7 +965,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         item.id === 'feature_allotment' ||
         item.id === 'flagship_products' ||
         item.id === 'study_iq_admin' ||
-        item.id === 'counselling_hub_admin'
+        item.id === 'counselling_hub_admin' ||
+        item.id === 'payment_config'
       );
     }
     if (item.id === 'academics') {
@@ -1044,7 +1057,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         ? 'StudyIQ AI Planner'
         : activeTab === 'counselling_hub_admin'
           ? 'Counselling & Student Hub'
-          : 'Plan & Feature Allotment'
+          : activeTab === 'payment_config'
+            ? 'Payment Setup & UPI'
+            : 'Plan & Feature Allotment'
     : activeTab === 'today_workspace' && todayFocusRequest.mode === 'attendance'
       ? 'Today Workspace · One-Go Attendance'
       : activeTab === 'academic_resources'
@@ -1217,6 +1232,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         'flagship_products',
         'study_iq_admin',
         'counselling_hub_admin',
+        'payment_config',
       ];
       setActiveTab(allowedSuperTabs.includes(tab) ? tab : 'feature_allotment');
       return;
@@ -2179,6 +2195,14 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   <StudyIqAdminModule token={token} onRefresh={onRefresh} />
                 ) : activeTab === 'counselling_hub_admin' ? (
                   <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
+                ) : activeTab === 'payment_config' ? (
+                  <PaymentConfigModule
+                    token={token}
+                    userRole={data.user.role}
+                    activeSchoolId={data.activeSchool.id}
+                    activeSchoolName={data.activeSchool.name}
+                    onRefresh={onRefresh}
+                  />
                 ) : (
                   <SuperAdminFeatureAllotmentModule data={data} token={token} onRefresh={onRefresh} />
                 )
@@ -2406,6 +2430,15 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'counselling_hub_admin' && (
                 <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
+              )}
+              {activeTab === 'payment_config' && (
+                <PaymentConfigModule
+                  token={token}
+                  userRole={data.user.role}
+                  activeSchoolId={data.activeSchool.id}
+                  activeSchoolName={data.activeSchool.name}
+                  onRefresh={onRefresh}
+                />
               )}
                 </>
               )}

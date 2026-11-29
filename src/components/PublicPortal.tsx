@@ -808,11 +808,31 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               type="button"
               onClick={() => {
                 setMobileNavOpen(false);
+                onOpenStudyPlanner?.('/counselling');
+              }}
+              className="block w-full text-left py-2 font-bold text-rose-800"
+            >
+              Personal Counselling Centre (No School Needed)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
                 onOpenStudyPlanner?.('/study-planner');
               }}
               className="block w-full text-left py-2 font-bold text-indigo-800"
             >
               StudyIQ AI Study Planner (Free Preview)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                onOpenStudyPlanner?.('/student-hub');
+              }}
+              className="block w-full text-left py-2 font-bold text-amber-800"
+            >
+              Independent Student Hub (10 Brain Games)
             </button>
             <button
               type="button"
@@ -940,54 +960,55 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 </h1>
                 <p className="text-base leading-relaxed text-slate-600 max-w-xl">
                   {isHi
-                    ? 'राय प्लस विद्यालय ERP (₹199/विद्यार्थी/वर्ष से), 100-सेट SSB अकादमी और 100% निःशुल्क 5-चरणीय करियर इंटेलिजेंस को एक सुरक्षित, आधुनिक प्लेटफ़ॉर्म पर जोड़ता है।'
-                    : 'Uniting multi-tenant K–12 School ERP (from ₹199/student/yr), 100-set SSB Officer Preparation Academy, and 100% Free 5-Stage Career Intelligence on one secure Indian platform.'}
+                    ? 'बिना किसी विद्यालय के सीधे जुड़ें — व्यक्तिगत काउंसलिंग (N3C, आदत सुधार व तनाव प्रबंधन), StudyIQ AI स्टडी प्लानर (JEE/NEET/NDA/सामान्य दिनचर्या), स्वतंत्र स्टूडेंट हब, और विद्यालयों के लिए संपूर्ण ERP।'
+                    : 'Open directly to every individual, parent & student — no school subscription needed. Access Personal Counselling (N3C Relationships, Break the Loop Habits & Stress Care), StudyIQ AI Study Planner (Free Preview), Independent Student Hub, and complete K–12 School ERP.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudyPlanner?.('/counselling')}
+                    className="inline-flex items-center gap-2 rounded-xl bg-rose-800 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-rose-700 transition-all whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="h-4 w-4 text-amber-200" />
+                    {isHi ? 'पर्सनल काउंसलिंग केंद्र' : 'Personal Counselling'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => onOpenStudyPlanner?.('/study-planner')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-indigo-800 transition-all whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-indigo-800 transition-all whitespace-nowrap shrink-0"
                   >
                     <Sparkles className="h-4 w-4 text-[#D6B66D]" />
-                    {isHi ? 'AI स्टडी प्लानर (निःशुल्क)' : 'Try StudyIQ AI Planner (Free)'}
+                    {isHi ? 'StudyIQ AI प्लानर (निःशुल्क)' : 'StudyIQ AI Planner (Free)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#D6B66D] px-4 py-3 text-sm font-extrabold text-[#142B46] shadow-sm hover:bg-[#E5C87E] transition-all whitespace-nowrap shrink-0"
+                  >
+                    {isHi ? 'स्वतंत्र छात्र पंजीकरण' : 'Student Hub'}
                   </button>
                   <button
                     type="button"
                     onClick={onOpenLogin}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-[#1D3A5C] transition-all whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#142B46]/25 bg-white px-4 py-3 text-sm font-bold text-[#142B46] shadow-xs hover:border-[#142B46]/50 hover:bg-slate-50 transition-all whitespace-nowrap shrink-0"
                   >
-                    {isHi ? 'लाइव पोर्टल लॉगिन खोलें' : 'Launch Live Role Portal'}
-                    <ArrowRight className="h-4 w-4 text-[#D6B66D]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigatePublicPage('pricing')}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#142B46]/20 bg-white px-5 py-3 text-sm font-bold text-[#142B46] shadow-xs hover:border-[#142B46]/40 hover:bg-slate-50 transition-all whitespace-nowrap shrink-0"
-                  >
-                    {isHi ? '2026–27 मूल्य देखें' : 'View 2026–27 Pricing'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('contact', 'Parent Admission & Campus Visit')}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-3 text-xs font-bold text-[#142B46] hover:underline whitespace-nowrap shrink-0"
-                  >
-                    {isHi ? 'प्रवेश व कैंपस विज़िट →' : 'Book Campus Visit →'}
+                    {isHi ? 'पोर्टल लॉगिन' : 'Portal Login'}
+                    <ArrowRight className="h-4 w-4 text-[#937024]" />
                   </button>
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
+                  <span className="whitespace-nowrap font-semibold text-rose-800">
+                    {isHi ? 'बिना स्कूल के सीधे उपयोग करें' : 'No School Involvement Required'}
+                  </span>
+                  <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap font-semibold text-[#2F6A4A]">
                     {isHi ? 'बुद्धि · विकास · मार्गदर्शन' : 'Intelligence · Growth · Guidance'}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    {isHi ? 'पृथक विद्यालय डेटाबेस' : 'Isolated school databases'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="whitespace-nowrap">
-                    {isHi ? 'DPDP 2023 व RCI क्लिनिकल सुरक्षा' : 'DPDP 2023 & RCI Clinical Governance'}
+                    {isHi ? 'DPDP 2023 व पूर्ण गोपनीयता' : 'DPDP 2023 & Strictly Confidential'}
                   </span>
                 </div>
               </div>
@@ -1021,8 +1042,122 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </div>
 
-            {/* 3 Clear Audience Entry Cards — Instant 1-Click Routing */}
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* PRIORITY DIRECT-TO-CLIENT SECTION (ZERO SCHOOL INVOLVEMENT REQUIRED) */}
+            <div className="mt-10 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
+                    Open Directly to Everyone · Zero School Involvement Needed
+                  </p>
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#142B46]">
+                    Start Directly as an Individual, Parent, or Independent Student
+                  </h2>
+                </div>
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                  100% Standalone · Strictly Confidential
+                </span>
+              </div>
+
+              {/* 1. Primary Dual Direct-Client Cards: Personal Counselling Centre + StudyIQ AI Planner */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/40 p-6 shadow-sm flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full bg-rose-700 px-3 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                        Personal Counselling | The Counsellor
+                      </span>
+                      <span className="text-[11px] font-bold text-rose-900">Direct Client Access</span>
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold text-[#142B46]">
+                      Personal Counselling, N3C Relationships &amp; Habit Transformation
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      Book confidential 1-on-1 counselling directly without any school link. Includes our signature <strong>N3C Relationship Model</strong>, <strong>Break the Loop</strong> (mobile, gaming, smoking, alcohol, procrastination), and <strong>Stress &amp; Box-Breathing</strong> wellbeing tools.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling')} className="rounded-xl bg-rose-800 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-rose-700 shadow-xs">
+                      Open Counselling Portal
+                    </button>
+                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/n3c')} className="rounded-xl border border-rose-300 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-900 hover:bg-rose-50">
+                      N3C Relationship Test
+                    </button>
+                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/habits')} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50">
+                      Break the Loop
+                    </button>
+                    <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/book')} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100">
+                      Book 1-on-1 Session
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-[#142B46] via-[#1C3B63] to-[#10243C] p-6 text-white shadow-md flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D6B66D]/20 px-3 py-0.5 text-[10px] font-extrabold uppercase text-[#F3D892]">
+                        <Sparkles className="h-3 w-3" /> Rai Plus StudyIQ · Free Instant Preview
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-300">No Login Required</span>
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold tracking-tight">
+                      AI Study Planner — Your Goal. Your Plan. Your Success.
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                      Generate a personalised 4-level roadmap, Target Achievement Calculator, <strong>1-4-7-15-30 spaced revision</strong> &amp; anti-burnout daily timetable for JEE, NEET, NDA (+ Physical/SSB), UPSC, SSC, CUET, Boards &amp; General Daily Routines.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => onOpenStudyPlanner?.('/study-planner')} className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82] shadow-sm">
+                      Build My Free Plan <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    {[
+                      { label: 'JEE', path: '/study-planner/jee' },
+                      { label: 'NEET', path: '/study-planner/neet' },
+                      { label: 'NDA + SSB', path: '/study-planner/nda' },
+                      { label: 'General Routine', path: '/study-planner/general' },
+                    ].map((item) => (
+                      <button
+                        key={item.path}
+                        type="button"
+                        onClick={() => onOpenStudyPlanner?.(item.path)}
+                        className="rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Independent Student Hub Strip */}
+              <div className="rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50/80 via-white to-indigo-50/50 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1 max-w-2xl">
+                  <span className="inline-block rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
+                    Rai Plus Student Hub · Independent Learners
+                  </span>
+                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#142B46]">
+                    10 Cognitive Brain Games, Study Programmes, SSB Academy &amp; Personal Growth Report
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Students can enrol independently in 5 simple steps (with guardian consent for minors) without waiting for their school to adopt Rai Plus.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/register')} className="rounded-xl bg-[#D6B66D] px-4 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]">
+                    Register Independently
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/games')} className="rounded-xl border border-indigo-300 bg-white px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50">
+                    Play 10 Brain Games Free
+                  </button>
+                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub')} className="rounded-xl bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
+                    Explore Student Hub
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Additional Ecosystem Entry Cards — Schools, SSB & Free Career */}
+            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
               <button
                 type="button"
                 onClick={() => navigatePublicPage('pricing')}
@@ -1094,102 +1229,6 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   Start Free Career Discovery <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </button>
-            </div>
-
-            {/* Featured Public Flagship Strip: Rai Plus StudyIQ AI-Powered Personalised Study Planner */}
-            <div className="mt-8 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-[#142B46] via-[#1C3B63] to-[#142B46] p-6 text-white shadow-lg">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                <div className="space-y-1.5 max-w-2xl">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-[#D6B66D]/20 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F3D892]">
-                    <Sparkles className="h-3 w-3" />
-                    <span>New Public Feature · Free Instant Preview · No Login Required</span>
-                  </div>
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
-                    Rai Plus StudyIQ — Your Goal. Your Study Plan. Your Success.
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                    AI Study Planning &amp; Target Achievement System for JEE, NEET, NDA (+ separate Physical/SSB track), UPSC, SSC, Banking, CUET, Boards, and General Daily School Routines — with 1-4-7-15-30 spaced revision &amp; non-punitive adaptive replanning.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {[
-                    { label: 'JEE Planner', path: '/study-planner/jee' },
-                    { label: 'NEET Planner', path: '/study-planner/neet' },
-                    { label: 'NDA + SSB', path: '/study-planner/nda' },
-                    { label: 'General Routine', path: '/study-planner/general' },
-                  ].map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.(item.path)}
-                      className="rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => onOpenStudyPlanner?.('/study-planner')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] px-4 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82] shadow-sm transition-colors"
-                  >
-                    Build My Free Plan
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Strategic 2-Vertical Expansion Strip: Personal Counselling Centre + Independent Student Hub */}
-            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-rose-200/90 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/40 p-5 shadow-xs flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <span className="inline-block rounded-full bg-rose-700 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                    Personal Counselling | The Counsellor
-                  </span>
-                  <h3 className="font-display text-lg font-extrabold text-[#142B46]">
-                    N3C Relationship Model · Break the Loop Habits · Stress Wellbeing
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Understand yourself, transform habits (mobile, smoking, alcohol, procrastination), and strengthen relationships with our confidential N3C assessment — strictly separated from School ERP.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling')} className="rounded-lg bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
-                    Explore Personal Counselling
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/n3c')} className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900 hover:bg-rose-50">
-                    Try N3C Model
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/counselling/habits')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50">
-                    Break the Loop
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-white to-indigo-50/40 p-5 shadow-xs flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <span className="inline-block rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
-                    Rai Plus Student Hub · Open to Everyone
-                  </span>
-                  <h3 className="font-display text-lg font-extrabold text-[#142B46]">
-                    Register Independently — 10 Brain Games, Study Plans &amp; Growth Profile
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    No school ERP subscription required. Enrol directly for 10 cognitive Brain Games, JEE/NEET/NDA/SSB academies, Personality &amp; Life Skills, and your Unified Personal Growth Report.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub')} className="rounded-lg bg-[#142B46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]">
-                    Explore Student Hub
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/register')} className="rounded-lg bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]">
-                    Register Independently
-                  </button>
-                  <button type="button" onClick={() => onOpenStudyPlanner?.('/student-hub/games')} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50">
-                    Play Brain Games Free
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* Onboarded Partner School Dedicated Websites Strip */}

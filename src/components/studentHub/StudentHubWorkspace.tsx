@@ -43,14 +43,11 @@ import type {
 } from '../../types/counsellingAndHub';
 import type { StudyIqExamConfig, StudyIqGeneratedPlan } from '../../types/studyIq';
 import type { PublicCheckoutMerchantInfo } from '../../types/paymentConfig';
-import {
-  buildUpiPaymentUri,
-  generateDeterministicQrSvgDataUrl,
-} from '../../utils/paymentEngine';
 import { calculateAgeFromDob, calculateCheckoutPricing } from '../../utils/studentHubEngine';
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
 import { BrainGamesArcade } from './BrainGamesArcade';
+import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
 
 interface StudentHubWorkspaceProps {
   initialSection?: string | null;
@@ -171,6 +168,16 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
   const [couponCode, setCouponCode] = useState('');
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
   const [useFreeTrial, setUseFreeTrial] = useState(false);
+  const [regUtrNumber, setRegUtrNumber] = useState('');
+  const [regUtrNote, setRegUtrNote] = useState('');
+  const [pendingVerificationResult, setPendingVerificationResult] = useState<{
+    orderRef: string;
+    amountInr: number;
+    utrNumber?: string;
+    email: string;
+    serviceName: string;
+    policy: string[];
+  } | null>(null);
 
   // Authenticated 11-Section Dashboard State
   const [dashTab, setDashTab] = useState<HubDashTab>('today');
@@ -264,10 +271,14 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
     setError(null);
     try {
       const res = await apiRequest<{
-        token: string;
-        user: UserAccount;
+        pendingVerification?: boolean;
+        token: string | null;
+        user: UserAccount | null;
         activeSchoolId: string | null;
         receipt: HubPaymentTransaction;
+        order?: { orderRef: string; amountInr: number; manualClaim?: { utrNumber?: string } } | null;
+        verificationPolicy?: string[];
+        message?: string;
       }>('/api/public/counselling-hub/register', {
         method: 'POST',
         body: JSON.stringify({
@@ -302,8 +313,29 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
           couponCode,
           paymentMode,
           freeTrial: useFreeTrial,
+          utrNumber: regUtrNumber.trim() || undefined,
+          utrNote: regUtrNote.trim() || undefined,
         }),
       });
+      if (res.pendingVerification || !res.token || !res.user) {
+        setPendingVerificationResult({
+          orderRef: res.order?.orderRef || res.receipt.receiptNo,
+          amountInr: res.order?.amountInr || res.receipt.totalPaidInr,
+          utrNumber: res.order?.manualClaim?.utrNumber || regUtrNumber.trim() || undefined,
+          email,
+          serviceName: res.receipt.serviceName,
+          policy: res.verificationPolicy || [
+            'Portal access will not be granted until payment is verified.',
+            'Login credentials will be issued only after verification.',
+            'Payment verification will be conducted by the COO.',
+          ],
+        });
+        setNotice(
+          res.message ||
+            'Payment submission recorded. Portal access and login credentials will be issued only after verification by the COO.',
+        );
+        return;
+      }
       setLatestReceipt(res.receipt);
       setNotice(`Account activated! Automatic receipt generated: ${res.receipt.receiptNo}`);
       onAuthSuccess?.({
@@ -1253,59 +1285,125 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
 
             {regStep === 5 && selectedServiceObj && previewPricing && (
               <div className="space-y-4">
-                {platformMerchant && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <p className="font-extrabold text-[#142B46] flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5 text-indigo-800" />
-                        Merchant of Record: {platformMerchant.merchantLegalName}
-                      </p>
-                      <p className="text-[11px] text-slate-600">{platformMerchant.settlementNotice}</p>
-                      <p className="font-mono text-[11px] text-indigo-900">Direct UPI: {platformMerchant.upiId}</p>
+                {pendingVerificationResult ? (
+                  <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-5 space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                          Enrolment Queued · Pending COO Verification
+                        </p>
+                        <h3 className="font-display text-lg font-extrabold text-[#142B46] mt-0.5">
+                          Payment Verification Required Before Portal Access
+                        </h3>
+                      </div>
+                      <span className="rounded-full bg-amber-200 px-3 py-1 font-mono text-xs font-extrabold text-amber-950">
+                        {pendingVerificationResult.orderRef}
+                      </span>
                     </div>
-                    {!useFreeTrial && previewPricing.totalPayableInr > 0 && platformMerchant.enabledRails.dynamicUpiQr && (
-                      <img
-                        src={generateDeterministicQrSvgDataUrl(
-                          buildUpiPaymentUri({
-                            upiId: platformMerchant.upiId,
-                            payeeName: platformMerchant.upiPayeeName,
-                            amountInr: previewPricing.totalPayableInr,
-                            transactionNote: selectedServiceObj.name,
-                          }),
-                        )}
-                        alt="The Counsellor Dynamic UPI QR"
-                        className="h-20 w-20 rounded-lg border border-indigo-200 bg-white p-1"
-                      />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-white rounded-xl border border-amber-200 p-3.5">
+                      <div><span className="text-slate-500">Programme:</span> <strong>{pendingVerificationResult.serviceName}</strong></div>
+                      <div><span className="text-slate-500">Amount Payable:</span> <strong className="font-mono">₹{pendingVerificationResult.amountInr}</strong></div>
+                      <div><span className="text-slate-500">Registered Email:</span> <strong className="font-mono">{pendingVerificationResult.email}</strong></div>
+                      <div><span className="text-slate-500">UTR Submitted:</span> <strong className="font-mono">{pendingVerificationResult.utrNumber || 'Awaiting UTR'}</strong></div>
+                    </div>
+
+                    <div className="rounded-xl bg-[#142B46] text-white p-4 space-y-1.5 text-xs">
+                      <p className="font-extrabold text-[#F5C542]">Important: Payment Verification</p>
+                      {pendingVerificationResult.policy.map((line) => (
+                        <p key={line}>• {line}</p>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingVerificationResult(null);
+                          setPublicView('landing');
+                          setRegStep(1);
+                        }}
+                        className="rounded-xl bg-[#142B46] px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Return to Student Hub
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onOpenLogin}
+                        className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
+                      >
+                        Go to Portal Sign In (After COO Verification)
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <RaiPlusPaymentCard
+                      upiId={platformMerchant?.upiId}
+                      businessName={platformMerchant?.merchantLegalName || 'The Counsellor'}
+                      productName="Rai Plus"
+                      underlyingPayeeName={platformMerchant?.upiUnderlyingPayeeName}
+                      staticQrUrl={platformMerchant?.staticQrImageDataUrl}
+                      verificationLines={platformMerchant?.verificationNoticeLines}
+                      amountInr={useFreeTrial ? 0 : previewPricing.totalPayableInr}
+                    />
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
+                      <div className="flex justify-between font-bold"><span>Selected Programme</span><span>{selectedServiceObj.name}</span></div>
+                      <div className="flex justify-between"><span>Base Amount ({billingPref})</span><span className="font-mono">₹{previewPricing.baseAmountInr}</span></div>
+                      {previewPricing.discountInr > 0 && (
+                        <div className="flex justify-between text-emerald-700 font-bold"><span>Coupon ({previewPricing.appliedCoupon})</span><span className="font-mono">−₹{previewPricing.discountInr}</span></div>
+                      )}
+                      <div className="flex justify-between"><span>GST (18%)</span><span className="font-mono">₹{previewPricing.gstAmountInr}</span></div>
+                      <div className="flex justify-between text-base font-extrabold text-[#142B46] border-t border-slate-200 pt-2">
+                        <span>Total Payable</span>
+                        <span className="font-mono">₹{useFreeTrial ? 0 : previewPricing.totalPayableInr}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
+                      <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as typeof paymentMode)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                        <option value="UPI">Any UPI App (Scan QR / deepakdhawanred-1@okaxis)</option>
+                        <option value="Card">Debit / Credit Card</option>
+                        <option value="NetBanking">NetBanking</option>
+                      </select>
+                    </div>
+
+                    {!useFreeTrial && previewPricing.totalPayableInr > 0 && (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5 text-xs">
+                        <p className="font-extrabold text-[#142B46]">
+                          Already scanned &amp; paid via UPI? Enter your 12-digit UTR for COO Verification:
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <input
+                            type="text"
+                            value={regUtrNumber}
+                            onChange={(e) => setRegUtrNumber(e.target.value.toUpperCase())}
+                            placeholder="UPI UTR / Transaction Ref (e.g., 433219847561)"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs uppercase"
+                          />
+                          <input
+                            type="text"
+                            value={regUtrNote}
+                            onChange={(e) => setRegUtrNote(e.target.value)}
+                            placeholder="Optional note (e.g., Paid via GPay)"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          Submitting a UTR queues your order for verification by the <strong>COO</strong>. Portal access and login credentials are issued strictly after verification.
+                        </p>
+                      </div>
                     )}
-                  </div>
-                )}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                  <div className="flex justify-between font-bold"><span>Selected Programme</span><span>{selectedServiceObj.name}</span></div>
-                  <div className="flex justify-between"><span>Base Amount ({billingPref})</span><span className="font-mono">₹{previewPricing.baseAmountInr}</span></div>
-                  {previewPricing.discountInr > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-bold"><span>Coupon ({previewPricing.appliedCoupon})</span><span className="font-mono">−₹{previewPricing.discountInr}</span></div>
-                  )}
-                  <div className="flex justify-between"><span>GST (18%)</span><span className="font-mono">₹{previewPricing.gstAmountInr}</span></div>
-                  <div className="flex justify-between text-base font-extrabold text-[#142B46] border-t border-slate-200 pt-2">
-                    <span>Total Payable</span>
-                    <span className="font-mono">₹{useFreeTrial ? 0 : previewPricing.totalPayableInr}</span>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input type="text" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="Promo Code (e.g., RAIPLUS20)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
-                  <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as typeof paymentMode)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                    <option value="UPI">UPI Instant Payment</option>
-                    <option value="Card">Debit / Credit Card</option>
-                    <option value="NetBanking">NetBanking</option>
-                  </select>
-                </div>
-
-                {selectedServiceObj.priceInr > 0 && (
-                  <label className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                    <input type="checkbox" checked={useFreeTrial} onChange={(e) => setUseFreeTrial(e.target.checked)} />
-                    <span>Activate 7-Day Free Introductory Trial (₹0 today) instead</span>
-                  </label>
+                    {selectedServiceObj.priceInr > 0 && (
+                      <label className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                        <input type="checkbox" checked={useFreeTrial} onChange={(e) => setUseFreeTrial(e.target.checked)} />
+                        <span>Activate 7-Day Free Introductory Trial (₹0 today) instead</span>
+                      </label>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -1321,7 +1419,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                 </button>
               )}
 
-              {regStep < 5 ? (
+              {!pendingVerificationResult && (regStep < 5 ? (
                 <button
                   key="reg-continue-btn"
                   type="button"
@@ -1340,9 +1438,13 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
                   disabled={busy}
                   className="rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
-                  {busy ? 'Activating Account...' : 'Activate & Open Student Dashboard'}
+                  {busy
+                    ? 'Submitting...'
+                    : !useFreeTrial && previewPricing && previewPricing.totalPayableInr > 0
+                      ? 'Submit Enrolment for COO Payment Verification'
+                      : 'Activate & Open Student Dashboard'}
                 </button>
-              )}
+              ))}
             </div>
           </form>
         )}

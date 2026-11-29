@@ -58,6 +58,16 @@ import {
   hashPassword,
   sanitizeUserForClient,
 } from './security.ts';
+import { ensurePaymentConfigInitialized } from './paymentRoutes.ts';
+import {
+  PLATFORM_COO_VERIFICATION_NOTICES,
+  PLATFORM_MERCHANT_CONFIG_ID,
+  PLATFORM_MERCHANT_NAME,
+  PLATFORM_OFFICIAL_UPI_ID,
+  buildUpiPaymentUri,
+  validateUtrNumber,
+} from '../src/utils/paymentEngine.ts';
+import type { PaymentOrderRecord } from '../src/types/paymentConfig';
 
 interface AuthedRequest extends Request {
   user?: UserAccount;
@@ -574,7 +584,7 @@ export function registerCounsellingAndHubRoutes(
       timestamp: nowIso,
     });
 
-    // Step 4 & 5: Programme Enrolment, Coupon, GST & Automatic Tax Receipt
+    // Step 4 & 5: Programme Enrolment, Coupon, GST & COO Payment Verification Policy
     const chosenServiceId = String(b.selectedServiceId || 'svc-brain-basic');
     const service =
       (db.personalServiceCatalog || []).find((s) => s.id === chosenServiceId && s.active) ||
@@ -587,6 +597,35 @@ export function registerCounsellingAndHubRoutes(
       couponCode: b.couponCode,
       coupons: db.promoCoupons || [],
     });
+
+    const isPaidCheckout = !b.freeTrial && pricing.totalPayableInr > 0;
+    const submittedUtr = String(b.utrNumber || '').trim().toUpperCase();
+    if (isPaidCheckout && submittedUtr) {
+      const utrCheck = validateUtrNumber(submittedUtr);
+      if (!utrCheck.valid) {
+        // Roll back newly pushed user/profile/consents before returning 400
+        db.users = db.users.filter((u) => u.id !== userId);
+        db.individualProfiles = (db.individualProfiles || []).filter((p) => p.userId !== userId);
+        res.status(400).json({ error: utrCheck.error });
+        return;
+      }
+      ensurePaymentConfigInitialized(db);
+      const dupUtr = (db.paymentOrders || []).find(
+        (o) =>
+          o.scope === 'platform' &&
+          o.manualClaim?.utrNumber?.toUpperCase() === submittedUtr &&
+          o.status !== 'Rejected' &&
+          o.status !== 'Failed',
+      );
+      if (dupUtr) {
+        db.users = db.users.filter((u) => u.id !== userId);
+        db.individualProfiles = (db.individualProfiles || []).filter((p) => p.userId !== userId);
+        res.status(409).json({
+          error: `UTR ${submittedUtr} has already been submitted on order ${dupUtr.orderRef}. Duplicate UTR reuse is blocked.`,
+        });
+        return;
+      }
+    }
 
     const durationDays =
       service.billingCycle === 'Free'
@@ -604,7 +643,7 @@ export function registerCounsellingAndHubRoutes(
       serviceName: service.name,
       vertical: service.vertical,
       billingCycle: billingPref === 'Annual' && service.billingCycle === 'Monthly' ? 'Annual' : service.billingCycle,
-      status: b.freeTrial ? 'Trial' : 'Active',
+      status: b.freeTrial ? 'Trial' : isPaidCheckout ? 'Pending Verification' : 'Active',
       startedAt: nowIso.slice(0, 10),
       validUntil: addDaysIso(b.freeTrial ? 7 : durationDays),
       autoRenew: false,
@@ -612,9 +651,85 @@ export function registerCounsellingAndHubRoutes(
     };
     db.hubSubscriptions!.unshift(subscription);
 
+    let paymentOrder: PaymentOrderRecord | null = null;
+    if (isPaidCheckout) {
+      ensurePaymentConfigInitialized(db);
+      const platformCfg = (db.merchantPaymentConfigs || []).find((c) => c.scope === 'platform');
+      const seq = (db.paymentOrders || []).length + 1001;
+      const orderRef = `ORD-TC-${new Date().getFullYear()}-${seq}`;
+      const upiId = platformCfg?.upiId || PLATFORM_OFFICIAL_UPI_ID;
+      const payeeName = platformCfg?.upiPayeeName || PLATFORM_MERCHANT_NAME;
+      paymentOrder = {
+        id: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderRef,
+        idempotencyKey: `reg-${userId}-${service.id}`,
+        scope: 'platform',
+        schoolId: null,
+        merchantConfigId: platformCfg?.id || PLATFORM_MERCHANT_CONFIG_ID,
+        merchantLegalName: platformCfg?.merchantLegalName || PLATFORM_MERCHANT_NAME,
+        productDomain:
+          accountScope === 'counselling_client'
+            ? 'personal_counselling'
+            : 'student_hub_subscription',
+        payerUserId: userId,
+        payerName: fullName,
+        payerEmail: email,
+        payerPhone: mobile,
+        studentId: null,
+        purposeTitle: `${service.name} (${billingPref})`,
+        baseAmountInr: pricing.baseAmountInr,
+        discountInr: pricing.discountInr,
+        gstAmountInr: pricing.gstAmountInr,
+        amountInr: pricing.totalPayableInr,
+        currency: 'INR',
+        selectedRail: 'static_upi_qr',
+        gatewayProvider: 'none',
+        upiIntentUri: buildUpiPaymentUri({
+          upiId,
+          payeeName,
+          amountInr: pricing.totalPayableInr,
+          transactionRef: orderRef,
+          transactionNote: service.name,
+        }),
+        status: submittedUtr ? 'Pending Manual Verification' : 'Created',
+        manualClaim: submittedUtr
+          ? {
+              utrNumber: submittedUtr,
+              submittedAt: nowIso,
+              submittedBy: fullName,
+              screenshotNote: String(b.utrNote || '').trim().slice(0, 200) || 'Submitted at Student Hub Checkout',
+            }
+          : undefined,
+        refundedAmountInr: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      db.paymentOrders!.unshift(paymentOrder);
+      db.paymentAuditLogs!.unshift({
+        id: `paud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        scope: 'platform',
+        schoolId: null,
+        actorUserId: userId,
+        actorName: fullName,
+        actorRole: accountScope,
+        action: submittedUtr ? 'MANUAL_CLAIM_SUBMITTED' : 'ORDER_CREATED',
+        entityId: paymentOrder.id,
+        detail: submittedUtr
+          ? `Registered paid enrolment ${orderRef} (₹${pricing.totalPayableInr}) with UTR ${submittedUtr} — held pending COO payment verification (portal access blocked).`
+          : `Created paid enrolment order ${orderRef} (₹${pricing.totalPayableInr}) — held pending COO payment verification.`,
+        timestamp: nowIso,
+      });
+
+      // STRICT COO VERIFICATION GATE: Portal access & credentials withheld until COO verifies payment!
+      newUser.paymentVerificationStatus = 'pending_coo_verification';
+      newUser.pendingPaymentOrderRef = orderRef;
+    }
+
     const receipt: HubPaymentTransaction = {
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      receiptNo: `RCPT-${new Date().getFullYear()}-${String((db.hubPaymentTransactions?.length || 0) + 1001)}`,
+      receiptNo: isPaidCheckout
+        ? `PENDING-${paymentOrder?.orderRef || Date.now()}`
+        : `RCPT-${new Date().getFullYear()}-${String((db.hubPaymentTransactions?.length || 0) + 1001)}`,
       userId,
       payerName: fullName,
       serviceId: service.id,
@@ -628,7 +743,10 @@ export function registerCounsellingAndHubRoutes(
         b.freeTrial || pricing.totalPayableInr === 0
           ? 'Free Trial / Basic'
           : b.paymentMode || 'UPI',
-      status: b.freeTrial || pricing.totalPayableInr === 0 ? 'Free Activated' : 'Paid',
+      status:
+        b.freeTrial || pricing.totalPayableInr === 0
+          ? 'Free Activated'
+          : 'Pending COO Verification',
       createdAt: nowIso,
     };
     db.hubPaymentTransactions!.unshift(receipt);
@@ -657,18 +775,39 @@ export function registerCounsellingAndHubRoutes(
       });
     }
 
-    const token = createSessionForUser(newUser, res, req);
     appendAuditLog({
       schoolId: null,
       actor: newUser,
-      action: 'INDEPENDENT_ACCOUNT_REGISTERED',
+      action: isPaidCheckout
+        ? 'PAID_ENROLMENT_PENDING_COO_VERIFICATION'
+        : 'INDEPENDENT_ACCOUNT_REGISTERED',
       entityType: accountScope,
       entityId: userId,
-      detail: `Registered ${accountScope} (${isMinor ? 'Minor with Guardian Consent' : 'Adult'}) enrolled in ${service.name} (${receipt.receiptNo})`,
+      detail: isPaidCheckout
+        ? `Registered ${accountScope} for ${service.name} (${paymentOrder?.orderRef}) — portal access locked pending COO payment verification`
+        : `Registered ${accountScope} (${isMinor ? 'Minor with Guardian Consent' : 'Adult'}) enrolled in ${service.name} (${receipt.receiptNo})`,
     });
     saveDb(db);
 
+    if (isPaidCheckout) {
+      res.status(201).json({
+        pendingVerification: true,
+        token: null,
+        user: null,
+        activeSchoolId: null,
+        order: paymentOrder,
+        subscription,
+        receipt,
+        verificationPolicy: [...PLATFORM_COO_VERIFICATION_NOTICES],
+        message:
+          'Registration recorded. Portal access will not be granted until payment is verified by the COO. Login credentials will be issued only after verification.',
+      });
+      return;
+    }
+
+    const token = createSessionForUser(newUser, res, req);
     res.status(201).json({
+      pendingVerification: false,
       token,
       user: sanitizeUserForClient(newUser),
       activeSchoolId: null,

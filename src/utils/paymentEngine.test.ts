@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PLATFORM_COO_VERIFICATION_NOTICES,
+  PLATFORM_OFFICIAL_STATIC_QR_URL,
+  PLATFORM_OFFICIAL_UPI_ID,
+  PLATFORM_UNDERLYING_UPI_PAYEE,
   buildUpiPaymentUri,
   canActorManageMerchantPayments,
   generateDeterministicQrSvgDataUrl,
@@ -56,7 +60,12 @@ test('Merchant-of-Record Governance: The Counsellor settles ALL Rai Plus product
 
 test('UPI ID, IFSC & UTR validation reject malformed inputs cleanly', () => {
   assert.equal(validateUpiId('viratintschool@sbi').valid, true);
-  assert.equal(validateUpiId('thecounsellor@icici').valid, true);
+  assert.equal(validateUpiId(PLATFORM_OFFICIAL_UPI_ID).valid, true);
+  assert.equal(PLATFORM_OFFICIAL_UPI_ID, 'deepakdhawanred-1@okaxis');
+  assert.equal(PLATFORM_UNDERLYING_UPI_PAYEE, 'Deepak Dhawan – DESI COUNSELLOR');
+  assert.equal(PLATFORM_OFFICIAL_STATIC_QR_URL, '/assets/payments/the-counsellor-rai-plus-qr.png');
+  assert.equal(PLATFORM_COO_VERIFICATION_NOTICES.length, 3);
+  assert.ok(PLATFORM_COO_VERIFICATION_NOTICES.some((l) => /COO/.test(l)));
   assert.equal(validateUpiId('not-a-vpa').valid, false);
   assert.equal(validateUpiId('').valid, false);
 

@@ -33,6 +33,7 @@ import {
 } from '../../utils/personalCounsellingEngine';
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
+import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
 
 interface PersonalCounsellingPageProps {
   initialSection?: string | null;
@@ -978,6 +979,10 @@ export const PersonalCounsellingPage: React.FC<PersonalCounsellingPageProps> = (
                 </button>
               </form>
             )}
+
+            <div className="pt-3 border-t border-slate-100">
+              <RaiPlusPaymentCard compact />
+            </div>
           </div>
         )}
       </main>

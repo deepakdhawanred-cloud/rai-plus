@@ -88,6 +88,9 @@ export interface UserAccount {
   isMinor?: boolean;
   guardianConsentName?: string;
   consentAcceptedAt?: string;
+  /** Platform paid-enrolment COO verification gate: portal access & login remain blocked until COO verifies payment */
+  paymentVerificationStatus?: 'verified' | 'pending_coo_verification' | 'rejected';
+  pendingPaymentOrderRef?: string;
   productEntitlements?: Array<
     'ssb_academy' | 'career_intelligence' | 'student_hub' | 'personal_counselling'
   >;

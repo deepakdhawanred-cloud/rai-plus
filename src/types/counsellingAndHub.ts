@@ -118,7 +118,7 @@ export interface HubSubscription {
   serviceName: string;
   vertical: ServiceCatalogItem['vertical'];
   billingCycle: BillingCycleOption;
-  status: 'Active' | 'Trial' | 'Expired' | 'Cancelled';
+  status: 'Active' | 'Trial' | 'Pending Verification' | 'Expired' | 'Cancelled';
   startedAt: string;
   validUntil: string;
   autoRenew: boolean;
@@ -138,7 +138,7 @@ export interface HubPaymentTransaction {
   gstAmountInr: number;
   totalPaidInr: number;
   paymentMode: 'UPI' | 'Card' | 'NetBanking' | 'Free Trial / Basic';
-  status: 'Paid' | 'Free Activated' | 'Refunded';
+  status: 'Paid' | 'Pending COO Verification' | 'Free Activated' | 'Refunded';
   createdAt: string;
 }
 

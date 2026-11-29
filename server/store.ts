@@ -30,7 +30,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261134;
+const CURRENT_DB_SCHEMA_VERSION = 20261135;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;

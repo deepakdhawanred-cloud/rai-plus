@@ -33,6 +33,7 @@ import {
   generateDeterministicQrSvgDataUrl,
 } from '../../utils/paymentEngine';
 import { apiRequest } from '../../utils/api';
+import { RaiPlusPaymentCard } from '../payments/RaiPlusPaymentCard';
 
 interface PaymentConfigModuleProps {
   token: string;
@@ -705,19 +706,34 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Static QR Upload & Live Preview */}
+          {/* Right Column: Official Payment Card / Static QR Upload & Live Preview */}
           <div className="lg:col-span-4 space-y-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 text-center">
-              <h3 className="font-display text-sm font-extrabold text-[#142B46]">Static UPI QR Preview</h3>
-              {previewStaticQr ? (
-                <img src={previewStaticQr} alt="Merchant UPI QR" className="w-48 h-48 mx-auto rounded-xl border border-slate-200 object-contain bg-white p-2" />
-              ) : (
-                <div className="h-48 rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-500">Enter a valid UPI ID to preview QR</div>
-              )}
-              <div className="text-xs space-y-1">
-                <p className="font-bold text-slate-900">{upiPayeeName || merchantDisplayName}</p>
-                <p className="font-mono text-indigo-900">{upiId}</p>
+            {scope === 'platform' ? (
+              <RaiPlusPaymentCard
+                compact
+                upiId={upiId || data.config.upiId}
+                businessName={merchantLegalName || data.config.merchantLegalName}
+                productName="Rai Plus"
+                underlyingPayeeName={data.config.upiUnderlyingPayeeName}
+                staticQrUrl={staticQrDataUrl || data.config.staticQrImageDataUrl}
+                verificationLines={data.config.verificationNoticeLines}
+              />
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 text-center">
+                <h3 className="font-display text-sm font-extrabold text-[#142B46]">Static UPI QR Preview</h3>
+                {previewStaticQr ? (
+                  <img src={previewStaticQr} alt="Merchant UPI QR" className="w-48 h-48 mx-auto rounded-xl border border-slate-200 object-contain bg-white p-2" />
+                ) : (
+                  <div className="h-48 rounded-xl bg-slate-100 flex items-center justify-center text-xs text-slate-500">Enter a valid UPI ID to preview QR</div>
+                )}
+                <div className="text-xs space-y-1">
+                  <p className="font-bold text-slate-900">{upiPayeeName || merchantDisplayName}</p>
+                  <p className="font-mono text-indigo-900">{upiId}</p>
+                </div>
               </div>
+            )}
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 text-center">
               <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 cursor-pointer hover:bg-slate-100">
                 <Upload className="h-3.5 w-3.5" />
                 Upload Official Bank Static QR
@@ -734,7 +750,7 @@ export const PaymentConfigModule: React.FC<PaymentConfigModuleProps> = ({
               <p className="font-extrabold flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Zero-Spoofing Security Policy</p>
               <p>• Gateway secrets are NEVER stored in frontend code or returned by APIs.</p>
               <p>• UTR numbers, screenshots, and browser callbacks NEVER confirm payment automatically.</p>
-              <p>• Receipts issue strictly after HMAC-SHA256 webhook verification or audited finance approval.</p>
+              <p>• {scope === 'platform' ? 'Platform payments are verified strictly by the COO before portal access or credentials are issued.' : 'Receipts issue strictly after HMAC-SHA256 webhook verification or audited finance approval.'}</p>
             </div>
           </div>
         </form>

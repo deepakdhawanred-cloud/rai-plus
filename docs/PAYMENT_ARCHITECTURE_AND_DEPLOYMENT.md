@@ -1,7 +1,7 @@
 # Rai Plus — Multi-Tenant Payment Configuration & Direct Settlement Guide
 
-**Schema Migration Version:** `20261134`  
-**Security Model:** Server-Side AES-256-GCM Credential Vault · HMAC-SHA256 Webhook Verification · Strict Tenant Isolation
+**Schema Migration Version:** `20261135`  
+**Security Model:** Server-Side AES-256-GCM Credential Vault · HMAC-SHA256 Webhook Verification · Strict Tenant Isolation · COO Verification Gate
 
 ---
 
@@ -9,8 +9,13 @@
 
 | Payment Product / Flow | Merchant of Record | Settlement Destination | Who Can Configure |
 |---|---|---|---|
-| Rai Plus School ERP Subscriptions, StudyIQ Pro, Personal Counselling, N3C, Habit Programmes, Student Hub & Brain Games, SSB Academy | **The Counsellor** (`scope: 'platform'`, `schoolId: null`) | The Counsellor’s platform bank / UPI / PG account | **Platform `super_admin` ONLY** |
+| Rai Plus School ERP Subscriptions, StudyIQ Pro, Personal Counselling, N3C, Habit Programmes, Student Hub & Brain Games, SSB Academy | **The Counsellor** (`scope: 'platform'`, `schoolId: null`) | **The Counsellor** direct UPI (`deepakdhawanred-1@okaxis`, preserved scannable QR `/assets/payments/the-counsellor-rai-plus-qr.png`, underlying UPI payee: `Deepak Dhawan – DESI COUNSELLOR`) / Bank / PG | **Platform `super_admin` (COO) ONLY** |
 | School Tuition, Transport & Academic Fees (`productDomain: 'school_fee'`) | **Respective School** (`scope: 'school'`, `schoolId: <tenant>`) | **Directly into that school’s own bank / UPI / PG account** | Authorised `school_admin`, `principal`, `accountant` of **that school only** (or `super_admin`) |
+
+### Important: Payment Verification Policy (Platform — The Counsellor)
+- **Portal access will not be granted until payment is verified.**
+- **Login credentials will be issued only after verification.**
+- **Payment verification will be conducted by the COO** (`super_admin` in *Payment Setup & UPI → Reconciliation & Refunds*). Paid standalone enrolments are locked (`paymentVerificationStatus: 'pending_coo_verification'`, login returns HTTP `403`) until COO approval unlocks portal access and issues the immutable `TC-RCPT-...` receipt.
 
 ---
 

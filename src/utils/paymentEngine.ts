@@ -10,6 +10,15 @@ import type {
 
 export const PLATFORM_MERCHANT_NAME = 'The Counsellor';
 export const PLATFORM_MERCHANT_CONFIG_ID = 'mcfg-platform-the-counsellor';
+export const PLATFORM_OFFICIAL_UPI_ID = 'deepakdhawanred-1@okaxis';
+export const PLATFORM_UNDERLYING_UPI_PAYEE = 'Deepak Dhawan – DESI COUNSELLOR';
+export const PLATFORM_OFFICIAL_STATIC_QR_URL = '/assets/payments/the-counsellor-rai-plus-qr.png';
+export const PLATFORM_COO_VERIFICATION_AUTHORITY = 'COO (Chief Operating Officer)';
+export const PLATFORM_COO_VERIFICATION_NOTICES: readonly string[] = [
+  'Portal access will not be granted until payment is verified.',
+  'Login credentials will be issued only after verification.',
+  'Payment verification will be conducted by the COO.',
+];
 
 export const SUPPORTED_GATEWAY_PROVIDERS: Array<{
   id: PaymentGatewayProvider;
@@ -296,7 +305,21 @@ export function buildPublicCheckoutInfo(
         : `Direct School Settlement: Funds settle directly into ${cfg.merchantLegalName}’s authorised bank/UPI account.`,
     upiId: cfg.upiId,
     upiPayeeName: cfg.upiPayeeName,
-    staticQrImageDataUrl: cfg.staticQrImageDataUrl,
+    upiUnderlyingPayeeName:
+      cfg.upiUnderlyingPayeeName ||
+      (cfg.scope === 'platform' ? PLATFORM_UNDERLYING_UPI_PAYEE : undefined),
+    staticQrImageDataUrl:
+      cfg.staticQrImageDataUrl ||
+      (cfg.scope === 'platform' ? PLATFORM_OFFICIAL_STATIC_QR_URL : undefined),
+    verificationAuthority:
+      cfg.verificationAuthority ||
+      (cfg.scope === 'platform' ? PLATFORM_COO_VERIFICATION_AUTHORITY : undefined),
+    verificationNoticeLines:
+      cfg.verificationNoticeLines && cfg.verificationNoticeLines.length > 0
+        ? [...cfg.verificationNoticeLines]
+        : cfg.scope === 'platform'
+          ? [...PLATFORM_COO_VERIFICATION_NOTICES]
+          : undefined,
     enabledRails: { ...cfg.enabledRails },
     gatewayProvider: cfg.gatewayProvider,
     gatewayMode: cfg.gatewayMode,

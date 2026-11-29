@@ -12,8 +12,13 @@ import type {
   PaymentWebhookEventRecord,
 } from '../src/types/paymentConfig';
 import {
+  PLATFORM_COO_VERIFICATION_AUTHORITY,
+  PLATFORM_COO_VERIFICATION_NOTICES,
   PLATFORM_MERCHANT_CONFIG_ID,
   PLATFORM_MERCHANT_NAME,
+  PLATFORM_OFFICIAL_STATIC_QR_URL,
+  PLATFORM_OFFICIAL_UPI_ID,
+  PLATFORM_UNDERLYING_UPI_PAYEE,
   SUPPORTED_GATEWAY_PROVIDERS,
   buildPublicCheckoutInfo,
   buildUpiPaymentUri,
@@ -66,8 +71,12 @@ function makeDefaultPlatformConfig(): MerchantPaymentConfigRecord {
     gstin: '06AABCT1234K1Z5',
     supportEmail: 'billing@thecounsellor.ai',
     supportPhone: '+91 9992023224',
-    upiId: 'thecounsellor@icici',
-    upiPayeeName: 'The Counsellor',
+    upiId: PLATFORM_OFFICIAL_UPI_ID,
+    upiPayeeName: PLATFORM_MERCHANT_NAME,
+    upiUnderlyingPayeeName: PLATFORM_UNDERLYING_UPI_PAYEE,
+    staticQrImageDataUrl: PLATFORM_OFFICIAL_STATIC_QR_URL,
+    verificationAuthority: PLATFORM_COO_VERIFICATION_AUTHORITY,
+    verificationNoticeLines: [...PLATFORM_COO_VERIFICATION_NOTICES],
     enabledRails: {
       staticUpiQr: true,
       dynamicUpiQr: true,
@@ -152,9 +161,32 @@ export function ensurePaymentConfigInitialized(db: DatabaseState): boolean {
     dirty = true;
   }
 
-  if (!db.merchantPaymentConfigs.some((c) => c.scope === 'platform')) {
+  const existingPlatform = db.merchantPaymentConfigs.find((c) => c.scope === 'platform');
+  if (!existingPlatform) {
     db.merchantPaymentConfigs.unshift(makeDefaultPlatformConfig());
     dirty = true;
+  } else {
+    // Upgrade legacy placeholder VPA / missing official QR & COO verification policy
+    if (existingPlatform.upiId === 'thecounsellor@icici') {
+      existingPlatform.upiId = PLATFORM_OFFICIAL_UPI_ID;
+      dirty = true;
+    }
+    if (!existingPlatform.staticQrImageDataUrl) {
+      existingPlatform.staticQrImageDataUrl = PLATFORM_OFFICIAL_STATIC_QR_URL;
+      dirty = true;
+    }
+    if (!existingPlatform.upiUnderlyingPayeeName) {
+      existingPlatform.upiUnderlyingPayeeName = PLATFORM_UNDERLYING_UPI_PAYEE;
+      dirty = true;
+    }
+    if (!existingPlatform.verificationAuthority) {
+      existingPlatform.verificationAuthority = PLATFORM_COO_VERIFICATION_AUTHORITY;
+      dirty = true;
+    }
+    if (!existingPlatform.verificationNoticeLines || existingPlatform.verificationNoticeLines.length === 0) {
+      existingPlatform.verificationNoticeLines = [...PLATFORM_COO_VERIFICATION_NOTICES];
+      dirty = true;
+    }
   }
 
   for (const sc of db.schools || []) {
@@ -227,6 +259,40 @@ function reconcileConfirmedOrderToSchoolFeeLedger(
   };
   db.feeTransactions.unshift(tx);
   student.feeBalanceInr = Math.max(0, (student.feeBalanceInr || 0) - order.amountInr);
+}
+
+/**
+ * Unlocks portal access & activates pending subscriptions when the COO (or verified gateway webhook)
+ * confirms a Platform ('The Counsellor') payment order.
+ */
+function reconcileConfirmedPlatformAccountAccess(
+  db: DatabaseState,
+  order: PaymentOrderRecord,
+  decision: 'Approved' | 'Rejected',
+): void {
+  if (order.scope !== 'platform' || !order.payerUserId) return;
+  const user = (db.users || []).find((u) => u.id === order.payerUserId);
+  if (user && (user.paymentVerificationStatus === 'pending_coo_verification' || user.pendingPaymentOrderRef === order.orderRef)) {
+    user.paymentVerificationStatus = decision === 'Approved' ? 'verified' : 'rejected';
+    if (decision === 'Approved') {
+      user.pendingPaymentOrderRef = undefined;
+    }
+  }
+  if (decision === 'Approved') {
+    for (const sub of db.hubSubscriptions || []) {
+      if (sub.userId === order.payerUserId && sub.status === 'Pending Verification') {
+        sub.status = 'Active';
+      }
+    }
+    for (const tx of db.hubPaymentTransactions || []) {
+      if (tx.userId === order.payerUserId && tx.status === 'Pending COO Verification') {
+        tx.status = 'Paid';
+        if (order.receiptNo) {
+          tx.receiptNo = order.receiptNo;
+        }
+      }
+    }
+  }
 }
 
 export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): void {
@@ -904,8 +970,10 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
         order.receiptNo = generateImmutableReceiptNo(db, order.scope);
       }
       reconcileConfirmedOrderToSchoolFeeLedger(db, order);
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Approved');
     } else {
       order.status = 'Rejected';
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Rejected');
     }
     order.updatedAt = nowIso;
 
@@ -1054,6 +1122,7 @@ export function registerPaymentRoutes(app: Express, deps: PaymentRouteDeps): voi
         order.receiptNo = generateImmutableReceiptNo(db, order.scope);
       }
       reconcileConfirmedOrderToSchoolFeeLedger(db, order);
+      reconcileConfirmedPlatformAccountAccess(db, order, 'Approved');
     } else if (eventType === 'payment.failed') {
       order.status = 'Failed';
     }

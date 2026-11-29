@@ -57,9 +57,12 @@ export interface MerchantPaymentConfigRecord {
   supportEmail: string;
   supportPhone: string;
   // UPI & QR configuration
-  upiId: string; // e.g., visrewari@sbi or thecounsellor@icici
+  upiId: string; // e.g., viratintschool@sbi or deepakdhawanred-1@okaxis
   upiPayeeName: string;
+  upiUnderlyingPayeeName?: string; // Underlying UPI handle name if displayed business branding differs
   staticQrImageDataUrl?: string; // Optional uploaded static QR PNG/JPG/SVG (data URL or /assets path)
+  verificationAuthority?: string; // e.g., 'COO (Chief Operating Officer)'
+  verificationNoticeLines?: string[]; // Customer-visible verification & portal-access rules
   enabledRails: {
     staticUpiQr: boolean;
     dynamicUpiQr: boolean;
@@ -101,7 +104,10 @@ export interface ClientSafeMerchantPaymentConfig {
   supportPhone: string;
   upiId: string;
   upiPayeeName: string;
+  upiUnderlyingPayeeName?: string;
   staticQrImageDataUrl?: string;
+  verificationAuthority?: string;
+  verificationNoticeLines?: string[];
   enabledRails: MerchantPaymentConfigRecord['enabledRails'];
   bankName?: string;
   bankIfsc?: string;
@@ -134,7 +140,10 @@ export interface PublicCheckoutMerchantInfo {
   settlementNotice: string;
   upiId: string;
   upiPayeeName: string;
+  upiUnderlyingPayeeName?: string;
   staticQrImageDataUrl?: string;
+  verificationAuthority?: string;
+  verificationNoticeLines?: string[];
   enabledRails: MerchantPaymentConfigRecord['enabledRails'];
   gatewayProvider: PaymentGatewayProvider;
   gatewayMode: 'test' | 'live';

@@ -849,6 +849,21 @@ async function startServer() {
       }
     }
 
+    if (user.paymentVerificationStatus === 'pending_coo_verification') {
+      res.status(403).json({
+        error:
+          'Portal access will not be granted until payment is verified. Login credentials will be issued only after payment verification by the COO.',
+      });
+      return;
+    }
+    if (user.paymentVerificationStatus === 'rejected') {
+      res.status(403).json({
+        error:
+          'Your payment verification was not approved by the COO. Please submit a valid UPI UTR or contact The Counsellor support.',
+      });
+      return;
+    }
+
     const token = crypto.randomBytes(24).toString('hex');
     const now = Date.now();
     const resolvedSchoolId =

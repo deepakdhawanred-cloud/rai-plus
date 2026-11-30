@@ -16,7 +16,7 @@
     "preview": "node server.js",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts server/supabaseStore.test.ts server/thinkingMigrations.test.ts server/security.test.ts server/learningPortal.test.ts server/paymentSecurity.test.ts",
+    "test": "tsx --test src/utils/*.test.ts server/supabaseStore.test.ts server/thinkingMigrations.test.ts server/security.test.ts server/learningPortal.test.ts server/paymentSecurity.test.ts server/userAccessAndSession.test.ts",
     "test:audit": "tsx --test server/preLaunchAudit.test.ts",
     "test:stress": "tsx scripts/stressTest.ts"
   },

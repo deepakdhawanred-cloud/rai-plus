@@ -20,6 +20,8 @@ import {
 import { ensureStudyIqInitialized } from './studyIqRoutes.ts';
 import { ensureCounsellingAndHubInitialized } from './counsellingAndHubRoutes.ts';
 import { ensurePaymentConfigInitialized } from './paymentRoutes.ts';
+import { ensureWisdomVidyapeethGroupSeeded } from './wisdomGroupSeed.ts';
+import { ensureAuthCollections } from './authSessionStore.ts';
 
 const PRIMARY_DATA_DIR = path.resolve(process.cwd(), '.data');
 const FALLBACK_DATA_DIR = path.join(os.tmpdir(), 'virat-student-360-data');
@@ -30,7 +32,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261137;
+const CURRENT_DB_SCHEMA_VERSION = 20261138;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;
@@ -954,6 +956,21 @@ function applyDatabaseMigrations(parsed: PersistedDatabaseState): boolean {
       if (ensurePaymentConfigInitialized(parsed)) {
         migrated = true;
       }
+      if (ensureWisdomVidyapeethGroupSeeded(parsed)) {
+        migrated = true;
+      }
+      ensureAuthCollections(parsed);
+      // Backfill default username and Active accountStatus for existing users cleanly
+      for (const u of parsed.users || []) {
+        if (!u.accountStatus) {
+          u.accountStatus = 'Active';
+          migrated = true;
+        }
+        if (!u.username && u.email) {
+          u.username = u.email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '.');
+          migrated = true;
+        }
+      }
 
       const thinkingMigrationReport = runThinkingAssessmentMigrations(parsed);
       if (thinkingMigrationReport.mutated) {
@@ -991,6 +1008,8 @@ export function getDb(): DatabaseState {
     _visFeeLedgerVersion: VIS_FEE_LEDGER_VERSION,
     _visSalaryExpenseVersion: VIS_SALARY_EXPENSE_VERSION,
   };
+  ensureWisdomVidyapeethGroupSeeded(cachedDb);
+  ensureAuthCollections(cachedDb);
   saveDb(cachedDb);
   return cachedDb;
 }
@@ -1151,6 +1170,8 @@ export function resetDb(): DatabaseState {
     _visFeeLedgerVersion: VIS_FEE_LEDGER_VERSION,
     _visSalaryExpenseVersion: VIS_SALARY_EXPENSE_VERSION,
   };
+  ensureWisdomVidyapeethGroupSeeded(cachedDb);
+  ensureAuthCollections(cachedDb);
   saveDb(cachedDb);
   return cachedDb;
 }

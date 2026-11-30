@@ -215,15 +215,15 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
           <form onSubmit={handleEmailSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-5">
               <label htmlFor="portal-email-input" className="sr-only">
-                Institutional Email Address
+                Email Address or Login ID
               </label>
               <input
                 id="portal-email-input"
-                type="email"
+                type="text"
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Registered school or parent email"
+                placeholder="Email or Login ID / Username"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-900/15"
               />
             </div>

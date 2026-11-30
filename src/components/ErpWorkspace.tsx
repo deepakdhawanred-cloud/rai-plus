@@ -182,6 +182,11 @@ const PaymentConfigModule = lazy(() =>
     default: m.PaymentConfigModule,
   })),
 );
+const UserManagementModule = lazy(() =>
+  import('./modules/UserManagementModule').then((m) => ({
+    default: m.UserManagementModule,
+  })),
+);
 import {
   buildUnifiedWorkspaceAlerts,
   computeAlertCenterCounts,
@@ -272,6 +277,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: WalletCards,
     roles: ['super_admin', 'school_admin', 'principal', 'accountant'],
+  },
+  {
+    id: 'user_management',
+    label: 'User Access & Logins',
+    section: 'School Operations',
+    icon: ShieldCheck,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator'],
   },
   {
     id: 'today_workspace',
@@ -963,6 +975,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
     if (isSuperAdmin) {
       return (
         item.id === 'feature_allotment' ||
+        item.id === 'user_management' ||
         item.id === 'flagship_products' ||
         item.id === 'study_iq_admin' ||
         item.id === 'counselling_hub_admin' ||
@@ -1140,7 +1153,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         unreadParentCount: unreadAttendanceCount,
       });
 
-  const canSwitchTenant = data.user.role === 'counsellor';
+  const canSwitchTenant =
+    data.user.role === 'counsellor' || data.availableSchools.length > 1;
 
   async function handleTenantSwitch(schoolId: string) {
     await apiRequest(
@@ -1229,6 +1243,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
     if (isSuperAdmin) {
       const allowedSuperTabs: WorkspaceTab[] = [
         'feature_allotment',
+        'user_management',
         'flagship_products',
         'study_iq_admin',
         'counselling_hub_admin',
@@ -2195,6 +2210,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   <StudyIqAdminModule token={token} onRefresh={onRefresh} />
                 ) : activeTab === 'counselling_hub_admin' ? (
                   <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
+                ) : activeTab === 'user_management' ? (
+                  <UserManagementModule data={data} token={token} />
                 ) : activeTab === 'payment_config' ? (
                   <PaymentConfigModule
                     token={token}
@@ -2430,6 +2447,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'counselling_hub_admin' && (
                 <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
+              )}
+              {activeTab === 'user_management' && (
+                <UserManagementModule data={data} token={token} />
               )}
               {activeTab === 'payment_config' && (
                 <PaymentConfigModule

@@ -60,12 +60,115 @@ export interface School {
   allotmentUpdatedAt?: string;
   allotmentUpdatedBy?: string;
   allotmentNotes?: string;
+  /** Optional multi-campus institutional group metadata (e.g., Wisdom Vidyapeeth Group, Jind) */
+  groupId?: string | null;
+  groupName?: string | null;
+  institutionType?: 'k12_school' | 'coaching_academy' | 'partner_school';
+  branchName?: string;
+  address?: string;
+  phone?: string;
+  website?: string;
+}
+
+export type UserAccountStatus = 'Active' | 'Inactive' | 'Suspended';
+
+export interface UserManagementRolePermissions {
+  role: UserRole;
+  canCreateUsers: boolean;
+  canViewLoginIds: boolean;
+  canActivateDeactivate: boolean;
+  canSuspendUsers: boolean;
+  canResetPasswords: boolean;
+  canEditUsers: boolean;
+  canReassignRoles: boolean;
+  canViewLoginHistory: boolean;
+  canRevokeSessions: boolean;
+  allowedTargetRoles: UserRole[];
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface PersistedAuthSession {
+  id: string;
+  tokenHash: string;
+  refreshTokenHash: string;
+  userId: string;
+  activeSchoolId: string | null;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  refreshExpiresAt: number;
+  revokedAt?: string | null;
+  revokedBy?: string | null;
+  revokeReason?: string | null;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+export interface UserLoginHistoryEntry {
+  id: string;
+  userId: string;
+  username?: string;
+  email: string;
+  userName: string;
+  role: UserRole;
+  schoolId: string | null;
+  eventType:
+    | 'login_success'
+    | 'login_failed'
+    | 'token_refreshed'
+    | 'logout'
+    | 'session_revoked'
+    | 'account_blocked'
+    | 'password_reset';
+  timestamp: string;
+  ipAddress?: string;
+  userAgent?: string;
+  detail?: string;
+}
+
+export interface SmsAlertLogEntry {
+  id: string;
+  schoolId: string;
+  serviceType:
+    | 'visitor_register'
+    | 'gate_pass'
+    | 'bus_morning_board'
+    | 'school_in'
+    | 'school_out'
+    | 'bus_evening_board'
+    | 'fee_receipt'
+    | 'fee_reminder';
+  recipientName: string;
+  recipientMobile: string;
+  studentId?: string;
+  message: string;
+  status: 'Delivered (SMS Gateway)' | 'Queued (Demo SMS)';
+  sentAt: string;
 }
 
 export interface UserAccount {
   id: string;
   name: string;
   email: string;
+  /** Optional unique login ID / username (users can sign in with either Email or Login ID) */
+  username?: string;
+  employeeId?: string;
+  department?: string;
+  branch?: string;
+  mobile?: string;
+  joiningDate?: string;
+  accountStatus?: UserAccountStatus;
+  /** Optional multi-campus scope for Group Directors / COOs managing a specific group of schools */
+  authorizedSchoolIds?: string[];
+  createdBy?: string;
+  createdAt?: string;
+  lastLoginAt?: string | null;
+  deactivatedAt?: string | null;
+  deactivatedBy?: string | null;
+  deactivationReason?: string | null;
+  passwordResetAt?: string | null;
+  passwordResetBy?: string | null;
   role: UserRole;
   schoolId: string | null; // null for platform super_admin or independent public counsellor
   designation: string;
@@ -311,6 +414,9 @@ export interface AttendanceRecord {
   deviceId?: string;
   cardOrBiometricRef?: string;
   verifiedAt?: string;
+  /** School gate check-in / check-out timestamps (HH:mm) for gate-level In & Out attendance */
+  schoolInTime?: string;
+  schoolOutTime?: string;
 }
 
 export type DocumentVerificationStatus = 'Completed' | 'Pending' | 'Submitted' | 'Not Applicable';
@@ -2547,6 +2653,9 @@ export interface GatePassRecord {
   approvedByName?: string;
   approvedAt?: string;
   gateOfficerNote?: string;
+  /** Captured / uploaded photograph (data URL) for Gate Pass with Photograph */
+  photoDataUrl?: string;
+  smsAlertSent?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -2588,6 +2697,9 @@ export interface VisitorLogRecord {
   status: VisitorStatus;
   loggedByName: string;
   checkedOutByName?: string;
+  /** Captured / uploaded visitor photograph (data URL) */
+  photoDataUrl?: string;
+  smsAlertSent?: boolean;
 }
 
 export * from './types/intelligence';

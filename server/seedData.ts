@@ -366,6 +366,11 @@ export interface DatabaseState {
   paymentWebhookEvents?: import('../src/types/paymentConfig').PaymentWebhookEventRecord[];
   paymentRefunds?: import('../src/types/paymentConfig').PaymentRefundRecord[];
   paymentAuditLogs?: import('../src/types/paymentConfig').PaymentAuditLogEntry[];
+  // Persistent Sessions, Login History, Configurable User-Management Permissions & SMS Alert Logs
+  authSessions?: import('../src/types').PersistedAuthSession[];
+  userLoginHistory?: import('../src/types').UserLoginHistoryEntry[];
+  roleUserManagementPermissions?: Record<string, import('../src/types').UserManagementRolePermissions>;
+  smsAlertLogs?: import('../src/types').SmsAlertLogEntry[];
   dataDeletionRequests?: Array<{
     id: string;
     userId: string;

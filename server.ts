@@ -89,6 +89,18 @@ import { registerSeatingAndPreboardRoutes } from './server/seatingAndPreboardRou
 import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
 import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
 import { registerPaymentRoutes } from './server/paymentRoutes.ts';
+import { registerUserManagementRoutes } from './server/userManagementRoutes.ts';
+import {
+  clearRefreshCookie,
+  extractRefreshToken,
+  findActiveSessionByAccessToken,
+  issuePersistentSession,
+  pruneExpiredSessions,
+  recordLoginHistoryEvent,
+  revokeSingleSessionByToken,
+  rotatePersistentSession,
+} from './server/authSessionStore.ts';
+import { canActorAccessSchool, getEffectiveUserStatus } from './src/utils/userAccessPolicy.ts';
 import {
   getDefaultDesignationPassword,
   matchesDefaultDesignationPassword,
@@ -316,6 +328,14 @@ const sessionReaper = setInterval(() => {
       sessions.delete(tok);
     }
   }
+  try {
+    const db = getDb();
+    if (pruneExpiredSessions(db, now)) {
+      saveDb(db);
+    }
+  } catch {
+    // ignore background reap errors
+  }
 }, 10 * 60 * 1000);
 sessionReaper.unref?.();
 
@@ -369,36 +389,56 @@ function syncSchoolFamilyAccounts(db: DatabaseState, schoolId: string) {
 function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   const token = extractSessionToken(req);
 
-  if (!token || !sessions.has(token)) {
+  if (!token) {
     res.status(401).json({ error: 'Authentication required. Please sign in.' });
     return;
   }
 
-  const session = sessions.get(token)!;
+  const db = getDb();
   const now = Date.now();
-  if (now > session.expiresAt || now - session.createdAt > SESSION_MAX_TTL_MS) {
+  // Authoritative persistent session lookup (survives Hostinger worker restarts & multi-worker routing!)
+  const persisted = findActiveSessionByAccessToken(db, token, now);
+  if (!persisted) {
     sessions.delete(token);
     res.status(401).json({ error: 'Session expired. Please sign in again.' });
     return;
   }
 
-  const db = getDb();
-  const user = db.users.find((u) => u.id === session.userId);
+  const user = db.users.find((u) => u.id === persisted.userId);
   if (!user) {
     sessions.delete(token);
     res.status(401).json({ error: 'Session user not found.' });
     return;
   }
 
-  session.lastSeenAt = now;
-  session.expiresAt = Math.min(now + SESSION_IDLE_TTL_MS, session.createdAt + SESSION_MAX_TTL_MS);
+  const accountStatus = getEffectiveUserStatus(user);
+  if (accountStatus !== 'Active') {
+    clearSessionCookie(res, req);
+    clearRefreshCookie(res, req);
+    res.status(403).json({
+      error: `Your account is ${accountStatus.toLowerCase()}. Please contact your school administrator.`,
+      code: 'ACCOUNT_DEACTIVATED',
+    });
+    return;
+  }
+
+  // Sliding idle expiry update (persisted periodically when >2 min delta to avoid write amplification)
+  const shouldPersistTouch = now - persisted.lastSeenAt > 2 * 60 * 1000;
+  persisted.lastSeenAt = now;
+  persisted.expiresAt = Math.min(now + SESSION_IDLE_TTL_MS, persisted.createdAt + SESSION_MAX_TTL_MS);
+  if (shouldPersistTouch) {
+    saveDb(db);
+  }
 
   req.user = user;
   req.sessionToken = token;
-  req.activeSchoolId =
-    user.role === 'super_admin' || user.role === 'counsellor'
-      ? session.activeSchoolId ?? db.schools[0]?.id ?? null
-      : user.schoolId;
+  const canSwitchMultiCampus =
+    user.role === 'super_admin' ||
+    user.role === 'counsellor' ||
+    (Array.isArray(user.authorizedSchoolIds) && user.authorizedSchoolIds.length > 0);
+  req.activeSchoolId = canSwitchMultiCampus
+    ? persisted.activeSchoolId ?? user.schoolId ?? db.schools[0]?.id ?? null
+    : user.schoolId;
   next();
 }
 
@@ -811,13 +851,18 @@ async function startServer() {
     if (userId) {
       if (!demoEnabled && !password) {
         res.status(401).json({
-          error: 'Demo quick-login is disabled in production. Sign in with your institutional email and password.',
+          error: 'Demo quick-login is disabled in production. Sign in with your institutional email/login ID and password.',
         });
         return;
       }
       user = db.users.find((u) => u.id === userId);
     } else if (email) {
-      user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      const normalizedIdentifier = email.trim().toLowerCase();
+      user = db.users.find(
+        (u) =>
+          u.email.toLowerCase() === normalizedIdentifier ||
+          (u.username && u.username.toLowerCase() === normalizedIdentifier),
+      );
     }
 
     if (!user) {
@@ -825,14 +870,38 @@ async function startServer() {
       return;
     }
 
+    // Enforce account activation status (Inactive / Suspended accounts immediately blocked)
+    const effectiveStatus = getEffectiveUserStatus(user);
+    if (effectiveStatus !== 'Active') {
+      recordLoginHistoryEvent(db, {
+        user,
+        eventType: 'account_blocked',
+        req,
+        detail: `Login attempt blocked because account status is ${effectiveStatus}.`,
+      });
+      saveDb(db);
+      res.status(403).json({
+        error: `This account is currently ${effectiveStatus.toLowerCase()}. Please contact your school administrator.`,
+        code: 'ACCOUNT_DEACTIVATED',
+      });
+      return;
+    }
+
     // Password verification:
     // - 1-click Demo Sandbox cards (userId without password when demo mode is enabled) remain allowed for demos.
-    // - Email login (always) & Production login (always) verify either custom passwordHash OR default designation+123 password.
+    // - Email/Username login (always) & Production login (always) verify either custom passwordHash OR default designation+123 password.
     const isOneClickDemoCard = Boolean(userId && !email && !password && demoEnabled);
     if (!isOneClickDemoCard) {
       if (user.passwordHash) {
         if (!password || !verifyPassword(password, user.passwordHash)) {
-          res.status(401).json({ error: 'Invalid email or password.' });
+          recordLoginHistoryEvent(db, {
+            user,
+            eventType: 'login_failed',
+            req,
+            detail: 'Invalid password attempt.',
+          });
+          saveDb(db);
+          res.status(401).json({ error: 'Invalid login ID/email or password.' });
           return;
         }
       } else {
@@ -841,12 +910,37 @@ async function startServer() {
         const matchesBootstrap = Boolean(bootstrapPass && password && password === bootstrapPass);
         if (!password || (!matchesDefault && !matchesBootstrap)) {
           const hint = getDefaultDesignationPassword(user);
+          recordLoginHistoryEvent(db, {
+            user,
+            eventType: 'login_failed',
+            req,
+            detail: 'Invalid default designation password attempt.',
+          });
+          saveDb(db);
           res.status(401).json({
             error: `Invalid password. For first login, enter your designation default password (e.g., ${hint}).`,
           });
           return;
         }
       }
+    }
+
+    // Payment verification gate preserved unchanged for paid enrolments pending COO verification
+    if (user.paymentVerificationStatus === 'pending_coo_verification') {
+      res.status(403).json({
+        error:
+          'Portal access will not be granted until payment is verified. Login credentials will be issued only after verification by the COO.',
+        pendingVerification: true,
+        orderRef: user.pendingPaymentOrderRef,
+      });
+      return;
+    }
+    if (user.paymentVerificationStatus === 'rejected') {
+      res.status(403).json({
+        error:
+          'Your payment verification was rejected by the COO. Please re-submit a valid UPI transaction reference (UTR) to activate portal access.',
+      });
+      return;
     }
 
     // Individual Rai Plus 7-Day Free Trial: starts strictly on FIRST student activation (never when admin creates record!)
@@ -885,23 +979,29 @@ async function startServer() {
       saveDb(db);
     }
 
-    const token = crypto.randomBytes(24).toString('hex');
-    const now = Date.now();
-    const resolvedSchoolId =
-      user.role === 'super_admin' || user.role === 'counsellor'
-        ? schoolId ?? db.schools[0]?.id ?? null
-        : user.schoolId;
+    const canSwitchMultiCampus =
+      user.role === 'super_admin' ||
+      user.role === 'counsellor' ||
+      (Array.isArray(user.authorizedSchoolIds) && user.authorizedSchoolIds.length > 0);
+    const resolvedSchoolId = canSwitchMultiCampus
+      ? schoolId && canActorAccessSchool(user, schoolId)
+        ? schoolId
+        : user.schoolId ?? user.authorizedSchoolIds?.[0] ?? db.schools[0]?.id ?? null
+      : user.schoolId;
 
-    sessions.set(token, {
-      token,
-      userId: user.id,
+    const { token, session } = issuePersistentSession({
+      db,
+      user,
       activeSchoolId: resolvedSchoolId,
-      createdAt: now,
-      lastSeenAt: now,
-      expiresAt: now + SESSION_IDLE_TTL_MS,
+      res,
+      req,
     });
-
-    setSessionCookie(res, token, req);
+    recordLoginHistoryEvent(db, {
+      user,
+      eventType: 'login_success',
+      req,
+      detail: `Signed into ${user.designation} workspace (Session ${session.id}).`,
+    });
 
     appendAuditLog({
       schoolId: resolvedSchoolId,
@@ -916,6 +1016,36 @@ async function startServer() {
       token,
       user: sanitizeUserForClient(user),
       activeSchoolId: resolvedSchoolId,
+      expiresAt: session.expiresAt,
+    });
+  });
+
+  // Secure Refresh-Token Rotation Endpoint (eliminates unexpected teacher logouts across restarts & long sessions)
+  app.post('/api/auth/refresh', (req, res) => {
+    const db = getDb();
+    const rawRefresh = extractRefreshToken(req);
+    if (!rawRefresh) {
+      res.status(401).json({ error: 'No active refresh session found. Please sign in.' });
+      return;
+    }
+    const rotated = rotatePersistentSession({ db, rawRefreshToken: rawRefresh, res, req });
+    if (!rotated.ok) {
+      saveDb(db);
+      res.status(rotated.status).json({ error: rotated.reason });
+      return;
+    }
+    recordLoginHistoryEvent(db, {
+      user: rotated.user,
+      eventType: 'token_refreshed',
+      req,
+      detail: `Session refreshed seamlessly (${rotated.session.id}).`,
+    });
+    saveDb(db);
+    res.json({
+      token: rotated.token,
+      user: sanitizeUserForClient(rotated.user),
+      activeSchoolId: rotated.session.activeSchoolId ?? rotated.user.schoolId ?? null,
+      expiresAt: rotated.session.expiresAt,
     });
   });
 
@@ -994,28 +1124,46 @@ async function startServer() {
     res.sendFile(pdfPath);
   });
 
-  app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
-    if (req.sessionToken) {
-      sessions.delete(req.sessionToken);
-    }
+  app.post('/api/auth/logout', (req: AuthedRequest, res) => {
+    const db = getDb();
+    const rawAccess = extractSessionToken(req);
+    const rawRefresh = extractRefreshToken(req);
+    const persisted = rawAccess ? findActiveSessionByAccessToken(db, rawAccess) : null;
+    const actor = persisted ? db.users.find((u) => u.id === persisted.userId) : undefined;
+    if (rawAccess) sessions.delete(rawAccess);
+    revokeSingleSessionByToken(db, rawAccess, rawRefresh, actor?.name || 'User', 'User signed out');
     clearSessionCookie(res, req);
-    if (req.user) {
+    clearRefreshCookie(res, req);
+    if (actor) {
+      recordLoginHistoryEvent(db, {
+        user: actor,
+        eventType: 'logout',
+        req,
+        detail: `${actor.name} signed out cleanly.`,
+      });
       appendAuditLog({
-        schoolId: req.activeSchoolId ?? req.user.schoolId,
-        actor: req.user,
+        schoolId: persisted?.activeSchoolId ?? actor.schoolId,
+        actor,
         action: 'PORTAL_LOGOUT',
         entityType: 'Session',
-        entityId: req.user.id,
-        detail: `${req.user.name} signed out and revoked active session token.`,
+        entityId: actor.id,
+        detail: `${actor.name} signed out and revoked active session token.`,
       });
+    } else {
+      saveDb(db);
     }
     res.json({ ok: true });
   });
 
   app.post('/api/auth/switch-school', requireAuth, (req: AuthedRequest, res) => {
-    if (req.user!.role !== 'super_admin' && req.user!.role !== 'counsellor') {
+    const actor = req.user!;
+    const hasMultiCampusScope =
+      actor.role === 'super_admin' ||
+      actor.role === 'counsellor' ||
+      (Array.isArray(actor.authorizedSchoolIds) && actor.authorizedSchoolIds.length > 1);
+    if (!hasMultiCampusScope) {
       res.status(403).json({
-        error: 'Tenant isolation enforced: only Platform Super Admin or cross-school Counsellors can switch institutions.',
+        error: 'Tenant isolation enforced: only Super Admin, cross-school Counsellors, or Multi-Campus Group Directors can switch institutions.',
       });
       return;
     }
@@ -1026,10 +1174,15 @@ async function startServer() {
       res.status(404).json({ error: 'School tenant not found.' });
       return;
     }
+    if (!canActorAccessSchool(actor, schoolId)) {
+      res.status(403).json({ error: 'Access denied: this school is outside your authorized group scope.' });
+      return;
+    }
 
-    const session = req.sessionToken ? sessions.get(req.sessionToken) : undefined;
-    if (session) {
-      session.activeSchoolId = schoolId;
+    const persisted = req.sessionToken ? findActiveSessionByAccessToken(db, req.sessionToken) : null;
+    if (persisted) {
+      persisted.activeSchoolId = schoolId;
+      saveDb(db);
     }
     res.json({ activeSchoolId: schoolId });
   });
@@ -1360,8 +1513,12 @@ async function startServer() {
     const normalizedActiveSchool = normalizeSchoolEntitlements(activeSchool);
     const normalizedAvailableSchools =
       user.role === 'super_admin' || user.role === 'counsellor'
-        ? db.schools.map(normalizeSchoolEntitlements)
-        : [normalizedActiveSchool];
+        ? db.schools.filter((s) => canActorAccessSchool(user, s.id)).map(normalizeSchoolEntitlements)
+        : Array.isArray(user.authorizedSchoolIds) && user.authorizedSchoolIds.length > 0
+          ? db.schools
+              .filter((s) => user.authorizedSchoolIds!.includes(s.id))
+              .map(normalizeSchoolEntitlements)
+          : [normalizedActiveSchool];
 
     const workspacePayload = {
       user: sanitizeUserForClient(user),
@@ -1848,18 +2005,23 @@ async function startServer() {
       ...(() => {
         const campusMutated = ensureCampusAdminInitialized(db, schoolId);
         if (campusMutated) saveDb();
-        return buildRoleScopedCampusAdminPayload({
-          user,
-          schoolId,
-          visibleStudentIds,
-          staffProfiles: db.staffProfiles || [],
-          staffAttendance: db.staffAttendance || [],
-          gatePasses: db.gatePasses || [],
-          visitorLogs: db.visitorLogs || [],
-          payrollRegisters: db.payrollRegisters || [],
-          salaryAuditLogs: db.salaryAuditLogs || [],
-          monthKey: new Date().toISOString().slice(0, 7),
-        });
+        return {
+          ...buildRoleScopedCampusAdminPayload({
+            user,
+            schoolId,
+            visibleStudentIds,
+            staffProfiles: db.staffProfiles || [],
+            staffAttendance: db.staffAttendance || [],
+            gatePasses: db.gatePasses || [],
+            visitorLogs: db.visitorLogs || [],
+            payrollRegisters: db.payrollRegisters || [],
+            salaryAuditLogs: db.salaryAuditLogs || [],
+            monthKey: new Date().toISOString().slice(0, 7),
+          }),
+          smsAlertLogs: (db.smsAlertLogs || [])
+            .filter((l) => l.schoolId === schoolId)
+            .slice(0, 80),
+        };
       })(),
       ...(() => {
         const crMutated = ensureControlRoomAndCalendarInitialized(db, schoolId);
@@ -8559,17 +8721,9 @@ async function startServer() {
     requireRoles,
     appendAuditLog,
     createSessionForUser: (user, res, req) => {
-      const token = crypto.randomBytes(24).toString('hex');
-      const now = Date.now();
-      sessions.set(token, {
-        token,
-        userId: user.id,
-        activeSchoolId: null,
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt: now + SESSION_IDLE_TTL_MS,
-      });
-      setSessionCookie(res, token, req);
+      const db = getDb();
+      const { token } = issuePersistentSession({ db, user, activeSchoolId: null, res, req });
+      saveDb(db);
       return token;
     },
   });
@@ -8581,21 +8735,14 @@ async function startServer() {
     requireRoles,
     appendAuditLog,
     createSessionForUser: (user, res, req) => {
-      const token = crypto.randomBytes(24).toString('hex');
-      const now = Date.now();
-      sessions.set(token, {
-        token,
-        userId: user.id,
-        activeSchoolId: null,
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt: now + SESSION_IDLE_TTL_MS,
-      });
-      setSessionCookie(res, token, req);
+      const db = getDb();
+      const { token } = issuePersistentSession({ db, user, activeSchoolId: null, res, req });
+      saveDb(db);
       return token;
     },
   });
   registerPaymentRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerUserManagementRoutes({ app, requireAuth, getDb, saveDb, appendAuditLog });
 
   // Ensure unmatched API routes always return JSON instead of falling through to SPA HTML
   app.use('/api', (_req, res) => {

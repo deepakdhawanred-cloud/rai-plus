@@ -192,9 +192,10 @@ export interface WorkspaceData {
   staffSalarySummaries?: StaffSalaryComputation[];
   staffSalaryAccessScope?: 'full' | 'self' | 'none';
   salaryAuditLogs?: SalaryModificationAuditRecord[];
-  // Digital Gate Pass & Digital Visitors Register
+  // Digital Gate Pass, Digital Visitors Register & SMS Alert Logs
   gatePasses?: GatePassRecord[];
   visitorLogs?: VisitorLogRecord[];
+  smsAlertLogs?: import('../types').SmsAlertLogEntry[];
   // School Control Room & Smart Academic Calendar
   controlRoom?: import('./controlRoomCalendar').ControlRoomWorkspaceBundle;
   academicCalendar?: import('./controlRoomCalendar').AcademicCalendarState;
@@ -202,6 +203,7 @@ export interface WorkspaceData {
 
 export type WorkspaceTab =
   | 'feature_allotment'
+  | 'user_management'
   | 'flagship_products'
   | 'study_iq_admin'
   | 'counselling_hub_admin'

@@ -1,7 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { BlogArticle, UserAccount } from './types';
 import type { WorkspaceData } from './types/workspace';
-import { apiRequest } from './utils/api';
+import {
+  apiRequest,
+  attemptSilentSessionRefresh,
+  isAuthTerminationError,
+  registerAuthRefreshListener,
+} from './utils/api';
 import { PublicPortal } from './components/PublicPortal';
 import { SchoolMicrositePage } from './components/public/SchoolMicrositePage';
 import { UnifiedLoginModal, type PublicDemoAccount } from './components/UnifiedLoginModal';
@@ -219,17 +224,117 @@ export default function App() {
       const ws = await apiRequest<WorkspaceData>('/api/workspace', {}, activeToken || undefined);
       setWorkspaceData(ws);
       setActiveUser(ws.user);
-    } catch {
-      setToken(null);
-      setHasCookieSession(false);
-      setActiveUser(null);
-      setWorkspaceData(null);
+      setHasCookieSession(true);
+    } catch (err) {
+      // Only log the user out on a genuine 401/account-deactivated auth failure — NEVER on transient network drops!
+      if (isAuthTerminationError(err)) {
+        setToken(null);
+        setHasCookieSession(false);
+        setActiveUser(null);
+        setWorkspaceData(null);
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Your session expired or was revoked. Please sign in again.',
+        );
+      } else {
+        setError(
+          err instanceof Error
+            ? `Temporary connection issue: ${err.message} (Your session is still active — click Retry.)`
+            : 'Temporary network interruption. Your session is still active — please retry.',
+        );
+      }
     } finally {
       setLoadingWorkspace(false);
     }
   }, []);
 
-  // Restore existing HttpOnly cookie session on page refresh without touching localStorage/sessionStorage
+  // Multi-tab auth sync + automatic silent refresh listener (prevents conflicting tabs & unexpected teacher logouts)
+  useEffect(() => {
+    registerAuthRefreshListener((refreshed, errMsg) => {
+      if (refreshed?.token) {
+        setToken(refreshed.token);
+        setHasCookieSession(true);
+      } else if (errMsg && /deactivated|suspended|revoked|expired/i.test(errMsg)) {
+        setToken(null);
+        setHasCookieSession(false);
+        setActiveUser(null);
+        setWorkspaceData(null);
+        setError(errMsg);
+      }
+    });
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel('rai_plus_auth_sync');
+        bc.onmessage = (ev) => {
+          const msg = ev.data as { type?: string } | null;
+          if (msg?.type === 'LOGOUT') {
+            setToken(null);
+            setHasCookieSession(false);
+            setActiveUser(null);
+            setWorkspaceData(null);
+          } else if (msg?.type === 'LOGIN') {
+            void attemptSilentSessionRefresh().then((r) => {
+              if (r?.token) {
+                setToken(r.token);
+                setHasCookieSession(true);
+                void loadWorkspace(r.token);
+              }
+            });
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    const onStorageSync = (ev: StorageEvent) => {
+      if (ev.key === 'rai_plus_auth_event' && ev.newValue) {
+        if (ev.newValue.startsWith('LOGOUT:')) {
+          setToken(null);
+          setHasCookieSession(false);
+          setActiveUser(null);
+          setWorkspaceData(null);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+
+    return () => {
+      registerAuthRefreshListener(null);
+      bc?.close();
+      window.removeEventListener('storage', onStorageSync);
+    };
+  }, [loadWorkspace]);
+
+  // Proactive background session refresh (every 15 min + on tab return) so teachers stay logged in seamlessly
+  useEffect(() => {
+    if (!token && !hasCookieSession) return;
+    let lastRefreshAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        lastRefreshAt = Date.now();
+        void attemptSilentSessionRefresh();
+      }
+    }, 15 * 60 * 1000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt > 10 * 60 * 1000) {
+        lastRefreshAt = Date.now();
+        void attemptSilentSessionRefresh();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [token, hasCookieSession]);
+
+  // Restore existing HttpOnly cookie session on page refresh / browser reopen (with automatic refresh fallback)
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -243,7 +348,6 @@ export default function App() {
         if (!cancelled && me?.user?.id) {
           setHasCookieSession(true);
           setActiveUser(me.user);
-          // Strictly isolate standalone SSB, Career, Independent Student & Counselling accounts from School ERP /api/workspace
           if (
             !isStandaloneSsbRole(me.user.role) &&
             !isStandaloneCareerRole(me.user.role) &&
@@ -306,6 +410,16 @@ export default function App() {
     setWorkspaceData(null);
     setPasswordModalOpen(false);
     setIsFirstLoginPasswordPrompt(false);
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const bc = new BroadcastChannel('rai_plus_auth_sync');
+        bc.postMessage({ type: 'LOGOUT' });
+        bc.close();
+      }
+      localStorage.setItem('rai_plus_auth_event', `LOGOUT:${Date.now()}`);
+    } catch {
+      // ignore storage restrictions
+    }
     if (typeof window !== 'undefined' && window.location.hash.startsWith('#/app/')) {
       window.history.replaceState(null, '', window.location.pathname);
     }

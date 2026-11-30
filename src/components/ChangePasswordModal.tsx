@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
 import type { UserAccount } from '../types';
 import { apiRequest } from '../utils/api';
-import { getDefaultDesignationPassword } from '../utils/defaultPasswordPolicy';
 import { AnimatedModalShell, AnimatedSuccessCheck } from './motion/RaiMotionSystem';
 
 interface ChangePasswordModalProps {
@@ -22,8 +21,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
   isFirstLoginPrompt = false,
   onPasswordChanged,
 }) => {
-  const defaultHint = getDefaultDesignationPassword(user);
-  const [currentPassword, setCurrentPassword] = useState(isFirstLoginPrompt ? defaultHint : '');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
@@ -133,9 +131,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               </p>
               {isFirstLoginPrompt && (
                 <p className="text-[11px] text-amber-900">
-                  You signed in using the default designation password (
-                  <code className="font-mono font-bold">{defaultHint}</code>). Set your own personal
-                  password now, or skip and change it later from the top bar.
+                  For your security, please set a new personal password now using the temporary password provided by your administrator.
                 </p>
               )}
             </div>
@@ -153,14 +149,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <label className="block space-y-1">
                 <span className="font-bold text-slate-700">
-                  {isFirstLoginPrompt ? 'Current Default Password' : 'Current Password'}
+                  {isFirstLoginPrompt ? 'Current / Temporary Password' : 'Current Password'}
                 </span>
                 <input
                   type={showPasswords ? 'text' : 'password'}
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder={isFirstLoginPrompt ? defaultHint : 'Enter current password'}
+                  placeholder={isFirstLoginPrompt ? 'Enter temporary password' : 'Enter current password'}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-[#142B46] focus:outline-none"
                 />
               </label>

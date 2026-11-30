@@ -21,6 +21,7 @@ import { ensureStudyIqInitialized } from './studyIqRoutes.ts';
 import { ensureCounsellingAndHubInitialized } from './counsellingAndHubRoutes.ts';
 import { ensurePaymentConfigInitialized } from './paymentRoutes.ts';
 import { ensureWisdomVidyapeethGroupSeeded } from './wisdomGroupSeed.ts';
+import { ensureDemoSchoolsPopulated } from './demoSchoolsDataSeed.ts';
 import { ensureAuthCollections } from './authSessionStore.ts';
 
 const PRIMARY_DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -32,7 +33,7 @@ function getDbFilePath(dir = activeDataDir): string {
   return path.join(dir, DB_FILENAME);
 }
 
-const CURRENT_DB_SCHEMA_VERSION = 20261138;
+const CURRENT_DB_SCHEMA_VERSION = 20261140;
 
 type PersistedDatabaseState = DatabaseState & {
   _schemaVersion?: number;
@@ -959,18 +960,10 @@ function applyDatabaseMigrations(parsed: PersistedDatabaseState): boolean {
       if (ensureWisdomVidyapeethGroupSeeded(parsed)) {
         migrated = true;
       }
-      ensureAuthCollections(parsed);
-      // Backfill default username and Active accountStatus for existing users cleanly
-      for (const u of parsed.users || []) {
-        if (!u.accountStatus) {
-          u.accountStatus = 'Active';
-          migrated = true;
-        }
-        if (!u.username && u.email) {
-          u.username = u.email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '.');
-          migrated = true;
-        }
+      if (ensureDemoSchoolsPopulated(parsed)) {
+        migrated = true;
       }
+      ensureAuthCollections(parsed);
 
       const thinkingMigrationReport = runThinkingAssessmentMigrations(parsed);
       if (thinkingMigrationReport.mutated) {
@@ -1009,6 +1002,7 @@ export function getDb(): DatabaseState {
     _visSalaryExpenseVersion: VIS_SALARY_EXPENSE_VERSION,
   };
   ensureWisdomVidyapeethGroupSeeded(cachedDb);
+  ensureDemoSchoolsPopulated(cachedDb);
   ensureAuthCollections(cachedDb);
   saveDb(cachedDb);
   return cachedDb;
@@ -1171,6 +1165,7 @@ export function resetDb(): DatabaseState {
     _visSalaryExpenseVersion: VIS_SALARY_EXPENSE_VERSION,
   };
   ensureWisdomVidyapeethGroupSeeded(cachedDb);
+  ensureDemoSchoolsPopulated(cachedDb);
   ensureAuthCollections(cachedDb);
   saveDb(cachedDb);
   return cachedDb;

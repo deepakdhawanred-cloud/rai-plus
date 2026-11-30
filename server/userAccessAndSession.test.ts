@@ -9,6 +9,7 @@ import {
   WISDOM_SCHOOL_IDS,
   ensureWisdomVidyapeethGroupSeeded,
 } from './wisdomGroupSeed.ts';
+import { ensureDemoSchoolsPopulated } from './demoSchoolsDataSeed.ts';
 import {
   countActiveSessionsForUser,
   findActiveSessionByAccessToken,
@@ -256,4 +257,83 @@ test('Supabase migration 20261130_user_access_and_sessions.sql defines tables an
   assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'));
   assert.ok(sql.includes('rai_login_history_tenant_isolation'));
   assert.ok(sql.includes('rai_sms_alerts_tenant_isolation'));
+});
+
+test('All demo schools have >= 50 students, globally unique usernames, verified logins, and zero 1st-login default password leaks', () => {
+  const db = createInitialDatabase();
+  ensureWisdomVidyapeethGroupSeeded(db);
+  const firstRun = ensureDemoSchoolsPopulated(db);
+  assert.equal(firstRun, true, 'First demo population run should seed students and credentials');
+  assert.equal(ensureDemoSchoolsPopulated(db), false, 'Second demo population run must be idempotent');
+
+  // 1. Every demo school must have at least 50 students with fee ledgers and attendance records
+  const demoSchoolIds = [
+    'school-svm-kk',
+    'school-dpa-knl',
+    WISDOM_SCHOOL_IDS.shiv,
+    WISDOM_SCHOOL_IDS.academy,
+    WISDOM_SCHOOL_IDS.xyz,
+  ];
+  for (const sid of demoSchoolIds) {
+    const stuCount = db.students.filter((s) => s.schoolId === sid).length;
+    const feeCount = db.feeAccounts.filter((f) => f.schoolId === sid).length;
+    const attCount = db.attendance.filter((a) => a.schoolId === sid).length;
+    assert.ok(stuCount >= 50, `School ${sid} must have >= 50 students (got ${stuCount})`);
+    assert.ok(feeCount >= 50, `School ${sid} must have >= 50 fee accounts (got ${feeCount})`);
+    assert.ok(attCount >= 50, `School ${sid} must have >= 50 attendance records (got ${attCount})`);
+  }
+
+  // 2. Zero duplicate usernames across the entire user directory
+  const seenUsernames = new Set<string>();
+  for (const u of db.users) {
+    assert.ok(u.username && u.username.trim().length > 0, `User ${u.email} must have a username`);
+    const key = u.username.trim().toLowerCase();
+    assert.equal(seenUsernames.has(key), false, `Duplicate username detected: ${key}`);
+    seenUsernames.add(key);
+  }
+
+  // 3. Key demo school credentials verify cleanly with salted scrypt hashes
+  const expectedCreds: Array<[string, string]> = [
+    ['svm.admin', 'SvmAdmin@2026'],
+    ['svm.principal', 'SvmPrincipal@2026'],
+    ['svm.teacher', 'SvmTeacher@2026'],
+    ['svm.accounts', 'SvmFees@2026'],
+    ['svm.parent', 'SvmParent@2026'],
+    ['svm.student', 'SvmStudent@2026'],
+    ['dpa.principal', 'DpaPrincipal@2026'],
+    ['dpa.admin', 'DpaAdmin@2026'],
+    ['dpa.teacher', 'DpaTeacher@2026'],
+    ['dpa.accounts', 'DpaFees@2026'],
+    ['dpa.parent', 'DpaParent@2026'],
+    ['dpa.student', 'DpaStudent@2026'],
+    ['wisdom.director', 'Wisdom@2026'],
+    ['shiv.principal', 'Shiv@2026'],
+    ['shiv.teacher', 'ShivTeach@2026'],
+    ['wisdom.head', 'Academy@2026'],
+    ['wisdom.faculty', 'AcadTeach@2026'],
+    ['xyz.principal', 'Xyz@2026'],
+    ['xyz.teacher', 'XyzTeach@2026'],
+    ['shiv.transport', 'Gate@2026'],
+    ['wisdom.accounts', 'Fees@2026'],
+  ];
+  for (const [uname, pass] of expectedCreds) {
+    const user = db.users.find((u) => (u.username || '').toLowerCase() === uname);
+    assert.ok(user, `Demo user ${uname} must exist`);
+    assert.ok(user.passwordHash, `Demo user ${uname} must have passwordHash`);
+    assert.equal(verifyPassword(pass, user.passwordHash), true, `Password must verify for ${uname}`);
+    assert.equal(user.accountStatus, 'Active', `Demo user ${uname} must be Active`);
+  }
+
+  // 4. UI login & change-password modals must NOT reveal 1st-login default passwords
+  const loginModal = fs.readFileSync(
+    path.resolve(process.cwd(), 'src', 'components', 'UnifiedLoginModal.tsx'),
+    'utf-8',
+  );
+  const changePwdModal = fs.readFileSync(
+    path.resolve(process.cwd(), 'src', 'components', 'ChangePasswordModal.tsx'),
+    'utf-8',
+  );
+  assert.equal(loginModal.includes('1st-Login Default Password'), false, 'UnifiedLoginModal must not show 1st-Login Default Password');
+  assert.equal(loginModal.includes('designation + 123'), false, 'UnifiedLoginModal must not reveal designation + 123');
+  assert.equal(changePwdModal.includes('getDefaultDesignationPassword'), false, 'ChangePasswordModal must not leak default designation password');
 });

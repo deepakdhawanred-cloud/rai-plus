@@ -461,9 +461,19 @@ async function startServer() {
   app.use(express.json({ limit: '4mb' }));
 
   const loginRateLimiter = createSlidingWindowRateLimiter({
-    maxRequests: 40,
+    maxRequests: 25,
     windowMs: 5 * 60 * 1000,
-    message: 'Too many sign-in attempts from this network. Please wait a few minutes and try again.',
+    message: 'Too many sign-in attempts for this account. Please wait a few minutes and try again.',
+    keyGenerator: (req) => {
+      const body = req.body as { email?: unknown; userId?: unknown } | undefined;
+      const ident =
+        typeof body?.email === 'string' && body.email.trim()
+          ? body.email.trim().toLowerCase()
+          : typeof body?.userId === 'string' && body.userId.trim()
+            ? body.userId.trim().toLowerCase()
+            : 'anon';
+      return `login:${req.ip || 'unknown'}:${ident}`;
+    },
   });
   const publicFormRateLimiter = createSlidingWindowRateLimiter({
     maxRequests: 25,
@@ -858,11 +868,10 @@ async function startServer() {
       user = db.users.find((u) => u.id === userId);
     } else if (email) {
       const normalizedIdentifier = email.trim().toLowerCase();
-      user = db.users.find(
-        (u) =>
-          u.email.toLowerCase() === normalizedIdentifier ||
-          (u.username && u.username.toLowerCase() === normalizedIdentifier),
-      );
+      // Always prioritize exact email match before username/login ID match to avoid any ambiguity
+      user =
+        db.users.find((u) => u.email.toLowerCase() === normalizedIdentifier) ||
+        db.users.find((u) => Boolean(u.username) && u.username!.toLowerCase() === normalizedIdentifier);
     }
 
     if (!user) {
@@ -909,16 +918,15 @@ async function startServer() {
         const matchesDefault = matchesDefaultDesignationPassword(user, password);
         const matchesBootstrap = Boolean(bootstrapPass && password && password === bootstrapPass);
         if (!password || (!matchesDefault && !matchesBootstrap)) {
-          const hint = getDefaultDesignationPassword(user);
           recordLoginHistoryEvent(db, {
             user,
             eventType: 'login_failed',
             req,
-            detail: 'Invalid default designation password attempt.',
+            detail: 'Invalid password attempt.',
           });
           saveDb(db);
           res.status(401).json({
-            error: `Invalid password. For first login, enter your designation default password (e.g., ${hint}).`,
+            error: 'Invalid login ID/email or password. Please check your credentials or contact your administrator.',
           });
           return;
         }
@@ -1082,7 +1090,7 @@ async function startServer() {
       const matchesBootstrap = Boolean(bootstrapPass && currentPassword === bootstrapPass);
       if (!matchesDefault && !matchesBootstrap) {
         res.status(401).json({
-          error: `Current default password is incorrect (expected ${getDefaultDesignationPassword(targetUser)}).`,
+          error: 'Current password is incorrect. Please check and try again.',
         });
         return;
       }

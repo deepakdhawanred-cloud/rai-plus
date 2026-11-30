@@ -103,11 +103,8 @@ export function extractSessionToken(req: Request): string | undefined {
 }
 
 function isSecureRequest(req: Request): boolean {
-  return (
-    req.secure ||
-    req.headers['x-forwarded-proto'] === 'https' ||
-    process.env.NODE_ENV === 'production'
-  );
+  const fwdProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return Boolean(req.secure || fwdProto.split(',').some((p) => p.trim() === 'https'));
 }
 
 export function setSessionCookie(res: Response, token: string, req: Request): void {

@@ -24,11 +24,8 @@ export function hashSessionSecret(rawToken: string): string {
 }
 
 function isSecureRequest(req: Request): boolean {
-  return (
-    req.secure ||
-    req.headers['x-forwarded-proto'] === 'https' ||
-    process.env.NODE_ENV === 'production'
-  );
+  const fwdProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return Boolean(req.secure || fwdProto.split(',').some((p) => p.trim() === 'https'));
 }
 
 export function setRefreshCookie(res: Response, refreshToken: string, req: Request): void {

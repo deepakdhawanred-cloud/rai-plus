@@ -1,5 +1,13 @@
 import type { Express, NextFunction, Request, Response } from 'express';
-import type { StudentRecord, TimetableSlot, UserAccount, UserRole } from '../src/types';
+import type {
+  ContentEditIssueType,
+  ContentEditQueryRecord,
+  ContentEditQueryStatus,
+  StudentRecord,
+  TimetableSlot,
+  UserAccount,
+  UserRole,
+} from '../src/types';
 import type { DatabaseState } from './seedData.ts';
 import { getDb, saveDb } from './store.ts';
 import { teacherMatchesSlot } from '../src/utils/academicOperationsEngine.ts';
@@ -697,5 +705,192 @@ export function registerLearningPortalRoutes(app: Express, deps: RouteDeps): voi
       }
     }
     res.json({ names });
+  });
+
+  // ---------------- TEACHER CONTENT EDIT QUERIES ----------------
+  const QUERY_ALLOWED_ROLES: UserRole[] = [
+    'teacher',
+    'coordinator',
+    'principal',
+    'school_admin',
+    'super_admin',
+  ];
+  const QUERY_REVIEWER_ROLES: UserRole[] = [
+    'coordinator',
+    'principal',
+    'school_admin',
+    'super_admin',
+  ];
+  const VALID_ISSUE_TYPES = new Set<ContentEditIssueType>([
+    'Typo / Spelling Error',
+    'Factual / Formula Correction',
+    'Diagram / Visual Update',
+    'Missing Content / Question',
+    'Hindi / Translation Fix',
+    'Broken Animation / Layout',
+    'Other',
+  ]);
+  const VALID_STATUSES = new Set<ContentEditQueryStatus>([
+    'Open',
+    'In Review',
+    'Resolved',
+    'Dismissed',
+  ]);
+
+  app.get('/api/learning-portal/content-queries', requireAuth, (req: AuthedRequest, res: Response) => {
+    const user = req.user!;
+    if (!QUERY_ALLOWED_ROLES.includes(user.role)) {
+      res.status(403).json({ error: 'Only teachers and academic staff can view content edit queries.' });
+      return;
+    }
+    const db = getDb();
+    if (!Array.isArray(db.contentEditQueries)) db.contentEditQueries = [];
+    const schoolId = req.activeSchoolId || user.schoolId || null;
+
+    let rows = db.contentEditQueries;
+    if (user.role === 'super_admin') {
+      // Super Admin sees all queries across schools (or filtered by activeSchoolId if selected)
+      if (schoolId) {
+        rows = rows.filter((q) => q.schoolId === schoolId || q.schoolId === null);
+      }
+    } else if (QUERY_REVIEWER_ROLES.includes(user.role)) {
+      const allowedSchools = Array.isArray(user.authorizedSchoolIds) && user.authorizedSchoolIds.length > 0
+        ? new Set(user.authorizedSchoolIds)
+        : new Set(schoolId ? [schoolId] : []);
+      rows = rows.filter((q) => q.schoolId && allowedSchools.has(q.schoolId));
+    } else {
+      // Teachers see their own raised queries in their school
+      rows = rows.filter((q) => q.raisedByUserId === user.id);
+    }
+
+    res.json({
+      queries: [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      canReview: QUERY_REVIEWER_ROLES.includes(user.role),
+    });
+  });
+
+  app.post('/api/learning-portal/content-queries', requireAuth, (req: AuthedRequest, res: Response) => {
+    const user = req.user!;
+    if (!QUERY_ALLOWED_ROLES.includes(user.role)) {
+      res.status(403).json({ error: 'Only teachers and academic staff can raise content edit queries.' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    const chapterTitle = typeof body.chapterTitle === 'string' ? body.chapterTitle.trim() : '';
+    if (!description || description.length < 5) {
+      res.status(400).json({ error: 'Please describe what needs to be edited (at least 5 characters).' });
+      return;
+    }
+    if (!chapterTitle) {
+      res.status(400).json({ error: 'Chapter or page title is required.' });
+      return;
+    }
+
+    const issueType: ContentEditIssueType = VALID_ISSUE_TYPES.has(body.issueType as ContentEditIssueType)
+      ? (body.issueType as ContentEditIssueType)
+      : 'Other';
+    const priority: 'Normal' | 'High' | 'Urgent' =
+      body.priority === 'High' || body.priority === 'Urgent' ? body.priority : 'Normal';
+    const validSurfaces = new Set([
+      'Lesson & Visuals',
+      'Animated Storyboard',
+      'Study Games + Lab',
+      'Class 10 Revision Hub',
+      'Hub Directory',
+    ]);
+    const pageSurface = validSurfaces.has(String(body.pageSurface || ''))
+      ? (body.pageSurface as ContentEditQueryRecord['pageSurface'])
+      : 'Lesson & Visuals';
+
+    const nowIso = new Date().toISOString();
+    const schoolId = req.activeSchoolId || user.schoolId || null;
+    const record: ContentEditQueryRecord = {
+      id: `ceq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      schoolId,
+      raisedByUserId: user.id,
+      raisedByName: user.name,
+      raisedByRole: user.role,
+      classLevel: typeof body.classLevel === 'string' && body.classLevel.trim() ? body.classLevel.trim().slice(0, 32) : 'All',
+      subject: typeof body.subject === 'string' && body.subject.trim() ? body.subject.trim().slice(0, 64) : 'General',
+      chapterId: typeof body.chapterId === 'string' && body.chapterId.trim() ? body.chapterId.trim().slice(0, 64) : undefined,
+      chapterTitle: chapterTitle.slice(0, 160),
+      pageSurface,
+      pageReference:
+        typeof body.pageReference === 'string' && body.pageReference.trim()
+          ? body.pageReference.trim().slice(0, 160)
+          : `${pageSurface} · ${chapterTitle.slice(0, 80)}`,
+      issueType,
+      priority,
+      description: description.slice(0, 2000),
+      suggestedEdit:
+        typeof body.suggestedEdit === 'string' && body.suggestedEdit.trim()
+          ? body.suggestedEdit.trim().slice(0, 2000)
+          : undefined,
+      status: 'Open',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const db = getDb();
+    if (!Array.isArray(db.contentEditQueries)) db.contentEditQueries = [];
+    db.contentEditQueries.unshift(record);
+
+    deps.appendAuditLog({
+      schoolId,
+      actor: user,
+      action: 'CONTENT_EDIT_QUERY_RAISED',
+      entityType: 'ContentEditQuery',
+      entityId: record.id,
+      detail: `Raised ${record.priority} content edit query on Class ${record.classLevel} ${record.subject} · ${record.chapterTitle} (${record.issueType})`,
+    });
+
+    saveDb(undefined, { schoolId });
+    res.status(201).json({ query: record });
+  });
+
+  app.patch('/api/learning-portal/content-queries/:id', requireAuth, (req: AuthedRequest, res: Response) => {
+    const user = req.user!;
+    if (!QUERY_REVIEWER_ROLES.includes(user.role)) {
+      res.status(403).json({ error: 'Only Principal, Coordinator, School Admin, or Super Admin can update query status.' });
+      return;
+    }
+    const db = getDb();
+    if (!Array.isArray(db.contentEditQueries)) db.contentEditQueries = [];
+    const target = db.contentEditQueries.find((q) => q.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Content edit query not found.' });
+      return;
+    }
+    const schoolId = req.activeSchoolId || user.schoolId || null;
+    if (user.role !== 'super_admin' && target.schoolId && schoolId && target.schoolId !== schoolId) {
+      const allowedSchools = Array.isArray(user.authorizedSchoolIds) ? user.authorizedSchoolIds : [];
+      if (!allowedSchools.includes(target.schoolId)) {
+        res.status(403).json({ error: 'Cannot update content edit queries from another school.' });
+        return;
+      }
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (typeof body.status === 'string' && VALID_STATUSES.has(body.status as ContentEditQueryStatus)) {
+      target.status = body.status as ContentEditQueryStatus;
+    }
+    if (typeof body.resolutionNote === 'string') {
+      target.resolutionNote = body.resolutionNote.trim().slice(0, 1000) || undefined;
+    }
+    target.resolvedByName = user.name;
+    target.updatedAt = new Date().toISOString();
+
+    deps.appendAuditLog({
+      schoolId: target.schoolId,
+      actor: user,
+      action: 'CONTENT_EDIT_QUERY_UPDATED',
+      entityType: 'ContentEditQuery',
+      entityId: target.id,
+      detail: `Marked content edit query ${target.id} as ${target.status}`,
+    });
+
+    saveDb(undefined, { schoolId: target.schoolId });
+    res.json({ query: target });
   });
 }

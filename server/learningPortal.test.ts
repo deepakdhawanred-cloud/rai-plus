@@ -82,6 +82,18 @@ test('Learning Portal & Quick Revise Lab static asset bundle integrity: 233 chap
       assert.ok(fs.existsSync(path.join(sbDir, rel)), `Storyboard file ${rel} must exist`);
     }
   }
+
+  // Verify Unified Master Chapter Catalog merges lessons + storyboards in one place
+  const unifiedPath = path.join(portalDir, 'unified-catalog.json');
+  assert.ok(fs.existsSync(unifiedPath), 'public/learning-portal/unified-catalog.json must exist');
+  const unified = JSON.parse(fs.readFileSync(unifiedPath, 'utf-8')) as {
+    totalChapters: number;
+    totalLessons: number;
+    totalStoryboards: number;
+  };
+  assert.ok(unified.totalChapters >= 270, `Expected >= 270 unified chapters, got ${unified.totalChapters}`);
+  assert.ok(unified.totalLessons >= 233, `Expected >= 233 lessons, got ${unified.totalLessons}`);
+  assert.equal(unified.totalStoryboards, 48, 'All 48 animated storyboards must be linked in unified-catalog.json');
 });
 
 test('Learning Portal role mapping and path validation enforce strict boundaries', () => {

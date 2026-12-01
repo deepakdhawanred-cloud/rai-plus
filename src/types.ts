@@ -147,6 +147,40 @@ export interface SmsAlertLogEntry {
   sentAt: string;
 }
 
+export type ContentEditIssueType =
+  | 'Typo / Spelling Error'
+  | 'Factual / Formula Correction'
+  | 'Diagram / Visual Update'
+  | 'Missing Content / Question'
+  | 'Hindi / Translation Fix'
+  | 'Broken Animation / Layout'
+  | 'Other';
+
+export type ContentEditQueryStatus = 'Open' | 'In Review' | 'Resolved' | 'Dismissed';
+
+export interface ContentEditQueryRecord {
+  id: string;
+  schoolId: string | null;
+  raisedByUserId: string;
+  raisedByName: string;
+  raisedByRole: UserRole;
+  classLevel: string;
+  subject: string;
+  chapterId?: string;
+  chapterTitle: string;
+  pageSurface: 'Lesson & Visuals' | 'Animated Storyboard' | 'Study Games + Lab' | 'Class 10 Revision Hub' | 'Hub Directory';
+  pageReference: string;
+  issueType: ContentEditIssueType;
+  priority: 'Normal' | 'High' | 'Urgent';
+  description: string;
+  suggestedEdit?: string;
+  status: ContentEditQueryStatus;
+  resolutionNote?: string;
+  resolvedByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserAccount {
   id: string;
   name: string;

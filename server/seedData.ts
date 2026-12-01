@@ -8,6 +8,7 @@ import type {
   CareerCounsellingRequest,
   CognitiveAssignment,
   CognitiveAttemptRecord,
+  ContentEditQueryRecord,
   DevelopmentEvidence,
   DevelopmentReviewItem,
   DevelopmentalRemedialAssignment,
@@ -185,6 +186,7 @@ import {
 export interface DatabaseState {
   schools: School[];
   users: UserAccount[];
+  contentEditQueries?: ContentEditQueryRecord[];
   planPricingCatalog?: Record<string, SubscriptionPlanPricingOverride>;
   schoolWeights: Record<string, { weights: LearnersWeights; version: string; approvedBy: string }>;
   students: StudentRecord[];

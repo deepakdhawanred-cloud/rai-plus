@@ -222,15 +222,15 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   const isDev = process.env.NODE_ENV !== 'production';
   const cspDirectives = [
     "default-src 'self'",
-    // Vite dev HMR needs inline/eval; production allows Google Maps & self
+    // Vite dev HMR needs inline/eval; Chapter Storyboards unpack self-contained blob: scripts/styles
     isDev
-      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://maps.gstatic.com"
-      : "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com"
+      : "script-src 'self' 'unsafe-inline' blob: https://maps.googleapis.com https://maps.gstatic.com",
+    "style-src 'self' 'unsafe-inline' blob: https://fonts.googleapis.com",
+    "font-src 'self' data: blob: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com https://*.googleusercontent.com",
-    "connect-src 'self' https://maps.googleapis.com https://*.supabase.co https://generativelanguage.googleapis.com ws: wss:",
-    "frame-src 'self' https://drive.google.com https://docs.google.com",
+    "connect-src 'self' blob: https://maps.googleapis.com https://*.supabase.co https://generativelanguage.googleapis.com ws: wss:",
+    "frame-src 'self' blob: https://drive.google.com https://docs.google.com",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",

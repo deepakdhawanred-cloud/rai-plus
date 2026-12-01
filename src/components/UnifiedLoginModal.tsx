@@ -9,6 +9,7 @@ export interface PublicDemoAccount {
   id: string;
   name: string;
   email: string;
+  username?: string;
   role: UserRole;
   schoolId: string | null;
   designation: string;
@@ -84,7 +85,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [schoolFilter, setSchoolFilter] = useState<string>('school-vis-jjr');
+  const [schoolFilter, setSchoolFilter] = useState<string>('all');
   const [activeCategory, setActiveCategory] = useState<RoleCategoryTab>('leadership');
   const [searchQuery, setSearchQuery] = useState('');
   const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentIds());
@@ -119,7 +120,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
       if (!tabConfig.roles.includes(acc.role)) return false;
       if (schoolFilter !== 'all' && acc.schoolId && acc.schoolId !== schoolFilter) return false;
       if (q) {
-        const hay = `${acc.name} ${acc.designation} ${acc.subjectSpecialty || ''} ${acc.classTeacherOf || ''} ${acc.email}`.toLowerCase();
+        const hay = `${acc.name} ${acc.designation} ${acc.subjectSpecialty || ''} ${acc.classTeacherOf || ''} ${acc.email} ${acc.username || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -301,17 +302,6 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
               <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setSchoolFilter('school-vis-jjr')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
-                    schoolFilter === 'school-vis-jjr'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Virat International School (VIS)
-                </button>
-                <button
-                  type="button"
                   onClick={() => setSchoolFilter('all')}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
                     schoolFilter === 'all'
@@ -321,6 +311,20 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                 >
                   All Schools
                 </button>
+                {schools.map((sch) => (
+                  <button
+                    key={sch.id}
+                    type="button"
+                    onClick={() => setSchoolFilter(sch.id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      schoolFilter === sch.id
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {sch.name.length > 26 ? `${sch.name.slice(0, 24)}…` : sch.name}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -400,6 +404,11 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                   <p className="text-[11px] text-slate-600 line-clamp-1">
                     {acc.subjectSpecialty || acc.designation}
                   </p>
+                  {acc.username && (
+                    <p className="text-[10px] font-mono text-slate-500 truncate">
+                      ID: {acc.username}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px]">
                     <span className="text-slate-500 truncate">{schoolNameFor(acc.schoolId)}</span>
                     <span className="text-xs font-semibold text-blue-900 whitespace-nowrap shrink-0">

@@ -569,6 +569,7 @@ async function startServer() {
             id: u.id,
             name: u.name,
             email: u.email,
+            username: u.username,
             role: u.role,
             schoolId: u.schoolId,
             designation: u.designation,
@@ -868,10 +869,24 @@ async function startServer() {
       user = db.users.find((u) => u.id === userId);
     } else if (email) {
       const normalizedIdentifier = email.trim().toLowerCase();
-      // Always prioritize exact email match before username/login ID match to avoid any ambiguity
+      // Match priority:
+      // 1. Exact email
+      // 2. Exact unique username / login ID
+      // 3. Exact employeeId / studentId
+      // 4. Unambiguous email local-part (e.g., "aarav.mehta", "kavita.sharma", "suresh.mehta")
       user =
         db.users.find((u) => u.email.toLowerCase() === normalizedIdentifier) ||
-        db.users.find((u) => Boolean(u.username) && u.username!.toLowerCase() === normalizedIdentifier);
+        db.users.find((u) => Boolean(u.username) && u.username!.toLowerCase() === normalizedIdentifier) ||
+        db.users.find((u) => Boolean(u.employeeId) && u.employeeId!.toLowerCase() === normalizedIdentifier);
+
+      if (!user && !normalizedIdentifier.includes('@')) {
+        const localPartMatches = db.users.filter(
+          (u) => u.email && u.email.split('@')[0].toLowerCase() === normalizedIdentifier,
+        );
+        if (localPartMatches.length === 1) {
+          user = localPartMatches[0];
+        }
+      }
     }
 
     if (!user) {

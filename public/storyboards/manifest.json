@@ -1,0 +1,476 @@
+{
+  "version": "20261201-storyboards-v1",
+  "generatedAt": "2026-12-01T16:30:53.142Z",
+  "totalAnimatedChapters": 48,
+  "collections": [
+    {
+      "id": "english-11-12",
+      "slug": "english",
+      "title": "Class 11 & 12 English",
+      "subtitle": "Hornbill & Snapshots · Animated Chapter Storyboards",
+      "classRange": "Class 11–12",
+      "language": "English",
+      "accent": "#E11D48",
+      "chapterCount": 16,
+      "chapters": [
+        {
+          "id": "english-ch-01",
+          "number": 1,
+          "title": "The Portrait of a Lady",
+          "fullTitle": "Ch 1 The Portrait of a Lady",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-01.html",
+          "sizeKB": 306
+        },
+        {
+          "id": "english-ch-02",
+          "number": 2,
+          "title": "We’re Not Afraid to Die… if We Can All Be Together",
+          "fullTitle": "Ch 2 We’re Not Afraid to Die… if We Can All Be Together",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-02.html",
+          "sizeKB": 324
+        },
+        {
+          "id": "english-ch-03",
+          "number": 3,
+          "title": "Discovering Tut: The Saga Continues",
+          "fullTitle": "Ch 3 Discovering Tut: The Saga Continues",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-03.html",
+          "sizeKB": 280
+        },
+        {
+          "id": "english-ch-04",
+          "number": 4,
+          "title": "The Ailing Planet: The Green Movement’s Role",
+          "fullTitle": "Ch 4 The Ailing Planet: The Green Movement’s Role",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-04.html",
+          "sizeKB": 300
+        },
+        {
+          "id": "english-ch-05",
+          "number": 5,
+          "title": "The Adventure",
+          "fullTitle": "Ch 5 The Adventure",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-05.html",
+          "sizeKB": 300
+        },
+        {
+          "id": "english-ch-06",
+          "number": 6,
+          "title": "Silk Road",
+          "fullTitle": "Ch 6 Silk Road",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-06.html",
+          "sizeKB": 298
+        },
+        {
+          "id": "english-ch-07",
+          "number": 7,
+          "title": "A Photograph",
+          "fullTitle": "Ch 7 A Photograph",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-07.html",
+          "sizeKB": 297
+        },
+        {
+          "id": "english-ch-08",
+          "number": 8,
+          "title": "The Laburnum Top",
+          "fullTitle": "Ch 8 The Laburnum Top",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-08.html",
+          "sizeKB": 277
+        },
+        {
+          "id": "english-ch-09",
+          "number": 9,
+          "title": "The Voice of the Rain",
+          "fullTitle": "Ch 9 The Voice of the Rain",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-09.html",
+          "sizeKB": 402
+        },
+        {
+          "id": "english-ch-10",
+          "number": 10,
+          "title": "Childhood",
+          "fullTitle": "Ch 10 Childhood",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-10.html",
+          "sizeKB": 283
+        },
+        {
+          "id": "english-ch-11",
+          "number": 11,
+          "title": "Father to Son",
+          "fullTitle": "Ch 11 Father to Son",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-11.html",
+          "sizeKB": 291
+        },
+        {
+          "id": "english-ch-12",
+          "number": 12,
+          "title": "The Summer of the Beautiful White Horse",
+          "fullTitle": "Ch 12 The Summer of the Beautiful White Horse",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-12.html",
+          "sizeKB": 287
+        },
+        {
+          "id": "english-ch-13",
+          "number": 13,
+          "title": "The Address",
+          "fullTitle": "Ch 13 The Address",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-13.html",
+          "sizeKB": 287
+        },
+        {
+          "id": "english-ch-14",
+          "number": 14,
+          "title": "Mother’s Day",
+          "fullTitle": "Ch 14 Mother’s Day",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-14.html",
+          "sizeKB": 294
+        },
+        {
+          "id": "english-ch-15",
+          "number": 15,
+          "title": "Birth",
+          "fullTitle": "Ch 15 Birth",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-15.html",
+          "sizeKB": 286
+        },
+        {
+          "id": "english-ch-16",
+          "number": 16,
+          "title": "The Tale of Melon City",
+          "fullTitle": "Ch 16 The Tale of Melon City",
+          "summary": "Hornbill & Snapshots · Animated Chapter Storyboards",
+          "url": "/storyboards/english/ch-16.html",
+          "sizeKB": 306
+        }
+      ]
+    },
+    {
+      "id": "physics-11-12",
+      "slug": "physics",
+      "title": "Class 11 & 12 Physics",
+      "subtitle": "NCERT Part I & II · Animated Visual Storyboards",
+      "classRange": "Class 11–12",
+      "language": "English",
+      "accent": "#0284C7",
+      "chapterCount": 14,
+      "chapters": [
+        {
+          "id": "physics-ch-01",
+          "number": 1,
+          "title": "Units and Measurement",
+          "fullTitle": "Ch 1 Units and Measurement",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-01.html",
+          "sizeKB": 344
+        },
+        {
+          "id": "physics-ch-02",
+          "number": 2,
+          "title": "Motion in a Straight Line",
+          "fullTitle": "Ch 2 Motion in a Straight Line",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-02.html",
+          "sizeKB": 347
+        },
+        {
+          "id": "physics-ch-03",
+          "number": 3,
+          "title": "Motion in a Plane",
+          "fullTitle": "Ch 3 Motion in a Plane",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-03.html",
+          "sizeKB": 373
+        },
+        {
+          "id": "physics-ch-04",
+          "number": 4,
+          "title": "Laws of Motion",
+          "fullTitle": "Ch 4 Laws of Motion",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-04.html",
+          "sizeKB": 352
+        },
+        {
+          "id": "physics-ch-05",
+          "number": 5,
+          "title": "Work, Energy and Power",
+          "fullTitle": "Ch 5 Work, Energy and Power",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-05.html",
+          "sizeKB": 349
+        },
+        {
+          "id": "physics-ch-06",
+          "number": 6,
+          "title": "System of Particles and Rotational Motion",
+          "fullTitle": "Ch 6 System of Particles and Rotational Motion",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-06.html",
+          "sizeKB": 342
+        },
+        {
+          "id": "physics-ch-07",
+          "number": 7,
+          "title": "Gravitation",
+          "fullTitle": "Ch 7 Gravitation",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-07.html",
+          "sizeKB": 333
+        },
+        {
+          "id": "physics-ch-08",
+          "number": 8,
+          "title": "Mechanical Properties of Solids",
+          "fullTitle": "Ch 8 Mechanical Properties of Solids",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-08.html",
+          "sizeKB": 335
+        },
+        {
+          "id": "physics-ch-09",
+          "number": 9,
+          "title": "Mechanical Properties of Fluids",
+          "fullTitle": "Ch 9 Mechanical Properties of Fluids",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-09.html",
+          "sizeKB": 330
+        },
+        {
+          "id": "physics-ch-10",
+          "number": 10,
+          "title": "Thermal Properties of Matter",
+          "fullTitle": "Ch 10 Thermal Properties of Matter",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-10.html",
+          "sizeKB": 341
+        },
+        {
+          "id": "physics-ch-11",
+          "number": 11,
+          "title": "Thermodynamics",
+          "fullTitle": "Ch 11 Thermodynamics",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-11.html",
+          "sizeKB": 346
+        },
+        {
+          "id": "physics-ch-12",
+          "number": 12,
+          "title": "Kinetic Theory",
+          "fullTitle": "Ch 12 Kinetic Theory",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-12.html",
+          "sizeKB": 334
+        },
+        {
+          "id": "physics-ch-13",
+          "number": 13,
+          "title": "Oscillations",
+          "fullTitle": "Ch 13 Oscillations",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-13.html",
+          "sizeKB": 361
+        },
+        {
+          "id": "physics-ch-14",
+          "number": 14,
+          "title": "Waves",
+          "fullTitle": "Ch 14 Waves",
+          "summary": "NCERT Part I & II · Animated Visual Storyboards",
+          "url": "/storyboards/physics/ch-14.html",
+          "sizeKB": 355
+        }
+      ]
+    },
+    {
+      "id": "hindi-11-12",
+      "slug": "hindi",
+      "title": "कक्षा 11 व 12 हिंदी (आरोह · वितान)",
+      "subtitle": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+      "classRange": "Class 11–12",
+      "language": "Hindi",
+      "accent": "#D97706",
+      "chapterCount": 18,
+      "chapters": [
+        {
+          "id": "hindi-ch-01",
+          "number": 1,
+          "title": "नमक का दारोगा",
+          "fullTitle": "Ch 1 नमक का दारोगा",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-01.html",
+          "sizeKB": 798
+        },
+        {
+          "id": "hindi-ch-02",
+          "number": 2,
+          "title": "मियाँ नसीरुद्दीन",
+          "fullTitle": "Ch 2 मियाँ नसीरुद्दीन",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-02.html",
+          "sizeKB": 791
+        },
+        {
+          "id": "hindi-ch-03",
+          "number": 3,
+          "title": "अपू के साथ ढाई साल",
+          "fullTitle": "Ch 3 अपू के साथ ढाई साल",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-03.html",
+          "sizeKB": 808
+        },
+        {
+          "id": "hindi-ch-04",
+          "number": 4,
+          "title": "विदाई-संभाषण",
+          "fullTitle": "Ch 4 विदाई-संभाषण",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-04.html",
+          "sizeKB": 795
+        },
+        {
+          "id": "hindi-ch-05",
+          "number": 5,
+          "title": "गलता लोहा",
+          "fullTitle": "Ch 5 गलता लोहा",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-05.html",
+          "sizeKB": 795
+        },
+        {
+          "id": "hindi-ch-06",
+          "number": 6,
+          "title": "रजनी",
+          "fullTitle": "Ch 6 रजनी",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-06.html",
+          "sizeKB": 805
+        },
+        {
+          "id": "hindi-ch-07",
+          "number": 7,
+          "title": "जामुन का पेड़",
+          "fullTitle": "Ch 7 जामुन का पेड़",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-07.html",
+          "sizeKB": 797
+        },
+        {
+          "id": "hindi-ch-08",
+          "number": 8,
+          "title": "भारत माता",
+          "fullTitle": "Ch 8 भारत माता",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-08.html",
+          "sizeKB": 926
+        },
+        {
+          "id": "hindi-ch-09",
+          "number": 9,
+          "title": "कबीर – हम तौ एक एक करि जांनां",
+          "fullTitle": "Ch 9 कबीर – हम तौ एक एक करि जांनां",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-09.html",
+          "sizeKB": 794
+        },
+        {
+          "id": "hindi-ch-10",
+          "number": 10,
+          "title": "मीरा – मेरे तो गिरधर गोपाल",
+          "fullTitle": "Ch 10 मीरा – मेरे तो गिरधर गोपाल",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-10.html",
+          "sizeKB": 791
+        },
+        {
+          "id": "hindi-ch-11",
+          "number": 11,
+          "title": "घर की याद",
+          "fullTitle": "Ch 11 घर की याद",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-11.html",
+          "sizeKB": 808
+        },
+        {
+          "id": "hindi-ch-12",
+          "number": 12,
+          "title": "चंपा काले-काले अच्छर नहीं चीन्हती",
+          "fullTitle": "Ch 12 चंपा काले-काले अच्छर नहीं चीन्हती",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-12.html",
+          "sizeKB": 798
+        },
+        {
+          "id": "hindi-ch-13",
+          "number": 13,
+          "title": "दुष्यंत कुमार – गज़ल",
+          "fullTitle": "Ch 13 दुष्यंत कुमार – गज़ल",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-13.html",
+          "sizeKB": 798
+        },
+        {
+          "id": "hindi-ch-14",
+          "number": 14,
+          "title": "अक्क महादेवी – वचन",
+          "fullTitle": "Ch 14 अक्क महादेवी – वचन",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-14.html",
+          "sizeKB": 785
+        },
+        {
+          "id": "hindi-ch-15",
+          "number": 15,
+          "title": "आओ, मिलकर बचाएँ",
+          "fullTitle": "Ch 15 आओ, मिलकर बचाएँ",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-15.html",
+          "sizeKB": 842
+        },
+        {
+          "id": "hindi-ch-16",
+          "number": 16,
+          "title": "भारतीय गायिकाओं में बेजोड़: लता मंगेशकर",
+          "fullTitle": "Ch 16 भारतीय गायिकाओं में बेजोड़: लता मंगेशकर",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-16.html",
+          "sizeKB": 783
+        },
+        {
+          "id": "hindi-ch-17",
+          "number": 17,
+          "title": "राजस्थान की रजत बूँदें",
+          "fullTitle": "Ch 17 राजस्थान की रजत बूँदें",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-17.html",
+          "sizeKB": 791
+        },
+        {
+          "id": "hindi-ch-18",
+          "number": 18,
+          "title": "आलो-आँधारि",
+          "fullTitle": "Ch 18 आलो-आँधारि",
+          "summary": "NCERT आरोह एवं वितान · एनिमेटेड अध्याय स्टोरीबोर्ड",
+          "url": "/storyboards/hindi/ch-18.html",
+          "sizeKB": 804
+        }
+      ]
+    }
+  ],
+  "class10HubPath": "/storyboards/class10-revision-hub.html"
+}

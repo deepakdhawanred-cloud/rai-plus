@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
+  Clapperboard,
   ExternalLink,
   FlaskConical,
   GraduationCap,
@@ -13,8 +14,9 @@ import {
 } from 'lucide-react';
 import type { UserAccount } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
+import { ChapterStoryboardsView } from './ChapterStoryboardsView';
 
-export type LearningHubSurface = 'chapters' | 'quick_revise';
+export type LearningHubSurface = 'chapters' | 'storyboards' | 'quick_revise';
 
 interface LearningPortalModuleProps {
   data?: WorkspaceData;
@@ -184,7 +186,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
                   : 'Rai Plus Class Learning Hub'}
               </h2>
               <span className="hidden xl:inline-flex items-center rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                233 Chapters · 234 Visual Packs · Study Games + Lab
+                233 Chapters · 48 Animated Storyboards · Study Games + Lab
               </span>
               <span
                 data-testid="learning-portal-restriction-badge"
@@ -195,13 +197,15 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
             </div>
             <p className="text-[11px] text-slate-300 truncate">
               {schoolName} · {schoolBoard} {schoolSession} ·{' '}
-              {surface === 'quick_revise'
-                ? quickReviseReady
-                  ? `Quick Revise Games + Concept Lab active${quickReviseStats ? ` (${quickReviseStats.games} games · ${quickReviseStats.chapters} topics)` : ''}`
-                  : 'Loading Study Games + Interactive Concept Lab…'
-                : activeSurfaceReady
-                  ? 'Synced live with Rai Plus (233 Chapters)'
-                  : 'Connecting Class Learning Hub…'}
+              {surface === 'storyboards'
+                ? 'Chapter Storyboards active (48 Animated Class 11–12 Chapters + Class 10 Revision Hub)'
+                : surface === 'quick_revise'
+                  ? quickReviseReady
+                    ? `Quick Revise Games + Concept Lab active${quickReviseStats ? ` (${quickReviseStats.games} games · ${quickReviseStats.chapters} topics)` : ''}`
+                    : 'Loading Study Games + Interactive Concept Lab…'
+                  : activeSurfaceReady
+                    ? 'Synced live with Rai Plus (233 Chapters)'
+                    : 'Connecting Class Learning Hub…'}
             </p>
           </div>
         </div>
@@ -220,6 +224,20 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
           >
             <BookOpenCheck className="h-3.5 w-3.5" />
             Chapters &amp; Visuals
+          </button>
+
+          <button
+            type="button"
+            data-testid="hub-surface-storyboards"
+            onClick={() => setSurface('storyboards')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+              surface === 'storyboards'
+                ? 'bg-violet-600 text-white shadow-xs ring-1 ring-violet-200/70'
+                : 'bg-violet-400/20 border border-violet-300/35 text-violet-100 hover:bg-violet-400/30'
+            }`}
+          >
+            <Clapperboard className="h-3.5 w-3.5" />
+            Chapter Storyboards
           </button>
 
           <button
@@ -346,6 +364,16 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
             title="Rai Plus Class Learning Hub — 233 Interactive Chapters, 234 Visual Packs & 3D Models"
             className="h-full w-full border-0 block"
             allow="fullscreen"
+          />
+        ) : surface === 'storyboards' ? (
+          <ChapterStoryboardsView
+            key={`sb-${schoolKey}-${activeUser.id}-${reloadKey}`}
+            userId={activeUser.id}
+            defaultClassLevel={lockedQuickReviseClass}
+            onOpenClass10Chapter={() => {
+              setSurface('chapters');
+              navigatePortal('#home');
+            }}
           />
         ) : (
           <iframe

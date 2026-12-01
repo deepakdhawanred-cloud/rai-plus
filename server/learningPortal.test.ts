@@ -66,6 +66,22 @@ test('Learning Portal & Quick Revise Lab static asset bundle integrity: 233 chap
   assert.equal(qrDataFiles.length, 18, 'All 18 Quick Revise class & subject data packs must be present');
   const qrHtml = fs.readFileSync(path.join(qrDir, 'index.html'), 'utf-8');
   assert.ok(qrHtml.includes('Quick Revise · Study Games + Lab'), 'Quick Revise index.html must carry full Study Games + Lab title');
+
+  // Verify optimized Chapter Storyboards bundle (48 unpacked animated chapters + Class 10 Revision Hub)
+  const sbDir = path.resolve(process.cwd(), 'public', 'storyboards');
+  assert.ok(fs.existsSync(path.join(sbDir, 'manifest.json')), 'public/storyboards/manifest.json must exist');
+  assert.ok(fs.existsSync(path.join(sbDir, 'class10-revision-hub.html')), 'public/storyboards/class10-revision-hub.html must exist');
+  const sbManifest = JSON.parse(fs.readFileSync(path.join(sbDir, 'manifest.json'), 'utf-8')) as {
+    totalAnimatedChapters: number;
+    collections: Array<{ slug: string; chapters: Array<{ url: string }> }>;
+  };
+  assert.equal(sbManifest.totalAnimatedChapters, 48, 'All 48 animated Class 11-12 storyboards must be indexed');
+  for (const col of sbManifest.collections) {
+    for (const ch of col.chapters) {
+      const rel = ch.url.replace(/^\/storyboards\//, '');
+      assert.ok(fs.existsSync(path.join(sbDir, rel)), `Storyboard file ${rel} must exist`);
+    }
+  }
 });
 
 test('Learning Portal role mapping and path validation enforce strict boundaries', () => {

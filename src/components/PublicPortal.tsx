@@ -14,10 +14,12 @@ import {
   HeartHandshake,
   Layers,
   Lock,
+  Medal,
   Menu,
   MessageCircle,
   ShieldCheck,
   Sparkles,
+  Target,
   TrendingUp,
   UserPlus,
   Users,
@@ -28,6 +30,15 @@ import {
 import type { BlogArticle, UserAccount } from '../types';
 import type { PublicDemoAccount } from './UnifiedLoginModal';
 import { PublicInteractivePreview } from './PublicInteractivePreview';
+import {
+  FloatingWhatsAppDemoButton,
+  PublicPricingAndRoiSection,
+} from './PublicMarketingEnhancements';
+import {
+  CareerIntelligenceLandingPage,
+  DynamicPricingPage,
+  SsbAcademyLandingPage,
+} from './public/FlagshipPublicPages';
 import {
   DemoContactForm,
   PublicSeoPages,
@@ -60,7 +71,7 @@ interface PublicPortalProps {
   }) => void;
 }
 
-type PublicView = 'home' | PublicSeoSlug;
+type PublicView = 'home' | 'ssb_academy' | 'career_intelligence' | 'pricing' | PublicSeoSlug;
 
 const NAV_ITEMS: Array<{
   label: string;
@@ -70,8 +81,8 @@ const NAV_ITEMS: Array<{
 }> = [
   { label: 'Home', path: '/', view: 'home' },
   { label: 'Platform', path: '/platform', view: 'platform' },
-  { label: 'Solutions', path: '/solutions', view: 'solutions' },
-  { label: 'AI Solutions', path: '/ai-solutions', view: 'ai-solutions' },
+  { label: 'Pricing', path: '/pricing', view: 'pricing' },
+  { label: 'SSB Prep', path: '/ssb-academy', view: 'ssb_academy' },
   { label: 'Student Hub', path: '/student-hub', externalPublic: true },
   { label: 'Counselling', path: '/counselling', externalPublic: true },
   { label: 'Study IQ', path: '/study-planner', externalPublic: true },
@@ -83,6 +94,9 @@ function parsePublicViewFromPath(pathname: string): PublicView {
   if (clean === '/platform') return 'platform';
   if (clean === '/solutions') return 'solutions';
   if (clean === '/ai-solutions') return 'ai-solutions';
+  if (clean === '/pricing') return 'pricing';
+  if (clean === '/ssb-academy' || clean === '/products/ssb-academy') return 'ssb_academy';
+  if (clean === '/career-intelligence' || clean === '/products/career-intelligence') return 'career_intelligence';
   if (clean === '/about') return 'about';
   if (clean === '/resources' || clean.startsWith('/resources/')) return 'resources';
   if (clean === '/contact') return 'contact';
@@ -314,6 +328,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   publishedBlogs,
   onOpenLogin,
   onOpenStudyPlanner,
+  onAuthSuccess,
 }) => {
   const [activeView, setActiveView] = useState<PublicView>(() =>
     typeof window === 'undefined' ? 'home' : parsePublicViewFromPath(window.location.pathname),
@@ -431,8 +446,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               <span className="block text-sm font-extrabold tracking-tight text-[#142B46]">
                 The Counsellor AI
               </span>
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Rai Plus Ecosystem
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-blue-900">
+                Education Intelligence Ecosystem
               </span>
             </div>
           </a>
@@ -557,7 +572,27 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
       </header>
 
       <main id="main-content" className="flex-1">
-        {activeView !== 'home' ? (
+        {activeView === 'ssb_academy' ? (
+          <SsbAcademyLandingPage
+            onBackHome={() => navigateInternal('/')}
+            onNavigatePricing={() => navigateInternal('/pricing')}
+            onOpenLogin={() => handleLoginClick('ssb_page')}
+            onRegistered={(payload) => onAuthSuccess?.(payload)}
+          />
+        ) : activeView === 'career_intelligence' ? (
+          <CareerIntelligenceLandingPage
+            onBackHome={() => navigateInternal('/')}
+            onNavigatePricing={() => navigateInternal('/pricing')}
+            onOpenLogin={() => handleLoginClick('career_page')}
+            onRegistered={(payload) => onAuthSuccess?.(payload)}
+          />
+        ) : activeView === 'pricing' ? (
+          <DynamicPricingPage
+            onBackHome={() => navigateInternal('/')}
+            onNavigateSsb={() => navigateInternal('/ssb-academy')}
+            onNavigateCareer={() => navigateInternal('/career-intelligence')}
+          />
+        ) : activeView !== 'home' ? (
           <PublicSeoPages
             slug={activeView}
             publishedBlogs={publishedBlogs}
@@ -613,11 +648,15 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
                     {heroAudience === 'schools' ? (
                       <>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1 text-[11px] font-bold text-blue-950">
+                          <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                          <span>More Than an ERP · Complete Education Intelligence Ecosystem</span>
+                        </div>
                         <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
-                          Save 10+ Teacher Hours Weekly. Recover Fees Faster. Run Every Campus in One System.
+                          More Than an ERP. An Intelligence Ecosystem Built to Transform Your School.
                         </h1>
                         <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                          <strong className="text-slate-900">The Counsellor AI &amp; Rai Plus</strong> replace scattered registers, fee leaks, and guesswork with unified School ERP, live GPS &amp; Gate Safety, and AI Student Intelligence.
+                          Save <strong className="text-slate-900">10+ teacher hours weekly</strong>, accelerate fee recovery by <strong className="text-slate-900">25–40%</strong>, and make <strong className="text-slate-900">3× faster decisions</strong>—while uniting Campus ERP, Cognitive Intelligence, 48 Animated Storyboards, Interactive Labs, SSB Prep &amp; Personal Counselling.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1">
                           <button
@@ -738,8 +777,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                           className="text-left rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 hover:border-[#142B46] hover:bg-white transition-all"
                         >
                           <Wallet className="h-4 w-4 text-[#142B46] mb-1" />
-                          <p className="text-[11px] font-bold text-slate-900">School ERP</p>
-                          <p className="text-[10px] text-slate-500">Fees, GPS &amp; Gate</p>
+                          <p className="text-[11px] font-bold text-slate-900">Intelligence OS</p>
+                          <p className="text-[10px] text-slate-500">ERP · Fees · GPS</p>
                         </button>
                         <button
                           type="button"
@@ -1171,18 +1210,100 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 </div>
 
                 <div className="space-y-8 pt-4">
-                  <div className="max-w-2xl space-y-2">
+                  <div className="max-w-3xl space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                      Interactive Product Experience
+                      Interactive Inside-Portal Experience
                     </p>
                     <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                      Try a live sample of Brain Gym &amp; Chapter Mind Maps right here.
+                      Try Perception Games, Interactive Lab Simulations &amp; Live Chapter Storyboards.
                     </h2>
                   </div>
-                  <PublicInteractivePreview lang="en" onOpenLogin={() => handleLoginClick('interactive-preview')} />
+                  <PublicInteractivePreview
+                    lang="en"
+                    onOpenLogin={() => handleLoginClick('interactive-preview')}
+                    onStartTrial={() => handlePublicProductRoute('/student-hub/register', 'interactive_showcase')}
+                  />
                 </div>
               </div>
             </section>
+
+            {/* SPECIAL HIGHLIGHT — SSB PREP ACADEMY (NDA · CDS · AFCAT · 15 OLQs) */}
+            <section
+              className="mx-auto max-w-7xl px-4 sm:px-6 pt-16 sm:pt-20"
+              data-testid="ssb-prep-highlight-section"
+            >
+              <div className="rounded-3xl border border-[#2A4A70] bg-gradient-to-br from-[#0F243D] via-[#142B46] to-[#1D3E63] p-8 sm:p-10 lg:p-12 text-white shadow-xl">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                  <div className="lg:col-span-7 space-y-4">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 border border-amber-300/35 px-3.5 py-1 text-xs font-bold text-amber-300">
+                      <Medal className="h-3.5 w-3.5" />
+                      <span>Special Flagship Wing · Defence &amp; Officer Readiness</span>
+                    </div>
+                    <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                      Rai Plus SSB Prep Academy — Train All 15 Officer-Like Qualities (OLQs).
+                    </h2>
+                    <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
+                      Purpose-built for <strong className="text-white">NDA, CDS, AFCAT, TES &amp; Sainik/Military School</strong> aspirants. Practise timed psychological batteries, perception tests, and officer-grade responses with structured OLQ feedback.
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                      <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+                        <p className="text-xs font-bold text-amber-300">PPDT</p>
+                        <p className="text-[11px] text-slate-200 mt-0.5">Picture Perception &amp; GD</p>
+                      </div>
+                      <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+                        <p className="text-xs font-bold text-amber-300">TAT · WAT · SRT</p>
+                        <p className="text-[11px] text-slate-200 mt-0.5">Timed Psych Battery</p>
+                      </div>
+                      <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+                        <p className="text-xs font-bold text-amber-300">15 OLQs</p>
+                        <p className="text-[11px] text-slate-200 mt-0.5">4-Factor Assessment</p>
+                      </div>
+                      <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+                        <p className="text-xs font-bold text-amber-300">PIQ &amp; GTO</p>
+                        <p className="text-[11px] text-slate-200 mt-0.5">Interview Readiness</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 flex flex-col gap-3 rounded-2xl bg-white/10 border border-white/15 p-6 backdrop-blur-xs">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                      <Target className="h-4 w-4" />
+                      <span>Includes Live Interactive WAT Response Trial</span>
+                    </div>
+                    <p className="text-xs text-slate-200 leading-relaxed">
+                      Experience our live Word Association Test (WAT) analyser right on the SSB Academy page, or pair SSB Prep with Study IQ NDA schedules and 1-on-1 Personal Counselling.
+                    </p>
+                    <div className="flex flex-wrap gap-2.5 pt-2">
+                      <button
+                        type="button"
+                        data-testid="explore-ssb-academy-btn"
+                        onClick={() => navigateInternal('/ssb-academy')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-5 py-3 text-xs font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
+                      >
+                        Explore SSB Prep Academy
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigateInternal('/career-intelligence')}
+                        className="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white hover:bg-white/20 min-h-[44px]"
+                      >
+                        Free Career Explorer
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* PRODUCT MODELS & VERSIONS PRICING UI (EXACT PREVIOUS COMMERCIAL TIER DESIGN) */}
+            <PublicPricingAndRoiSection
+              lang="en"
+              onSelectPlan={() => handleBookDemoClick('pricing_tier_select')}
+              onOpenFullPricing={() => navigateInternal('/pricing')}
+              onOpenSsb={() => navigateInternal('/ssb-academy')}
+              onOpenCareer={() => navigateInternal('/career-intelligence')}
+            />
 
             {/* SECTION 8 — TRUST, GOVERNANCE & FINAL CTA + DEMO BOOKING */}
             <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-14">
@@ -1377,6 +1498,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           © {new Date().getFullYear()} The Counsellor AI · Rai Plus Education Intelligence Platform. All rights reserved.
         </div>
       </footer>
+
+      <FloatingWhatsAppDemoButton isHi={false} />
     </div>
   );
 };

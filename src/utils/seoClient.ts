@@ -20,7 +20,7 @@ const ROUTE_META_MAP: Record<string, RouteMetaEntry> = {
     canonicalPath: '/',
   },
   '/platform': {
-    title: 'Rai Plus Platform — School ERP & School Administration Software India | The Counsellor AI',
+    title: 'Rai Plus — More Than an ERP: Complete Education Intelligence Ecosystem | The Counsellor AI',
     description:
       'Explore the Rai Plus School Management Platform: automated attendance, School Fee Management Software, GPS transport monitoring, photo gate pass, digital visitor register, and academic management.',
     canonicalPath: '/platform',

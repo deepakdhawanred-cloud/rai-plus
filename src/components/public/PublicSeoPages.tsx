@@ -256,13 +256,13 @@ export const PublicSeoPages: React.FC<PublicSeoPageProps> = ({
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14 sm:py-20 space-y-14">
         <header className="max-w-3xl space-y-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-            Rai Plus · School Management Platform
+            Rai Plus · More Than a School ERP
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-tight">
-            School ERP &amp; Administration Software Built for Indian Institutions.
+            More Than an ERP — A Complete Education Intelligence Ecosystem.
           </h1>
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
-            Rai Plus by The Counsellor AI unifies school administration, fee governance, transport GPS, academic delivery, and student development in one structured system.
+            Ordinary ERPs stop at fee slips and attendance sheets. Rai Plus by The Counsellor AI unites campus operations, fee recovery, GPS safety, 279 interactive chapters, 48 animated storyboards, cognitive intelligence, SSB readiness, and 1-on-1 counselling in one connected ecosystem.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <button

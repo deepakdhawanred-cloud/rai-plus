@@ -1,371 +1,722 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Brain,
-  CheckCircle2,
-  ChevronDown,
-  Network,
-  RotateCcw,
+  ArrowRight,
+  Clapperboard,
+  ExternalLink,
+  Eye,
+  FlaskConical,
+  RefreshCw,
+  Sparkles,
+  Zap,
 } from 'lucide-react';
-import {
-  PUBLIC_BRAIN_GYM_SAMPLES,
-  PUBLIC_FAQ_ITEMS,
-  PUBLIC_MINDMAP_SAMPLES,
-} from '../utils/publicHomeContent';
 
 export type PublicLang = 'en' | 'hi';
 
 interface PublicInteractivePreviewProps {
   lang: PublicLang;
   onOpenLogin: () => void;
+  onStartTrial?: () => void;
 }
 
+type PreviewTab = 'perception' | 'lab' | 'storyboards';
+
+// ---------------- 1. PERCEPTION GAMES DATA ----------------
+interface StroopRound {
+  word: string;
+  inkColorName: 'Red' | 'Blue' | 'Green' | 'Amber';
+  inkHex: string;
+}
+
+const STROOP_ROUNDS: StroopRound[] = [
+  { word: 'BLUE', inkColorName: 'Red', inkHex: '#DC2626' },
+  { word: 'GREEN', inkColorName: 'Blue', inkHex: '#2563EB' },
+  { word: 'RED', inkColorName: 'Green', inkHex: '#16A34A' },
+  { word: 'AMBER', inkColorName: 'Blue', inkHex: '#2563EB' },
+  { word: 'BLUE', inkColorName: 'Amber', inkHex: '#D97706' },
+];
+
+const STROOP_CHOICES: Array<{ name: StroopRound['inkColorName']; bg: string }> = [
+  { name: 'Red', bg: 'bg-red-600 hover:bg-red-700' },
+  { name: 'Blue', bg: 'bg-blue-600 hover:bg-blue-700' },
+  { name: 'Green', bg: 'bg-emerald-600 hover:bg-emerald-700' },
+  { name: 'Amber', bg: 'bg-amber-500 hover:bg-amber-600' },
+];
+
+interface MatrixPuzzle {
+  title: string;
+  hint: string;
+  gridSize: number;
+  oddIndex: number;
+  baseSymbol: string;
+  oddSymbol: string;
+}
+
+const MATRIX_PUZZLES: MatrixPuzzle[] = [
+  {
+    title: 'Level 1 · Orientation Discrimination',
+    hint: 'Spot the single arrow pointing in a different direction.',
+    gridSize: 9,
+    oddIndex: 5,
+    baseSymbol: '↗',
+    oddSymbol: '↘',
+  },
+  {
+    title: 'Level 2 · Geometric Form Perception',
+    hint: 'Spot the single shape that breaks the visual matrix.',
+    gridSize: 12,
+    oddIndex: 9,
+    baseSymbol: '◈',
+    oddSymbol: '◇',
+  },
+  {
+    title: 'Level 3 · High-Speed Symbol Scan',
+    hint: 'Find the one inverted symbol in the 4×4 grid.',
+    gridSize: 16,
+    oddIndex: 11,
+    baseSymbol: '◩',
+    oddSymbol: '◪',
+  },
+];
+
+// ---------------- 3. LIVE STORYBOARD PREVIEWS ----------------
+const FEATURED_STORYBOARDS = [
+  {
+    id: 'phy-01',
+    subject: 'Class 11 Physics',
+    chapter: 'Ch 1 · Units & Measurement',
+    url: '/storyboards/physics/ch-01.html',
+    accent: '#0284C7',
+  },
+  {
+    id: 'phy-11',
+    subject: 'Class 11 Physics',
+    chapter: 'Ch 11 · Thermodynamics',
+    url: '/storyboards/physics/ch-11.html',
+    accent: '#0369A1',
+  },
+  {
+    id: 'eng-01',
+    subject: 'Class 11–12 English',
+    chapter: 'Ch 1 · The Portrait of a Lady',
+    url: '/storyboards/english/ch-01.html',
+    accent: '#E11D48',
+  },
+  {
+    id: 'hin-01',
+    subject: 'कक्षा 11–12 हिंदी',
+    chapter: 'Ch 1 · नमक का दारोगा',
+    url: '/storyboards/hindi/ch-01.html',
+    accent: '#D97706',
+  },
+];
+
 export const PublicInteractivePreview: React.FC<PublicInteractivePreviewProps> = ({
-  lang,
   onOpenLogin,
+  onStartTrial,
 }) => {
-  const isHi = lang === 'hi';
-  const [mode, setMode] = useState<'brain_gym' | 'mindmap'>('brain_gym');
+  const [activeTab, setActiveTab] = useState<PreviewTab>('perception');
 
-  // Brain Gym mini-sample state
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  // Perception Game 1: Stroop Focus
+  const [perceptionGame, setPerceptionGame] = useState<'stroop' | 'matrix'>('stroop');
+  const [stroopIndex, setStroopIndex] = useState(0);
+  const [stroopCorrect, setStroopCorrect] = useState(0);
+  const [stroopStartMs, setStroopStartMs] = useState<number>(() => Date.now());
+  const [stroopReactionList, setStroopReactionList] = useState<number[]>([]);
+  const [stroopDone, setStroopDone] = useState(false);
 
-  // Mind Map mini-sample state
-  const [topicId, setTopicId] = useState<string>(PUBLIC_MINDMAP_SAMPLES[0].id);
-  const [activeBranchId, setActiveBranchId] = useState<string>(
-    PUBLIC_MINDMAP_SAMPLES[0].branches[0].id,
-  );
+  // Perception Game 2: Visual Matrix
+  const [matrixLevel, setMatrixLevel] = useState(0);
+  const [matrixStatus, setMatrixStatus] = useState<'playing' | 'wrong' | 'cleared'>('playing');
 
-  const activeTopic =
-    PUBLIC_MINDMAP_SAMPLES.find((t) => t.id === topicId) || PUBLIC_MINDMAP_SAMPLES[0];
-  const activeBranch =
-    activeTopic.branches.find((b) => b.id === activeBranchId) || activeTopic.branches[0];
+  // Lab Simulation State
+  const [labMode, setLabMode] = useState<'circuit' | 'soroban'>('circuit');
+  const [voltage, setVoltage] = useState(12);
+  const [resistance, setResistance] = useState(6);
+  const [sorobanRods, setSorobanRods] = useState<Array<{ heaven: boolean; earth: number }>>([
+    { heaven: false, earth: 0 }, // Thousands
+    { heaven: false, earth: 2 }, // Hundreds
+    { heaven: true, earth: 1 }, // Tens (60)
+    { heaven: false, earth: 4 }, // Units (4) -> 264
+  ]);
 
-  const answeredCount = Object.keys(answers).length;
-  const correctCount = PUBLIC_BRAIN_GYM_SAMPLES.filter(
-    (q) => answers[q.id] === q.correctIndex,
-  ).length;
+  // Storyboard Preview State
+  const [selectedStoryboard, setSelectedStoryboard] = useState(FEATURED_STORYBOARDS[0]);
 
-  function handleSelectTopic(nextId: string) {
-    setTopicId(nextId);
-    const nextTopic = PUBLIC_MINDMAP_SAMPLES.find((t) => t.id === nextId);
-    if (nextTopic && nextTopic.branches[0]) {
-      setActiveBranchId(nextTopic.branches[0].id);
+  const currentAmps = useMemo(() => +(voltage / resistance).toFixed(2), [voltage, resistance]);
+  const powerWatts = useMemo(() => +(voltage * currentAmps).toFixed(1), [voltage, currentAmps]);
+  const bulbGlow = Math.min(1, powerWatts / 48);
+
+  const sorobanValue = useMemo(() => {
+    const multipliers = [1000, 100, 10, 1];
+    return sorobanRods.reduce(
+      (sum, rod, idx) => sum + ((rod.heaven ? 5 : 0) + rod.earth) * multipliers[idx],
+      0,
+    );
+  }, [sorobanRods]);
+
+  function handleStroopPick(choice: StroopRound['inkColorName']) {
+    if (stroopDone) return;
+    const round = STROOP_ROUNDS[stroopIndex];
+    const elapsed = Math.max(150, Math.min(5000, Date.now() - stroopStartMs));
+    const nextReactions = [...stroopReactionList, elapsed];
+    setStroopReactionList(nextReactions);
+    if (choice === round.inkColorName) {
+      setStroopCorrect((c) => c + 1);
+    }
+    if (stroopIndex + 1 >= STROOP_ROUNDS.length) {
+      setStroopDone(true);
+    } else {
+      setStroopIndex((i) => i + 1);
+      setStroopStartMs(Date.now());
     }
   }
 
+  function resetStroop() {
+    setStroopIndex(0);
+    setStroopCorrect(0);
+    setStroopReactionList([]);
+    setStroopDone(false);
+    setStroopStartMs(Date.now());
+  }
+
+  function handleMatrixClick(idx: number) {
+    const puzzle = MATRIX_PUZZLES[matrixLevel];
+    if (idx === puzzle.oddIndex) {
+      if (matrixLevel + 1 >= MATRIX_PUZZLES.length) {
+        setMatrixStatus('cleared');
+      } else {
+        setMatrixLevel((l) => l + 1);
+        setMatrixStatus('playing');
+      }
+    } else {
+      setMatrixStatus('wrong');
+    }
+  }
+
+  function resetMatrix() {
+    setMatrixLevel(0);
+    setMatrixStatus('playing');
+  }
+
+  function toggleHeaven(rodIdx: number) {
+    setSorobanRods((prev) =>
+      prev.map((r, i) => (i === rodIdx ? { ...r, heaven: !r.heaven } : r)),
+    );
+  }
+
+  function setEarthCount(rodIdx: number, count: number) {
+    setSorobanRods((prev) =>
+      prev.map((r, i) => (i === rodIdx ? { ...r, earth: r.earth === count ? count - 1 : count } : r)),
+    );
+  }
+
+  const avgReactionMs =
+    stroopReactionList.length > 0
+      ? Math.round(stroopReactionList.reduce((a, b) => a + b, 0) / stroopReactionList.length)
+      : 0;
+
   return (
-    <section
-      id="section-sample"
-      data-testid="public-interactive-sample"
-      className="mx-auto max-w-7xl px-4 sm:px-6 py-12 space-y-6"
+    <div
+      className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+      data-testid="public-interactive-showcase"
     >
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-semibold text-amber-800">
-            {isHi ? 'बिना लॉगिन के 30-सेकंड सैंपल आज़माएँ' : 'Zero-Login Interactive Sample · Try in 30 Seconds'}
+      {/* Clean 3-Tab Top Bar */}
+      <div className="border-b border-slate-200 bg-[#142B46] px-4 sm:px-6 py-4 text-white flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+            Live Inside-Portal Experience
           </p>
-          <h2
-            className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
-            style={{ textWrap: 'balance' }}
-          >
-            {isHi
-              ? 'बच्चों के ब्रेन जिम और चैप्टर माइंडमैप का लाइव अनुभव देखें।'
-              : 'Experience Daily Brain Gym and Chapter Mind Maps right here.'}
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            {isHi
-              ? 'लॉगिन करने से पहले 3 त्वरित प्रश्न हल करें या एनसीईआरटी/एचबीएसई चैप्टर माइंडमैप के मुख्य बिंदु देखें।'
-              : 'Try three quick reasoning questions or inspect an interactive NCERT/HBSE chapter mind map before opening a full school role portal.'}
-          </p>
+          <h3 className="text-base sm:text-lg font-bold mt-0.5">
+            Try Perception Games, Interactive Lab Simulations &amp; Animated Storyboards
+          </h3>
         </div>
 
         <div
+          className="flex flex-wrap gap-1.5 rounded-xl bg-white/10 p-1 border border-white/15"
           role="tablist"
-          aria-label="Interactive product sample mode"
-          className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1 self-start lg:self-auto shrink-0"
+          aria-label="Interactive product showcase"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={mode === 'brain_gym'}
-            onClick={() => setMode('brain_gym')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              mode === 'brain_gym'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+            aria-selected={activeTab === 'perception'}
+            data-testid="showcase-tab-perception"
+            onClick={() => setActiveTab('perception')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              activeTab === 'perception'
+                ? 'bg-amber-400 text-slate-950 shadow-xs'
+                : 'text-slate-200 hover:text-white'
             }`}
           >
-            <Brain className="h-3.5 w-3.5" />
-            {isHi ? '3-प्रश्न ब्रेन जिम' : '3-Question Brain Gym'}
+            <Eye className="h-3.5 w-3.5" />
+            Perception Games
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={mode === 'mindmap'}
-            onClick={() => setMode('mindmap')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              mode === 'mindmap'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+            aria-selected={activeTab === 'lab'}
+            data-testid="showcase-tab-lab"
+            onClick={() => setActiveTab('lab')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              activeTab === 'lab'
+                ? 'bg-emerald-400 text-slate-950 shadow-xs'
+                : 'text-slate-200 hover:text-white'
             }`}
           >
-            <Network className="h-3.5 w-3.5" />
-            {isHi ? 'चैप्टर माइंडमैप सैंपल' : 'Chapter Mind Map'}
+            <FlaskConical className="h-3.5 w-3.5" />
+            Interactive Lab Sims
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'storyboards'}
+            data-testid="showcase-tab-storyboards"
+            onClick={() => setActiveTab('storyboards')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              activeTab === 'storyboards'
+                ? 'bg-violet-400 text-slate-950 shadow-xs'
+                : 'text-slate-200 hover:text-white'
+            }`}
+          >
+            <Clapperboard className="h-3.5 w-3.5" />
+            Live Storyboards
           </button>
         </div>
       </div>
 
-      {mode === 'brain_gym' ? (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-3.5 text-xs">
-            <div className="flex items-center gap-3 tabular-nums">
-              <span className="font-semibold text-slate-900">
-                Sample Score: {correctCount} / {PUBLIC_BRAIN_GYM_SAMPLES.length}
-              </span>
-              <span className="text-slate-400">·</span>
-              <span className="text-slate-600">
-                {answeredCount === PUBLIC_BRAIN_GYM_SAMPLES.length
-                  ? 'All 3 sample prompts completed'
-                  : `${PUBLIC_BRAIN_GYM_SAMPLES.length - answeredCount} remaining`}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              {answeredCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setAnswers({})}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
-                </button>
-              )}
+      {/* TAB 1: PERCEPTION & COGNITIVE GAMES */}
+      {activeTab === 'perception' && (
+        <div className="p-5 sm:p-8 space-y-6" data-testid="showcase-panel-perception">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
               <button
                 type="button"
-                onClick={onOpenLogin}
-                className="text-xs font-semibold text-blue-900 hover:underline whitespace-nowrap"
+                onClick={() => setPerceptionGame('stroop')}
+                className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  perceptionGame === 'stroop'
+                    ? 'bg-[#142B46] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                Open Full 6-Domain VCIP →
+                1. Stroop Perceptual Focus
+              </button>
+              <button
+                type="button"
+                onClick={() => setPerceptionGame('matrix')}
+                className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  perceptionGame === 'matrix'
+                    ? 'bg-[#142B46] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                2. Visual Matrix Perception
               </button>
             </div>
+            <span className="text-xs text-slate-500">
+              From inside Rai Plus VCIP Cognitive &amp; Perception Suite (6 Domains)
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            {PUBLIC_BRAIN_GYM_SAMPLES.map((item, idx) => {
-              const picked = answers[item.id];
-              const isAnswered = typeof picked === 'number';
-              const isCorrect = picked === item.correctIndex;
-              return (
-                <div key={item.id} className="p-6 flex flex-col justify-between gap-4">
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-mono font-semibold text-blue-900">
-                      0{idx + 1}. {item.domain}
-                    </p>
-                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
-                      {item.prompt}
+          {perceptionGame === 'stroop' ? (
+            <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 sm:p-8 text-center space-y-6">
+              {!stroopDone ? (
+                <>
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-blue-100 px-3 py-0.5 text-[11px] font-bold text-blue-900">
+                      Round {stroopIndex + 1} of {STROOP_ROUNDS.length}
+                    </span>
+                    <p className="text-sm font-semibold text-slate-700">
+                      Tap the <strong>INK COLOR</strong> of the word below — ignore what the word spells!
                     </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      {item.options.map((opt, optIdx) => {
-                        const selected = picked === optIdx;
-                        const showRight = isAnswered && optIdx === item.correctIndex;
-                        const showWrong = selected && !isCorrect;
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => setAnswers((prev) => ({ ...prev, [item.id]: optIdx }))}
-                            className={`rounded-lg border px-3 py-2 text-xs font-semibold text-left transition-colors ${
-                              showRight
-                                ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                                : showWrong
-                                  ? 'border-rose-500 bg-rose-50 text-rose-900'
-                                  : selected
-                                    ? 'border-blue-900 bg-blue-50 text-blue-900'
-                                    : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="py-4">
+                    <span
+                      className="font-display text-5xl sm:text-6xl font-black tracking-wider select-none"
+                      style={{ color: STROOP_ROUNDS[stroopIndex].inkHex }}
+                    >
+                      {STROOP_ROUNDS[stroopIndex].word}
+                    </span>
+                  </div>
 
-                    {isAnswered && (
-                      <p
-                        className={`text-xs leading-relaxed pt-1 flex items-start gap-1.5 ${
-                          isCorrect ? 'text-emerald-800' : 'text-slate-700'
-                        }`}
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {STROOP_CHOICES.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => handleStroopPick(c.name)}
+                        className={`rounded-xl px-6 py-3 text-sm font-bold text-white shadow-xs transition-transform active:scale-95 min-w-[100px] min-h-[44px] ${c.bg}`}
                       >
-                        <CheckCircle2
-                          className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
-                            isCorrect ? 'text-emerald-600' : 'text-blue-900'
-                          }`}
-                        />
-                        <span>{item.explanation}</span>
-                      </p>
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4 py-2">
+                  <Sparkles className="h-8 w-8 text-amber-500 mx-auto" />
+                  <h4 className="text-xl font-bold text-slate-900">
+                    Perceptual Focus Score: {stroopCorrect} / {STROOP_ROUNDS.length}
+                  </h4>
+                  <p className="text-sm text-slate-600">
+                    Average perceptual response time: <strong className="text-slate-900">{avgReactionMs} ms</strong>. Inside Rai Plus, students build selective attention &amp; visual processing speed over 3 tracked cycles.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={resetStroop}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Play Again
+                    </button>
+                    {onStartTrial && (
+                      <button
+                        type="button"
+                        onClick={onStartTrial}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
+                      >
+                        Unlock Full Cognitive Suite (7-Day Trial)
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
                     )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {PUBLIC_MINDMAP_SAMPLES.map((topic) => (
-                <button
-                  key={topic.id}
-                  type="button"
-                  onClick={() => handleSelectTopic(topic.id)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    topic.id === activeTopic.id
-                      ? 'bg-blue-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {topic.classLabel} · {topic.title}
-                </button>
-              ))}
+              )}
             </div>
-            <span className="text-xs text-slate-500">{activeTopic.subject}</span>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 sm:p-8 text-center space-y-5">
+              {matrixStatus === 'cleared' ? (
+                <div className="space-y-4 py-2">
+                  <Sparkles className="h-8 w-8 text-emerald-600 mx-auto" />
+                  <h4 className="text-xl font-bold text-slate-900">
+                    All 3 Visual Perception Levels Cleared!
+                  </h4>
+                  <p className="text-sm text-slate-600">
+                    Visual discrimination and spatial scanning are core pillars of our VCIP Cognitive &amp; SSB PPDT training.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetMatrix}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Replay Visual Matrix
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-violet-100 px-3 py-0.5 text-[11px] font-bold text-violet-900">
+                      {MATRIX_PUZZLES[matrixLevel].title}
+                    </span>
+                    <p className="text-sm font-medium text-slate-700">
+                      {MATRIX_PUZZLES[matrixLevel].hint}
+                    </p>
+                    {matrixStatus === 'wrong' && (
+                      <p className="text-xs font-semibold text-rose-600">
+                        Not that tile — scan carefully and tap the odd one out!
+                      </p>
+                    )}
+                  </div>
+                  <div
+                    className={`mx-auto grid gap-2.5 max-w-xs ${
+                      MATRIX_PUZZLES[matrixLevel].gridSize === 9
+                        ? 'grid-cols-3'
+                        : 'grid-cols-4'
+                    }`}
+                  >
+                    {Array.from({ length: MATRIX_PUZZLES[matrixLevel].gridSize }).map((_, idx) => {
+                      const isOdd = idx === MATRIX_PUZZLES[matrixLevel].oddIndex;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleMatrixClick(idx)}
+                          className="flex h-14 items-center justify-center rounded-xl border border-slate-300 bg-white text-2xl font-bold text-[#142B46] hover:border-[#142B46] hover:bg-blue-50 transition-colors"
+                        >
+                          {isOdd
+                            ? MATRIX_PUZZLES[matrixLevel].oddSymbol
+                            : MATRIX_PUZZLES[matrixLevel].baseSymbol}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: INTERACTIVE LAB SIMULATIONS (OHM'S LAW CIRCUIT + VIRTUAL SOROBAN ABACUS) */}
+      {activeTab === 'lab' && (
+        <div className="p-5 sm:p-8 space-y-6" data-testid="showcase-panel-lab">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setLabMode('circuit')}
+                className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  labMode === 'circuit'
+                    ? 'bg-[#142B46] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                1. Physics · Ohm’s Law Circuit Lab
+              </button>
+              <button
+                type="button"
+                onClick={() => setLabMode('soroban')}
+                className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  labMode === 'soroban'
+                    ? 'bg-[#142B46] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                2. Maths · Virtual Soroban Abacus
+              </button>
+            </div>
+            <span className="text-xs text-slate-500">
+              11 Interactive Science &amp; Maths Simulation Labs inside Class Learning Hub
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            <div className="lg:col-span-5 p-6 space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-amber-800">Central Chapter Concept</p>
-                <h3 className="mt-1 font-display text-lg font-bold text-slate-900">
-                  {activeTopic.title}
-                </h3>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                  {activeTopic.coreIdea}
-                </p>
+          {labMode === 'circuit' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6">
+              <div className="lg:col-span-6 space-y-5">
+                <div>
+                  <h4 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-amber-500" />
+                    Interactive Ohm’s Law Simulator (V = I × R)
+                  </h4>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Slide Voltage and Resistance to observe real-time current (Amperes) and bulb power brightness (Watts).
+                  </p>
+                </div>
+
+                <label className="block space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-slate-700">Battery Voltage (V)</span>
+                    <span className="font-mono text-blue-900">{voltage} V</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={24}
+                    step={2}
+                    value={voltage}
+                    onChange={(e) => setVoltage(Number(e.target.value))}
+                    className="w-full accent-[#142B46] cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-slate-700">Load Resistance (R)</span>
+                    <span className="font-mono text-emerald-800">{resistance} Ω</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={20}
+                    step={2}
+                    value={resistance}
+                    onChange={(e) => setResistance(Number(e.target.value))}
+                    className="w-full accent-emerald-600 cursor-pointer"
+                  />
+                </label>
+
+                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 text-center">
+                    <p className="text-[10px] font-semibold text-slate-500">Current (I = V/R)</p>
+                    <p className="font-mono text-lg font-extrabold text-blue-900">{currentAmps} A</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 text-center">
+                    <p className="text-[10px] font-semibold text-slate-500">Power (P = V·I)</p>
+                    <p className="font-mono text-lg font-extrabold text-amber-600">{powerWatts} W</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 text-center">
+                    <p className="text-[10px] font-semibold text-slate-500">Bulb Output</p>
+                    <p className="font-mono text-lg font-extrabold text-emerald-700">
+                      {Math.round(bulbGlow * 100)}%
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="space-y-1.5 pt-2">
-                <p className="text-xs font-semibold text-slate-500">Select a concept node:</p>
-                {activeTopic.branches.map((branch) => {
-                  const active = branch.id === activeBranch.id;
+
+              <div className="lg:col-span-6 flex items-center justify-center">
+                <svg viewBox="0 0 320 200" className="w-full max-w-sm rounded-xl border border-slate-200 bg-[#0F172A] p-3">
+                  {/* Circuit wire loop */}
+                  <rect x="44" y="42" width="232" height="116" rx="16" fill="none" stroke="#38BDF8" strokeWidth="4" />
+                  {/* Battery on left */}
+                  <rect x="26" y="74" width="36" height="52" rx="6" fill="#1E293B" stroke="#94A3B8" strokeWidth="2" />
+                  <text x="44" y="104" textAnchor="middle" fill="#FDE047" fontSize="12" fontWeight="bold">
+                    {voltage}V
+                  </text>
+                  {/* Resistor on bottom */}
+                  <rect x="115" y="144" width="90" height="28" rx="6" fill="#065F46" stroke="#34D399" strokeWidth="2" />
+                  <text x="160" y="162" textAnchor="middle" fill="#ECFDF5" fontSize="12" fontWeight="bold">
+                    R = {resistance}Ω
+                  </text>
+                  {/* Glowing Bulb on top */}
+                  <circle
+                    cx="160"
+                    cy="42"
+                    r={22 + bulbGlow * 14}
+                    fill="#FACC15"
+                    opacity={0.15 + bulbGlow * 0.45}
+                  />
+                  <circle cx="160" cy="42" r="18" fill="#FEF08A" stroke="#CA8A04" strokeWidth="2.5" />
+                  <text x="160" y="46" textAnchor="middle" fill="#713F12" fontSize="11" fontWeight="bold">
+                    {powerWatts}W
+                  </text>
+                  {/* Ammeter on right */}
+                  <circle cx="276" cy="100" r="22" fill="#1E293B" stroke="#60A5FA" strokeWidth="2.5" />
+                  <text x="276" y="104" textAnchor="middle" fill="#E0F2FE" fontSize="11" fontWeight="bold">
+                    {currentAmps}A
+                  </text>
+                </svg>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-base font-bold text-slate-900">
+                    Virtual Soroban Abacus (Tap Heaven = 5 &amp; Earth = 1 Beads)
+                  </h4>
+                  <p className="text-xs text-slate-600">
+                    Used inside our Interactive Learning Lab to build mental calculation speed.
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#142B46] px-4 py-2 text-white font-mono text-xl font-extrabold">
+                  Value: {sorobanValue.toLocaleString()}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-3 max-w-md mx-auto">
+                {['1000s', '100s', '10s', '1s'].map((label, rodIdx) => {
+                  const rod = sorobanRods[rodIdx];
                   return (
-                    <button
-                      key={branch.id}
-                      type="button"
-                      onClick={() => setActiveBranchId(branch.id)}
-                      className={`w-full rounded-lg border px-3.5 py-2.5 text-left text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-blue-900 bg-blue-50/70 text-blue-950'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
+                    <div
+                      key={label}
+                      className="rounded-xl border border-amber-300 bg-amber-50/70 p-3 flex flex-col items-center gap-2"
                     >
-                      {branch.heading}
-                    </button>
+                      <span className="text-[10px] font-bold text-amber-900">{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleHeaven(rodIdx)}
+                        className={`h-7 w-12 rounded-full border-2 text-[10px] font-bold transition-all ${
+                          rod.heaven
+                            ? 'bg-amber-600 border-amber-800 text-white translate-y-1.5'
+                            : 'bg-white border-amber-400 text-amber-900'
+                        }`}
+                      >
+                        5
+                      </button>
+                      <div className="h-1 w-full rounded bg-amber-900/70 my-0.5" />
+                      <div className="space-y-1.5">
+                        {[1, 2, 3, 4].map((beadNum) => {
+                          const active = rod.earth >= beadNum;
+                          return (
+                            <button
+                              key={beadNum}
+                              type="button"
+                              onClick={() => setEarthCount(rodIdx, beadNum)}
+                              className={`block h-6 w-12 rounded-full border-2 text-[10px] font-bold transition-all ${
+                                active
+                                  ? 'bg-[#142B46] border-[#0F172A] text-white -translate-y-0.5'
+                                  : 'bg-white border-slate-300 text-slate-600'
+                              }`}
+                            >
+                              1
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             </div>
+          )}
+        </div>
+      )}
 
-            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6 bg-slate-50/40">
-              <div className="space-y-3">
-                <p className="text-xs font-mono font-semibold text-blue-900">
-                  {activeTopic.classLabel} · Active Node Detail
-                </p>
-                <h4 className="font-display text-xl font-bold text-slate-900">
-                  {activeBranch.heading}
-                </h4>
-                <p className="text-sm text-slate-700 leading-relaxed">{activeBranch.keyPoint}</p>
-                <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 font-mono text-xs text-slate-800">
-                  {activeBranch.formulaOrExample}
-                </div>
-              </div>
+      {/* TAB 3: LIVE ANIMATED CHAPTER STORYBOARDS PREVIEW */}
+      {activeTab === 'storyboards' && (
+        <div className="p-5 sm:p-6 space-y-4" data-testid="showcase-panel-storyboards">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {FEATURED_STORYBOARDS.map((sb) => {
+                const active = selectedStoryboard.id === sb.id;
+                return (
+                  <button
+                    key={sb.id}
+                    type="button"
+                    onClick={() => setSelectedStoryboard(sb)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                      active
+                        ? 'text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                    style={active ? { backgroundColor: sb.accent } : undefined}
+                  >
+                    {sb.subject} · {sb.chapter}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs">
-                <span className="text-slate-600">
-                  Full portal includes mind maps, flowcharts, and revision packs across Classes 1–12.
-                </span>
+            <div className="flex items-center gap-2">
+              <a
+                href={selectedStoryboard.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Fullscreen
+              </a>
+              {onStartTrial && (
                 <button
                   type="button"
-                  onClick={onOpenLogin}
-                  className="font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0"
+                  onClick={onStartTrial}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
                 >
-                  Browse Full Resource Library →
+                  Unlock All 48 Storyboards
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-              </div>
+              )}
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 overflow-hidden bg-[#faf9f5] h-[460px]">
+            <iframe
+              key={selectedStoryboard.id}
+              src={selectedStoryboard.url}
+              title={selectedStoryboard.chapter}
+              className="w-full h-full border-0 block"
+              loading="lazy"
+            />
           </div>
         </div>
       )}
-    </section>
-  );
-};
 
-interface PublicFaqAccordionProps {
-  lang: PublicLang;
-}
-
-export const PublicFaqAccordion: React.FC<PublicFaqAccordionProps> = ({ lang }) => {
-  const isHi = lang === 'hi';
-  const [openId, setOpenId] = useState<string>(PUBLIC_FAQ_ITEMS[0].id);
-
-  return (
-    <section
-      id="section-faq"
-      data-testid="public-faq-section"
-      className="bg-white border-t border-slate-200 py-12"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-4 space-y-3">
-          <p className="text-xs font-semibold text-blue-900">
-            {isHi ? 'प्रिंसिपल और अभिभावकों के प्रमुख प्रश्न' : 'Principal & Parent FAQ'}
-          </p>
-          <h2
-            className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
-            style={{ textWrap: 'balance' }}
-          >
-            {isHi
-              ? 'गोपनीयता, क्लिनिकल सीमाएँ और स्कूल ऑनबोर्डिंग पर स्पष्ट उत्तर।'
-              : 'Clear answers on clinical ethics, data privacy, and school onboarding.'}
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            {isHi
-              ? 'निर्णय लेने से पहले सबसे अधिक पूछे जाने वाले प्रश्न यहाँ सरल भाषा में दिए गए हैं।'
-              : 'Straightforward governance answers covering non-diagnostic screening boundaries, Finance 360° migration, and multi-campus isolation.'}
-          </p>
-        </div>
-
-        <div className="lg:col-span-8 rounded-xl border border-slate-200 divide-y divide-slate-200 overflow-hidden bg-white">
-          {PUBLIC_FAQ_ITEMS.map((item) => {
-            const expanded = openId === item.id;
-            return (
-              <div key={item.id}>
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setOpenId(expanded ? '' : item.id)}
-                  className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-slate-50/70 transition-colors"
-                >
-                  <span className="text-sm font-semibold text-slate-900 leading-snug">
-                    {isHi ? item.questionHi : item.questionEn}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-500 shrink-0 transition-transform ${
-                      expanded ? 'rotate-180 text-blue-900' : ''
-                    }`}
-                  />
-                </button>
-                {expanded && (
-                  <div className="px-5 pb-4 text-sm text-slate-600 leading-relaxed">
-                    {isHi ? item.answerHi : item.answerEn}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      {/* Clean Footer Strip */}
+      <div className="border-t border-slate-100 bg-slate-50/70 px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>
+          All games, simulations &amp; 48 animated storyboards are included inside Rai Plus School ERP &amp; Student Hub.
+        </span>
+        <button
+          type="button"
+          onClick={onOpenLogin}
+          className="font-bold text-[#142B46] hover:underline"
+        >
+          Sign in to Full Portal →
+        </button>
       </div>
-    </section>
+    </div>
   );
 };

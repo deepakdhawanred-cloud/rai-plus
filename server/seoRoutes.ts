@@ -31,7 +31,7 @@ export const PUBLIC_SEO_ROUTES: PublicSeoPageMeta[] = [
   },
   {
     path: '/platform',
-    title: 'Rai Plus Platform — School ERP & School Administration Software India | The Counsellor AI',
+    title: 'Rai Plus — More Than an ERP: Complete Education Intelligence Ecosystem | The Counsellor AI',
     description:
       'Explore the Rai Plus School Management Platform: automated attendance, School Fee Management Software, GPS transport monitoring, photo gate pass, digital visitor register, and academic management.',
     keywords:
@@ -94,6 +94,28 @@ export const PUBLIC_SEO_ROUTES: PublicSeoPageMeta[] = [
     changefreq: 'weekly',
     priority: '0.8',
     breadcrumbName: 'Study Planner',
+  },
+  {
+    path: '/pricing',
+    title: 'Rai Plus Pricing & Product Editions — Foundation, Growth, Intelligence & Infinity | The Counsellor AI',
+    description:
+      'Compare Rai Plus School ERP & Student Intelligence editions (Foundation, Growth, Intelligence, Infinity) with transparent annual school quote estimation.',
+    keywords:
+      'School ERP Pricing India, School Management Software Plans, Rai Plus Pricing, The Counsellor AI Editions',
+    changefreq: 'weekly',
+    priority: '0.9',
+    breadcrumbName: 'Pricing',
+  },
+  {
+    path: '/ssb-academy',
+    title: 'Rai Plus SSB Prep Academy — 15 OLQs, PPDT, TAT, WAT & SRT Training | The Counsellor AI',
+    description:
+      'Structured SSB interview preparation for NDA, CDS, AFCAT & TES aspirants covering 15 Officer-Like Qualities (OLQs), PPDT, TAT, WAT, SRT, and PIQ readiness.',
+    keywords:
+      'SSB Prep Academy India, NDA SSB Preparation, 15 OLQs Training, PPDT TAT WAT SRT Practice, Rai Plus SSB',
+    changefreq: 'weekly',
+    priority: '0.8',
+    breadcrumbName: 'SSB Prep Academy',
   },
   {
     path: '/about',

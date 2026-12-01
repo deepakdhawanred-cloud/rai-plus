@@ -5,18 +5,25 @@ import {
   Brain,
   Building2,
   Bus,
+  Calculator,
+  CalendarCheck2,
   CheckCircle2,
+  Clock,
   Compass,
   GraduationCap,
+  HeartHandshake,
   Layers,
   Lock,
   Menu,
   MessageCircle,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
+  UserPlus,
   Users,
   Wallet,
   X,
+  Zap,
 } from 'lucide-react';
 import type { BlogArticle, UserAccount } from '../types';
 import type { PublicDemoAccount } from './UnifiedLoginModal';
@@ -55,13 +62,19 @@ interface PublicPortalProps {
 
 type PublicView = 'home' | PublicSeoSlug;
 
-const NAV_ITEMS: Array<{ label: string; path: string; view: PublicView }> = [
+const NAV_ITEMS: Array<{
+  label: string;
+  path: string;
+  view?: PublicView;
+  externalPublic?: boolean;
+}> = [
   { label: 'Home', path: '/', view: 'home' },
   { label: 'Platform', path: '/platform', view: 'platform' },
   { label: 'Solutions', path: '/solutions', view: 'solutions' },
   { label: 'AI Solutions', path: '/ai-solutions', view: 'ai-solutions' },
-  { label: 'About Us', path: '/about', view: 'about' },
-  { label: 'Resources', path: '/resources', view: 'resources' },
+  { label: 'Student Hub', path: '/student-hub', externalPublic: true },
+  { label: 'Counselling', path: '/counselling', externalPublic: true },
+  { label: 'Study IQ', path: '/study-planner', externalPublic: true },
   { label: 'Contact', path: '/contact', view: 'contact' },
 ];
 
@@ -78,91 +91,150 @@ function parsePublicViewFromPath(pathname: string): PublicView {
   return 'home';
 }
 
-const VALUE_PILLARS = [
+const IMPACT_HOOKS = [
   {
-    icon: Layers,
-    title: 'Intelligent School Management',
-    description:
-      'Unify attendance, fee ledgers, GPS transport monitoring, digital visitor register, photo gate passes, and staff operations in one structured ERP.',
+    icon: Clock,
+    metric: '10+ Hours Saved',
+    unit: 'per teacher, every week',
+    title: 'Zero Register & Excel Drudgery',
+    before: 'Paper attendance registers, manual diary notes & late-night report card spreadsheets.',
+    after: '30-second one-go batch attendance, 1-tap notebook checks & auto-compiled report cards.',
+    accent: 'text-blue-900 bg-blue-50 border-blue-200',
   },
   {
-    icon: Brain,
-    title: 'Student Intelligence & Development',
-    description:
-      'Track holistic growth beyond marks with 15 Officer-Like Qualities (OLQs), 6-domain VCIP cognitive profiles, and protected developmental counselling.',
+    icon: Wallet,
+    metric: '25–40% Faster',
+    unit: 'on-time fee recovery',
+    title: 'Stop Fee Leakage & Delayed Collections',
+    before: 'Untracked sibling balances, manual receipt books & awkward follow-up phone calls.',
+    after: 'Automated monthly/quarterly ledgers, sibling family accounts & instant parent SMS reminders.',
+    accent: 'text-emerald-900 bg-emerald-50 border-emerald-200',
   },
   {
-    icon: Sparkles,
-    title: 'AI-Powered Educational Solutions',
-    description:
-      'Deliver interactive CBSE & HBSE chapters, animated storyboards, Quick Revision Arena, Concept Labs, and goal-based exam study planners.',
+    icon: TrendingUp,
+    metric: '3× Faster',
+    unit: 'management decisions',
+    title: 'Real-Time Owner & Principal Control Room',
+    before: 'Waiting days for clerk summaries across campuses, classes, fees & attendance.',
+    after: 'Live multi-campus dashboard for fee inflows, absentees, staff workload & syllabus pace.',
+    accent: 'text-amber-900 bg-amber-50 border-amber-200',
+  },
+  {
+    icon: ShieldCheck,
+    metric: '100% Live',
+    unit: 'campus & bus visibility',
+    title: 'Digital Visitor Register, Photo Gate Pass & GPS',
+    before: 'Unverified paper gate slips and anxious parent calls about bus delays.',
+    after: 'Photo gate passes, Morning/Evening bus boarding logs, live GPS & instant parent SMS alerts.',
+    accent: 'text-violet-900 bg-violet-50 border-violet-200',
   },
 ];
 
-const PRODUCT_ECOSYSTEM = [
+const SCHOOL_ECOSYSTEM_CARDS = [
   {
-    id: 'erp',
+    id: 'erp-finance',
     icon: Building2,
-    badge: 'Flagship Platform',
-    name: 'Rai Plus School ERP & Administration',
+    badge: 'School ERP & Finance 360°',
+    name: 'Fees, Attendance, Gate Pass & GPS Transport',
     summary:
-      'Complete campus administration built for Indian K–12 schools and coaching institutes.',
-    benefits: [
-      'Fee Management, sibling billing & salary governance',
-      'Attendance (School In/Out + Morning/Evening Bus) & SMS alerts',
-      'Digital Visitor Register, Photo Gate Pass & Live GPS Transport',
+      'Run K–12 schools, coaching institutes, or multi-campus groups with strict tenant isolation and custom module allotment.',
+    points: [
+      'Monthly/quarterly fee ledgers, sibling billing & salary governance',
+      'Morning/Evening bus boarding + School In/Out RFID/manual attendance',
+      'Digital Visitor Register, Photo Gate Pass & live bus GPS with SMS alerts',
     ],
-    ctaLabel: 'Explore Platform',
-    targetPath: '/platform',
+    cta: 'Explore School ERP',
+    path: '/platform',
     external: false,
   },
   {
     id: 'learning-hub',
     icon: BookOpenCheck,
-    badge: 'Classes 6–12',
-    name: 'Class Learning Hub & Quick Revision Arena',
+    badge: 'Unified Class Learning Hub',
+    name: '279 Chapters, 48 Storyboards & Interactive Lab',
     summary:
-      'Interactive chapter-wise revision, animated storyboards, study games, and concept labs.',
-    benefits: [
-      '279 unified chapters & 48 animated Class 11–12 storyboards',
-      'Class 10 Revision Hub (82 chapters) & Quick Revision Arena',
-      'Available inside School ERP and independently via Student Hub',
+      'All class learning content merged into one studio—giving teachers ready visual lessons and students active recall.',
+    points: [
+      '279 CBSE/HBSE chapters + 48 animated Class 11–12 storyboards + Class 10 Hub (82 ch)',
+      'Quick Revision Arena, 2,422 Study Games, Concept Labs & Virtual Soroban',
+      'Built-in Teacher "Raise Content Query" button to request edits on any page',
     ],
-    ctaLabel: 'Explore Student Hub',
-    targetPath: '/student-hub',
-    external: true,
-  },
-  {
-    id: 'ai-dev',
-    icon: Brain,
-    badge: 'Holistic Growth',
-    name: 'Student Development & AI Analytics',
-    summary:
-      'Longitudinal reasoning, character development, and academic intelligence tools.',
-    benefits: [
-      '15 OLQ tracking & 6-domain VCIP cognitive progression charts',
-      'AI Interactive Learning Lab & Virtual Soroban Abacus',
-      'Role-protected Clinical & Remedial Care records',
-    ],
-    ctaLabel: 'Explore AI Solutions',
-    targetPath: '/ai-solutions',
+    cta: 'Explore AI & Learning Hub',
+    path: '/ai-solutions',
     external: false,
   },
   {
-    id: 'counselling',
-    icon: Compass,
-    badge: '1-on-1 Guidance',
-    name: 'Personal Counselling & Career Guidance',
+    id: 'student-intel',
+    icon: Brain,
+    badge: 'NEP 2020 Student Intelligence',
+    name: 'Student 360°, 15 OLQs & VCIP Cognitive Profiles',
     summary:
-      'Structured personal counselling, N3C developmental guidance, and career clarity.',
-    benefits: [
-      'Book confidential 1-on-1 counselling sessions online',
-      'N3C student & parent guidance frameworks',
-      'Goal-based Smart Study Planner (Study IQ) for board & competitive exams',
+      'Go beyond rote exam percentages with longitudinal cognitive reasoning, character traits, and protected clinical care.',
+    points: [
+      '6-domain VCIP cognitive progression charts & 15 Officer-Like Qualities (OLQs)',
+      'Reading & numeracy screening with targeted remedial tracking',
+      'Role-protected Clinical & Remedial Care records for authorized specialists',
     ],
-    ctaLabel: 'Explore Counselling',
-    targetPath: '/counselling',
-    external: true,
+    cta: 'Explore Student Intelligence',
+    path: '/ai-solutions',
+    external: false,
+  },
+];
+
+const DIRECT_B2C_PRODUCTS = [
+  {
+    id: 'student-hub-trial',
+    icon: UserPlus,
+    badge: '7-Day Free Trial · Direct Access',
+    name: 'Individual Student Registration (Student Hub)',
+    summary:
+      'No school ERP needed. Any Class 6–12 student or independent learner can register directly and start a 7-day free trial in 60 seconds.',
+    highlights: [
+      'Class-locked Learning Hub (Chapters, Animated Storyboards & Visual Packs)',
+      'Quick Revision Arena, Study Games & Interactive Concept Labs',
+      'Daily Brain Gym & longitudinal cognitive skill tracking',
+    ],
+    primaryCta: 'Start 7-Day Free Trial',
+    primaryPath: '/student-hub/register',
+    secondaryCta: 'Explore Student Hub',
+    secondaryPath: '/student-hub',
+    accentBg: 'from-[#142B46] to-[#1E3B5C]',
+  },
+  {
+    id: 'personal-counselling',
+    icon: HeartHandshake,
+    badge: '1-on-1 Confidential Guidance',
+    name: 'Personal Counselling & N3C Clarity',
+    summary:
+      'Structured 1-on-1 personal counselling for students, parents, and young adults—covering exam stress, focus, stream selection, and career roadmaps.',
+    highlights: [
+      'Confidential 1-on-1 booking with verified counsellors',
+      'N3C developmental & parent-child alignment framework',
+      'Actionable career clarity & SSB preparation guidance',
+    ],
+    primaryCta: 'Book 1-on-1 Counselling',
+    primaryPath: '/counselling/book',
+    secondaryCta: 'Explore Counselling',
+    secondaryPath: '/counselling',
+    accentBg: 'from-[#0F4C5C] to-[#1B6B7A]',
+  },
+  {
+    id: 'study-iq',
+    icon: CalendarCheck2,
+    badge: 'Board & Competitive Exams',
+    name: 'Study IQ · Smart Study Planner',
+    summary:
+      'Turn syllabus overwhelm into a daily, achievable exam countdown for CBSE, HBSE, IIT-JEE, NEET & NDA—with live Parent Share Links.',
+    highlights: [
+      'Chapter-by-chapter daily revision schedules & milestone tracking',
+      'Instant Parent Share Code so parents monitor progress without nagging',
+      'Built-in backlog recovery & high-yield exam revision focus',
+    ],
+    primaryCta: 'Launch Study IQ Planner',
+    primaryPath: '/study-planner',
+    secondaryCta: 'View Study Resources',
+    secondaryPath: '/resources',
+    accentBg: 'from-[#4C1D95] to-[#6D28D9]',
   },
 ];
 
@@ -171,44 +243,48 @@ const AUDIENCE_SOLUTIONS = [
     id: 'owners',
     icon: Building2,
     role: 'School Owners & Directors',
-    headline: 'Multi-campus visibility with strict financial & access governance.',
+    hook: '25–40% faster fee recovery & multi-campus clarity',
+    headline: 'Control every campus, fee ledger, and operational metric from one Director view.',
     points: [
-      'Oversee multiple K–12 schools and coaching centres from one Director / COO scope',
-      'Real-time fee collection, pending dues, and campus-level module allotment',
-      'Complete audit trail for user creation, fee receipts, and operational approvals',
+      'Live collection vs. pending dues across K–12 schools and coaching campuses',
+      'Enable only the exact modules each branch wants (e.g., Fees + Gate Pass + Bus GPS)',
+      'Complete audit logs for user creation, fee receipts, and staff payroll',
     ],
   },
   {
     id: 'principals',
     icon: ShieldCheck,
     role: 'Principals & Administrators',
-    headline: 'Run daily campus operations cleanly without spreadsheet silos.',
+    hook: '3× faster daily academic & campus decisions',
+    headline: 'Spot absent students, syllabus gaps, and gate activity in seconds—not days.',
     points: [
-      'Provision teacher, staff, parent, and student accounts with role-based permissions',
-      'Monitor live attendance, visitor logs, photo gate passes, and bus GPS routes',
-      'Approve report cards, track syllabus coverage, and review teacher content queries',
+      'Create and manage teacher, staff, student & parent accounts with strict RBAC',
+      'Monitor digital visitor register, photo gate passes, and morning/evening bus boarding',
+      'Approve report cards and review teacher content edit queries in one click',
     ],
   },
   {
     id: 'teachers',
     icon: GraduationCap,
     role: 'Teachers',
-    headline: 'Spend less time on clerical registers and more time teaching.',
+    hook: 'Save 10+ hours every single week',
+    headline: 'Finish attendance, notebooks, and lesson prep in minutes so you can focus on students.',
     points: [
-      'One-go batch attendance and notebook checking in under a minute',
-      'Teach directly from the unified Class Learning Hub, Storyboards & Interactive Lab',
-      'Raise content edit queries on any chapter or visual right from the teaching screen',
+      '30-second one-go batch attendance and notebook checking',
+      'Teach directly from 279 unified chapters, 48 animated storyboards & Interactive Lab',
+      'Raise content edit queries on any slide or chapter directly from the hub',
     ],
   },
   {
     id: 'families',
     icon: Users,
     role: 'Parents & Students',
-    headline: 'Transparent daily updates and structured self-paced learning.',
+    hook: 'Real-time safety alerts + 7-day free student hub trial',
+    headline: 'Peace of mind for parents and structured, enjoyable daily revision for students.',
     points: [
-      'Instant School In/Out & bus boarding visibility, attendance summary, and fee receipts',
-      'Class-locked Learning Hub, Animated Storyboards, Study Games, and Concept Labs',
-      'Access to Smart Study Planner and Personal Counselling whenever guidance is needed',
+      'Instant School In/Out & Morning/Evening bus boarding SMS updates and fee receipts',
+      'Class-locked Learning Hub, Animated Storyboards, Study Games & Study IQ Planner',
+      'Direct access to 1-on-1 Personal Counselling & career clarity pathways',
     ],
   },
 ];
@@ -216,21 +292,21 @@ const AUDIENCE_SOLUTIONS = [
 const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
-    title: 'Register your institution',
+    title: 'Register your institution (or student trial)',
     description:
-      'Share your school or group requirements and choose the exact modules your campus needs—from ERP essentials to full Student Intelligence.',
+      'Schools choose their exact module bundle (ERP essentials to full AI Intelligence); independent students start a 7-day free trial immediately.',
   },
   {
     step: '02',
-    title: 'Configure your school ecosystem',
+    title: 'Configure your campus ecosystem',
     description:
-      'We set up your isolated school tenant, classes, fee structure, transport routes, and role-based login credentials for staff and families.',
+      'We set up your isolated school tenant, classes, fee structure, GPS bus routes, and secure role-based login IDs in days—not months.',
   },
   {
     step: '03',
-    title: 'Manage, monitor and improve performance',
+    title: 'Save hours, recover fees & elevate results',
     description:
-      'Track daily attendance, fees, gate safety, classroom revision, and longitudinal student growth from one unified platform.',
+      'Teachers reclaim 10+ hours/week, management acts on live data, and students revise faster with storyboards, games & Study IQ.',
   },
 ];
 
@@ -242,8 +318,18 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [activeView, setActiveView] = useState<PublicView>(() =>
     typeof window === 'undefined' ? 'home' : parsePublicViewFromPath(window.location.pathname),
   );
+  const [heroAudience, setHeroAudience] = useState<'schools' | 'students'>('schools');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedAudience, setSelectedAudience] = useState<string>('owners');
+
+  // Interactive School ROI Estimator state
+  const [roiTeachers, setRoiTeachers] = useState<number>(35);
+  const [roiStudents, setRoiStudents] = useState<number>(600);
+
+  const weeklyTeacherHoursSaved = roiTeachers * 10;
+  const yearlyTeacherHoursSaved = weeklyTeacherHoursSaved * 36;
+  // Conservative benchmark: ₹2,500 avg monthly fee, improving on-time recovery on ~18% delayed pool
+  const estimatedMonthlyFeeAcceleratedLakhs = ((roiStudents * 2500 * 0.18) / 100000).toFixed(1);
 
   useEffect(() => {
     initGa4IfConfigured();
@@ -286,6 +372,12 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     }
   }
 
+  function handlePublicProductRoute(path: string, source: string) {
+    trackAnalyticsEvent('explore_rai_plus', { source, target: path });
+    setMobileMenuOpen(false);
+    onOpenStudyPlanner?.(path);
+  }
+
   function handleBookDemoClick(source: string) {
     trackAnalyticsEvent('book_demo_click', { source });
     if (activeView === 'home') {
@@ -310,7 +402,6 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-clip">
-      {/* Skip to main content link for keyboard accessibility */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[#142B46] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
@@ -318,9 +409,9 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         Skip to main content
       </a>
 
-      {/* PHASE 2: Clean 7-Item Navigation Header + Login + Book a Demo */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      {/* CLEAN STICKY HEADER WITH DIRECT PRODUCT ACCESS */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <a
             href="/"
             onClick={(e) => {
@@ -346,9 +437,9 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             </div>
           </a>
 
-          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-0.5">
             {NAV_ITEMS.map((item) => {
-              const isActive = activeView === item.view;
+              const isActive = item.view ? activeView === item.view : false;
               return (
                 <a
                   key={item.path}
@@ -356,11 +447,15 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   aria-current={isActive ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateInternal(item.path);
+                    if (item.externalPublic) {
+                      handlePublicProductRoute(item.path, 'header_nav');
+                    } else {
+                      navigateInternal(item.path);
+                    }
                   }}
-                  className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-slate-100 text-[#142B46] font-semibold'
+                      ? 'bg-slate-100 text-[#142B46]'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
@@ -370,12 +465,12 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             })}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-testid="public-header-login-btn"
               onClick={() => handleLoginClick('header')}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors min-h-[40px]"
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors min-h-[40px]"
             >
               Login
             </button>
@@ -383,14 +478,13 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               type="button"
               data-testid="public-header-demo-btn"
               onClick={() => handleBookDemoClick('header')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E3B5C] transition-colors min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E3B5C] transition-colors min-h-[40px]"
             >
               Book a Demo
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {/* Mobile Menu Button */}
           <div className="flex lg:hidden items-center gap-2">
             <button
               type="button"
@@ -411,14 +505,14 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
         </div>
 
-        {/* Accessible Mobile Navigation Drawer */}
+        {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-1 shadow-lg"
+            className="xl:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-1 shadow-lg"
           >
             {NAV_ITEMS.map((item) => {
-              const isActive = activeView === item.view;
+              const isActive = item.view ? activeView === item.view : false;
               return (
                 <a
                   key={item.path}
@@ -426,7 +520,11 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   aria-current={isActive ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateInternal(item.path);
+                    if (item.externalPublic) {
+                      handlePublicProductRoute(item.path, 'mobile_nav');
+                    } else {
+                      navigateInternal(item.path);
+                    }
                   }}
                   className={`flex items-center rounded-lg px-3 py-2.5 text-sm font-medium min-h-[44px] ${
                     isActive
@@ -441,15 +539,15 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => handleLoginClick('mobile-drawer')}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 min-h-[44px]"
+                onClick={() => handlePublicProductRoute('/student-hub/register', 'mobile_drawer_trial')}
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-950 min-h-[44px]"
               >
-                Login
+                7-Day Free Trial
               </button>
               <button
                 type="button"
                 onClick={() => handleBookDemoClick('mobile-drawer')}
-                className="rounded-xl bg-[#142B46] px-4 py-2.5 text-sm font-semibold text-white min-h-[44px]"
+                className="rounded-xl bg-[#142B46] px-3 py-2.5 text-xs font-semibold text-white min-h-[44px]"
               >
                 Book a Demo
               </button>
@@ -458,7 +556,6 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         )}
       </header>
 
-      {/* MAIN CONTENT */}
       <main id="main-content" className="flex-1">
         {activeView !== 'home' ? (
           <PublicSeoPages
@@ -466,130 +563,211 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             publishedBlogs={publishedBlogs}
             onNavigate={navigateInternal}
             onOpenLogin={() => handleLoginClick(`page-${activeView}`)}
-            onOpenExternalPublic={(p) => {
-              trackAnalyticsEvent('explore_rai_plus', { target: p });
-              onOpenStudyPlanner?.(p);
-            }}
+            onOpenExternalPublic={(p) => handlePublicProductRoute(p, `page-${activeView}`)}
           />
         ) : (
           <>
-            {/* SECTION 1 — HERO SECTION */}
+            {/* SECTION 1 — OUTCOME-DRIVEN DUAL-AUDIENCE HERO */}
             <section
               id="section-home"
-              className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9]"
+              className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white via-[#F8FAFC] to-[#EEF2F6]"
             >
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 lg:py-28">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-20 lg:py-24">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                   <div className="lg:col-span-6 space-y-6">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#142B46] shadow-2xs">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                      <span>The Counsellor AI · Powered by Rai Plus</span>
-                    </div>
-
-                    <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
-                      Intelligence That Transforms Education.
-                    </h1>
-
-                    <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                      An integrated ecosystem of intelligent school management, student development and AI-powered educational solutions.
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {/* Dual-Audience Instant Switcher */}
+                    <div
+                      className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+                      role="tablist"
+                      aria-label="Choose your journey"
+                    >
                       <button
                         type="button"
-                        data-testid="hero-explore-platform-btn"
-                        onClick={() => {
-                          trackAnalyticsEvent('explore_rai_plus', { source: 'hero' });
-                          navigateInternal('/platform');
-                        }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#1E3B5C] shadow-sm transition-colors min-h-[48px]"
+                        role="tab"
+                        aria-selected={heroAudience === 'schools'}
+                        data-testid="hero-switch-schools"
+                        onClick={() => setHeroAudience('schools')}
+                        className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+                          heroAudience === 'schools'
+                            ? 'bg-[#142B46] text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        Explore Platform
-                        <ArrowRight className="h-4 w-4" />
+                        For Schools &amp; Coaching
                       </button>
                       <button
                         type="button"
-                        data-testid="hero-book-demo-btn"
-                        onClick={() => handleBookDemoClick('hero')}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
+                        role="tab"
+                        aria-selected={heroAudience === 'students'}
+                        data-testid="hero-switch-students"
+                        onClick={() => setHeroAudience('students')}
+                        className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+                          heroAudience === 'students'
+                            ? 'bg-[#142B46] text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        Book a Demo
+                        For Students &amp; Parents
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-slate-500">
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        Multi-School Tenant Isolation
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        CBSE &amp; HBSE Aligned
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        Role-Based Security
-                      </span>
-                    </div>
+                    {heroAudience === 'schools' ? (
+                      <>
+                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
+                          Save 10+ Teacher Hours Weekly. Recover Fees Faster. Run Every Campus in One System.
+                        </h1>
+                        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                          <strong className="text-slate-900">The Counsellor AI &amp; Rai Plus</strong> replace scattered registers, fee leaks, and guesswork with unified School ERP, live GPS &amp; Gate Safety, and AI Student Intelligence.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <button
+                            type="button"
+                            data-testid="hero-book-demo-btn"
+                            onClick={() => handleBookDemoClick('hero_schools')}
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#1E3B5C] shadow-sm transition-colors min-h-[48px]"
+                          >
+                            Book a Live School Demo
+                            <ArrowRight className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="hero-explore-platform-btn"
+                            onClick={() => navigateInternal('/platform')}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
+                          >
+                            Explore Platform
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5 pt-2">
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-[#142B46]">10+ hrs/wk</p>
+                            <p className="text-[11px] text-slate-500">Saved per teacher</p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-emerald-700">25–40%</p>
+                            <p className="text-[11px] text-slate-500">Faster fee recovery</p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-blue-900">3× Faster</p>
+                            <p className="text-[11px] text-slate-500">Management decisions</p>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
+                          279 Chapters, Animated Storyboards, Personal Counselling &amp; Study IQ Planner.
+                        </h1>
+                        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                          Open to every student &amp; parent independently—no school ERP required. Start your <strong className="text-slate-900">7-Day Free Trial</strong>, build a board/JEE/NEET study schedule, or book confidential 1-on-1 counselling.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <button
+                            type="button"
+                            data-testid="hero-start-trial-btn"
+                            onClick={() => handlePublicProductRoute('/student-hub/register', 'hero_students')}
+                            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 hover:bg-amber-300 shadow-sm transition-colors min-h-[48px]"
+                          >
+                            Start 7-Day Free Trial
+                            <ArrowRight className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePublicProductRoute('/counselling/book', 'hero_counselling')}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
+                          >
+                            Book 1-on-1 Counselling
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5 pt-2">
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-[#142B46]">279 Ch + 48</p>
+                            <p className="text-[11px] text-slate-500">Animated storyboards</p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-violet-700">1-on-1</p>
+                            <p className="text-[11px] text-slate-500">Personal counselling</p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <p className="text-sm sm:text-base font-extrabold text-emerald-700">Study IQ</p>
+                            <p className="text-[11px] text-slate-500">Smart exam planner</p>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
 
-                  {/* Clean Product Visual Stage */}
+                  {/* Authentic Product Control Room Visual Card */}
                   <div className="lg:col-span-6">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/5">
-                      <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 mb-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/5 space-y-3">
+                      <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
-                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
-                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-rose-300" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                         </div>
                         <span className="font-mono text-[11px] text-slate-400">
-                          thecounsellorai.com · Rai Plus Workspace
+                          thecounsellorai.com · Rai Plus Live Platform
                         </span>
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                          Live Platform
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleLoginClick('hero-preview-card')}
+                          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-[#142B46] hover:bg-slate-200"
+                        >
+                          Portal Login →
+                        </button>
                       </div>
 
                       <div className="relative overflow-hidden rounded-xl border border-slate-100">
                         <img
                           src="/assets/images/hero_campus_india_1794713007660.jpg"
-                          alt="Rai Plus intelligent school campus management and classroom ecosystem"
+                          alt="Rai Plus intelligent school management and student development platform"
                           width={800}
-                          height={480}
+                          height={460}
                           loading="eager"
                           decoding="async"
-                          className="w-full h-56 sm:h-64 object-cover"
+                          className="w-full h-52 sm:h-60 object-cover"
                         />
                       </div>
 
-                      <div className="mt-3 grid grid-cols-3 gap-2.5">
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                            <Wallet className="h-3.5 w-3.5 text-[#142B46]" />
-                            School ERP
-                          </div>
-                          <p className="mt-1 text-xs font-bold text-slate-900">
-                            Fees, Attendance &amp; Gate Pass
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                            <BookOpenCheck className="h-3.5 w-3.5 text-violet-700" />
-                            Learning Hub
-                          </div>
-                          <p className="mt-1 text-xs font-bold text-slate-900">
-                            279 Chapters &amp; Storyboards
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                            <Bus className="h-3.5 w-3.5 text-emerald-700" />
-                            Safety &amp; GPS
-                          </div>
-                          <p className="mt-1 text-xs font-bold text-slate-900">
-                            Live Bus Tracking &amp; SMS
-                          </p>
-                        </div>
+                      {/* Quick-Launch Product Strip inside Hero Card */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigateInternal('/platform')}
+                          className="text-left rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 hover:border-[#142B46] hover:bg-white transition-all"
+                        >
+                          <Wallet className="h-4 w-4 text-[#142B46] mb-1" />
+                          <p className="text-[11px] font-bold text-slate-900">School ERP</p>
+                          <p className="text-[10px] text-slate-500">Fees, GPS &amp; Gate</p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePublicProductRoute('/student-hub/register', 'hero_tile_trial')}
+                          className="text-left rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 hover:border-amber-400 hover:bg-amber-50 transition-all"
+                        >
+                          <UserPlus className="h-4 w-4 text-amber-800 mb-1" />
+                          <p className="text-[11px] font-bold text-slate-900">7-Day Trial</p>
+                          <p className="text-[10px] text-slate-600">Student Hub</p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePublicProductRoute('/counselling', 'hero_tile_counselling')}
+                          className="text-left rounded-xl border border-teal-200 bg-teal-50/80 p-2.5 hover:border-teal-400 hover:bg-teal-50 transition-all"
+                        >
+                          <HeartHandshake className="h-4 w-4 text-teal-800 mb-1" />
+                          <p className="text-[11px] font-bold text-slate-900">Counselling</p>
+                          <p className="text-[10px] text-slate-600">1-on-1 &amp; N3C</p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePublicProductRoute('/study-planner', 'hero_tile_studyiq')}
+                          className="text-left rounded-xl border border-violet-200 bg-violet-50/80 p-2.5 hover:border-violet-400 hover:bg-violet-50 transition-all"
+                        >
+                          <CalendarCheck2 className="h-4 w-4 text-violet-800 mb-1" />
+                          <p className="text-[11px] font-bold text-slate-900">Study IQ</p>
+                          <p className="text-[10px] text-slate-600">Smart Planner</p>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -597,46 +775,239 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </section>
 
-            {/* SECTION 2 — CORE VALUE PROPOSITIONS (3 Pillars) */}
-            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24">
-              <div className="max-w-2xl space-y-3 mb-12">
+            {/* SECTION 2 — MEASURABLE SCHOOL OUTCOMES (THE REAL NEED & HOOKS) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-12">
+              <div className="max-w-3xl space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                  Core Architecture
+                  Why Schools Switch to Rai Plus
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                  Three pillars working together in one platform.
+                  Built around the four operational bottlenecks every school feels daily.
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {VALUE_PILLARS.map((pillar) => {
-                  const Icon = pillar.icon;
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {IMPACT_HOOKS.map((item) => {
+                  const Icon = item.icon;
                   return (
                     <article
-                      key={pillar.title}
-                      className="rounded-2xl border border-slate-200 bg-white p-7 space-y-4 shadow-2xs hover:shadow-md transition-shadow"
+                      key={item.title}
+                      className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-4 shadow-2xs hover:shadow-md transition-shadow"
                     >
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#142B46] text-white">
-                        <Icon className="h-5 w-5" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 ${item.accent}`}>
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="text-xs font-extrabold">{item.metric}</span>
+                          <span className="text-[11px] font-medium opacity-80">{item.unit}</span>
+                        </div>
                       </div>
-                      <h3 className="text-lg font-bold text-slate-900">{pillar.title}</h3>
-                      <p className="text-sm text-slate-600 leading-relaxed">{pillar.description}</p>
+                      <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                        <div className="rounded-xl bg-rose-50/60 border border-rose-100 p-3 space-y-1">
+                          <span className="font-bold uppercase tracking-wider text-[10px] text-rose-700">
+                            Without Rai Plus
+                          </span>
+                          <p className="text-slate-700 leading-relaxed">{item.before}</p>
+                        </div>
+                        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 space-y-1">
+                          <span className="font-bold uppercase tracking-wider text-[10px] text-emerald-800">
+                            With Rai Plus
+                          </span>
+                          <p className="text-slate-800 font-medium leading-relaxed">{item.after}</p>
+                        </div>
+                      </div>
                     </article>
                   );
                 })}
               </div>
             </section>
 
-            {/* SECTION 3 — PRODUCT ECOSYSTEM */}
+            {/* SECTION 3 — INTERACTIVE SCHOOL ROI & TIME-SAVED ESTIMATOR */}
+            <section className="border-y border-slate-200/80 bg-[#142B46] text-white py-16 sm:py-20">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-amber-300">
+                    <Calculator className="h-3.5 w-3.5" />
+                    <span>Interactive School Impact Estimator</span>
+                  </div>
+                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    Calculate what your school reclaims every week.
+                  </h2>
+                  <p className="text-sm text-slate-300 leading-relaxed">
+                    Adjust your faculty and student count to estimate weekly teacher hours saved and monthly delayed-fee recovery acceleration when switching from manual registers to Rai Plus.
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    * Estimates are planning benchmarks (10 hrs/week saved per teacher across attendance, notebooks &amp; reports; automated fee ledger &amp; SMS reminders).
+                  </p>
+                </div>
+
+                <div className="lg:col-span-7 rounded-2xl border border-white/15 bg-white/5 p-6 sm:p-8 space-y-6 backdrop-blur-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className="text-slate-200">Number of Teachers</span>
+                        <span className="font-mono text-base font-bold text-amber-300">
+                          {roiTeachers}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={150}
+                        step={5}
+                        value={roiTeachers}
+                        onChange={(e) => setRoiTeachers(Number(e.target.value))}
+                        aria-label="Number of teachers"
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="block space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className="text-slate-200">Total Students</span>
+                        <span className="font-mono text-base font-bold text-emerald-300">
+                          {roiStudents.toLocaleString()}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={100}
+                        max={3000}
+                        step={50}
+                        value={roiStudents}
+                        onChange={(e) => setRoiStudents(Number(e.target.value))}
+                        aria-label="Total students"
+                        className="w-full accent-emerald-400 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                      <p className="text-[11px] text-slate-300">Teacher Time Saved / Week</p>
+                      <p className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
+                        {weeklyTeacherHoursSaved.toLocaleString()} hrs
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                      <p className="text-[11px] text-slate-300">Reclaimed / Academic Year</p>
+                      <p className="mt-1 font-mono text-2xl font-extrabold text-white">
+                        {yearlyTeacherHoursSaved.toLocaleString()} hrs
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                      <p className="text-[11px] text-slate-300">Est. Delayed Dues Accelerated / Mo</p>
+                      <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-300">
+                        ₹{estimatedMonthlyFeeAcceleratedLakhs}L
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span className="text-xs text-slate-300">
+                      Want a tailored rollout plan for {roiStudents.toLocaleString()} students &amp; {roiTeachers} teachers?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleBookDemoClick('roi_calculator')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
+                    >
+                      Get Custom Campus Plan
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 4 — DIRECT ACCESS FOR STUDENTS & PARENTS (B2C SPOTLIGHT) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-12">
+              <div className="max-w-3xl space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-violet-800">
+                  Direct Access · No School ERP Needed
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                  Individual Student Registration, Personal Counselling &amp; Study IQ Planner.
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">
+                  Students and families anywhere in India can use our learning hub, 1-on-1 counselling, and smart exam planner directly today.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {DIRECT_B2C_PRODUCTS.map((prod) => {
+                  const Icon = prod.icon;
+                  return (
+                    <article
+                      key={prod.id}
+                      data-testid={`b2c-card-${prod.id}`}
+                      className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-lg transition-shadow"
+                    >
+                      <div>
+                        <div className={`bg-gradient-to-r ${prod.accentBg} px-6 py-5 text-white space-y-2`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold">
+                              {prod.badge}
+                            </span>
+                          </div>
+                          <h3 className="text-lg font-bold leading-snug">{prod.name}</h3>
+                        </div>
+
+                        <div className="p-6 space-y-4">
+                          <p className="text-sm text-slate-600 leading-relaxed">{prod.summary}</p>
+                          <ul className="space-y-2 text-xs text-slate-700">
+                            {prod.highlights.map((h) => (
+                              <li key={h} className="flex items-start gap-2">
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                                <span>{h}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <div className="px-6 pb-6 pt-2 flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePublicProductRoute(prod.primaryPath, `b2c_primary_${prod.id}`)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1E3B5C] min-h-[44px]"
+                        >
+                          {prod.primaryCta}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (prod.secondaryPath === '/resources') {
+                              navigateInternal('/resources');
+                            } else {
+                              handlePublicProductRoute(prod.secondaryPath, `b2c_secondary_${prod.id}`);
+                            }
+                          }}
+                          className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 min-h-[44px]"
+                        >
+                          {prod.secondaryCta}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* SECTION 5 — INSTITUTIONAL PRODUCT ECOSYSTEM (B2B SCHOOLS & COACHING) */}
             <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
               <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="max-w-2xl space-y-3">
                     <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                      Product Ecosystem
+                      For Schools, Groups &amp; Coaching Institutes
                     </p>
                     <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                      Modular solutions built to grow with your institution.
+                      Choose the full Rai Plus suite—or start with the exact modules you need.
                     </h2>
                   </div>
                   <button
@@ -644,61 +1015,51 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                     onClick={() => navigateInternal('/platform')}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:underline self-start sm:self-auto"
                   >
-                    View all platform modules
+                    See full platform breakdown
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {PRODUCT_ECOSYSTEM.map((prod) => {
-                    const Icon = prod.icon;
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {SCHOOL_ECOSYSTEM_CARDS.map((card) => {
+                    const Icon = card.icon;
                     return (
                       <article
-                        key={prod.id}
-                        className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 flex flex-col justify-between gap-6 hover:border-slate-300 hover:bg-white transition-all"
+                        key={card.id}
+                        className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 sm:p-7 flex flex-col justify-between gap-5 hover:border-slate-300 hover:bg-white transition-all"
                       >
                         <div className="space-y-4">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-[#142B46]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-[#142B46]">
                               <Icon className="h-5 w-5" />
-                            </div>
-                            <span className="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                              {prod.badge}
+                            </span>
+                            <span className="rounded-full bg-slate-200/75 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                              {card.badge}
                             </span>
                           </div>
                           <div>
-                            <h3 className="text-lg font-bold text-slate-900">{prod.name}</h3>
+                            <h3 className="text-lg font-bold text-slate-900">{card.name}</h3>
                             <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                              {prod.summary}
+                              {card.summary}
                             </p>
                           </div>
-                          <ul className="space-y-2 text-sm text-slate-700">
-                            {prod.benefits.map((b) => (
-                              <li key={b} className="flex items-start gap-2">
+                          <ul className="space-y-2 text-xs text-slate-700">
+                            {card.points.map((pt) => (
+                              <li key={pt} className="flex items-start gap-2">
                                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                                <span>{b}</span>
+                                <span>{pt}</span>
                               </li>
                             ))}
                           </ul>
                         </div>
-
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              trackAnalyticsEvent('explore_rai_plus', { product: prod.id });
-                              if (prod.external && onOpenStudyPlanner) {
-                                onOpenStudyPlanner(prod.targetPath);
-                              } else {
-                                navigateInternal(prod.targetPath);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:text-blue-900 hover:underline min-h-[44px]"
-                          >
-                            {prod.ctaLabel}
-                            <ArrowRight className="h-4 w-4" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigateInternal(card.path)}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:underline min-h-[44px]"
+                        >
+                          {card.cta}
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
                       </article>
                     );
                   })}
@@ -706,14 +1067,14 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </section>
 
-            {/* SECTION 4 — SOLUTIONS BY USER TYPE (4 Interactive Cards) */}
+            {/* SECTION 6 — SOLUTIONS BY USER TYPE (4 Interactive Audience Cards) */}
             <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-10">
               <div className="max-w-2xl space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
                   Solutions by Role
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                  Focused workspaces for every member of your campus.
+                  Every role gets a clear, distraction-free workspace.
                 </h2>
               </div>
 
@@ -728,14 +1089,17 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setSelectedAudience(aud.id)}
-                      className={`text-left rounded-2xl border p-5 transition-all min-h-[96px] ${
+                      className={`text-left rounded-2xl border p-5 transition-all min-h-[112px] ${
                         active
                           ? 'border-[#142B46] bg-[#142B46] text-white shadow-md'
                           : 'border-slate-200 bg-white text-slate-900 hover:border-slate-300'
                       }`}
                     >
-                      <Icon className={`h-5 w-5 mb-2.5 ${active ? 'text-amber-300' : 'text-[#142B46]'}`} />
+                      <Icon className={`h-5 w-5 mb-2 ${active ? 'text-amber-300' : 'text-[#142B46]'}`} />
                       <span className="block text-sm font-bold">{aud.role}</span>
+                      <span className={`block text-[11px] mt-1 ${active ? 'text-slate-300' : 'text-slate-500'}`}>
+                        {aud.hook}
+                      </span>
                     </button>
                   );
                 })}
@@ -758,12 +1122,12 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                       onClick={() => navigateInternal('/solutions')}
                       className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:underline"
                     >
-                      Explore role workflows
+                      Explore full role workflows
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-                <ul className="lg:col-span-7 space-y-3.5 text-sm text-slate-700">
+                <ul className="lg:col-span-7 space-y-3 text-sm text-slate-700">
                   {activeAudienceData.points.map((pt) => (
                     <li
                       key={pt}
@@ -777,121 +1141,111 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </section>
 
-            {/* SECTION 5 — HOW IT WORKS (3-Step Timeline) */}
+            {/* SECTION 7 — HOW IT WORKS + LIVE PRODUCT EXPERIENCE */}
             <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
-                <div className="max-w-2xl space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                    Simple Onboarding
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-16">
+                <div className="space-y-10">
+                  <div className="max-w-2xl space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                      How It Works
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                      From onboarding to measurable campus impact in three steps.
+                    </h2>
+                  </div>
+
+                  <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {HOW_IT_WORKS_STEPS.map((item) => (
+                      <li
+                        key={item.step}
+                        className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 space-y-3"
+                      >
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#142B46] font-mono text-sm font-bold text-white">
+                          {item.step}
+                        </span>
+                        <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
+                        <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="space-y-8 pt-4">
+                  <div className="max-w-2xl space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                      Interactive Product Experience
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                      Try a live sample of Brain Gym &amp; Chapter Mind Maps right here.
+                    </h2>
+                  </div>
+                  <PublicInteractivePreview lang="en" onOpenLogin={() => handleLoginClick('interactive-preview')} />
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 8 — TRUST, GOVERNANCE & FINAL CTA + DEMO BOOKING */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-14">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2.5">
+                  <Lock className="h-5 w-5 text-[#142B46]" />
+                  <h3 className="text-base font-bold text-slate-900">Strict Multi-School Isolation</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Every school operates in an isolated tenant scope—zero cross-campus leakage across students, fees, or staff.
                   </p>
-                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                    Go live cleanly in three structured steps.
-                  </h2>
                 </div>
-
-                <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {HOW_IT_WORKS_STEPS.map((item) => (
-                    <li
-                      key={item.step}
-                      className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 space-y-3 relative"
-                    >
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#142B46] font-mono text-sm font-bold text-white">
-                        {item.step}
-                      </span>
-                      <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
-                      <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </section>
-
-            {/* SECTION 6 — PRODUCT EXPERIENCE (Authentic Interactive Product Preview) */}
-            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-10">
-              <div className="max-w-2xl space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                  Product Experience
-                </p>
-                <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                  Explore the actual Rai Plus interface before you onboard.
-                </h2>
-              </div>
-
-              <PublicInteractivePreview lang="en" onOpenLogin={() => handleLoginClick('interactive-preview')} />
-            </section>
-
-            {/* SECTION 7 — TRUST & CREDIBILITY (100% Verifiable Architecture & Security) */}
-            <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
-                <div className="max-w-2xl space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                    Security &amp; Institutional Readiness
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2.5">
+                  <Zap className="h-5 w-5 text-[#142B46]" />
+                  <h3 className="text-base font-bold text-slate-900">Persistent Sessions &amp; RBAC</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Salted scrypt passwords, HttpOnly refresh-rotated sessions so teachers stay signed in cleanly, and full audit trails.
                   </p>
-                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                    Built for serious school governance and data privacy.
-                  </h2>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
-                    <Lock className="h-5 w-5 text-[#142B46]" />
-                    <h3 className="text-base font-bold text-slate-900">Strict Multi-School Isolation</h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Every institution’s students, fees, staff, and reports are isolated at the tenant and API level—zero cross-school data visibility.
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
-                    <ShieldCheck className="h-5 w-5 text-[#142B46]" />
-                    <h3 className="text-base font-bold text-slate-900">Encrypted Sessions &amp; RBAC</h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Salted password hashing, HttpOnly refresh-rotated sessions, instant account suspension revocation, and full administrative audit logs.
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
-                    <CheckCircle2 className="h-5 w-5 text-[#142B46]" />
-                    <h3 className="text-base font-bold text-slate-900">Indian Board &amp; Compliance Ready</h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      Designed around CBSE, HBSE, and Indian coaching workflows—supporting UDISE+ / MIS identifiers, rupee fee ledgers, and bilingual learning.
-                    </p>
-                  </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2.5">
+                  <Layers className="h-5 w-5 text-[#142B46]" />
+                  <h3 className="text-base font-bold text-slate-900">Flexible Module Allotment</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Start with Fees, Attendance, Gate Pass &amp; Bus GPS—or activate the full Academic, Learning Hub &amp; AI Counselling suite.
+                  </p>
                 </div>
               </div>
-            </section>
 
-            {/* SECTION 8 — FINAL CTA + VERIFIED DEMO BOOKING */}
-            <section
-              id="book-demo-section"
-              className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24"
-            >
-              <div className="rounded-3xl bg-[#142B46] p-8 sm:p-12 lg:p-14 text-white grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div
+                id="book-demo-section"
+                className="rounded-3xl bg-[#142B46] p-8 sm:p-12 lg:p-14 text-white grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
+              >
                 <div className="lg:col-span-5 space-y-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
-                    Get Started
+                    Ready to Begin?
                   </p>
                   <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
                     Ready to Transform the Way Your Institution Works?
                   </h2>
                   <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                    Schedule a live walkthrough of Rai Plus tailored to your school, coaching centre, or multi-campus group.
+                    Book a personalized walkthrough for your school—or launch an independent student trial or 1-on-1 counselling session right now.
                   </p>
-                  <div className="flex flex-wrap gap-3 pt-1">
+                  <div className="flex flex-wrap gap-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => navigateInternal('/contact')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
+                      onClick={() => handlePublicProductRoute('/student-hub/register', 'final_cta_trial')}
+                      className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
                     >
-                      Contact Us
+                      Start 7-Day Free Trial
                       <ArrowRight className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        trackAnalyticsEvent('explore_rai_plus', { source: 'final_cta' });
-                        onOpenStudyPlanner?.('/student-hub');
-                      }}
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 min-h-[44px]"
+                      onClick={() => handlePublicProductRoute('/counselling/book', 'final_cta_counselling')}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white hover:bg-white/20 min-h-[44px]"
                     >
-                      Explore Rai Plus
+                      Book Counselling
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateInternal('/contact')}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white hover:bg-white/20 min-h-[44px]"
+                    >
+                      Contact Us
                     </button>
                   </div>
                 </div>
@@ -921,7 +1275,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               <span className="text-sm font-extrabold text-[#142B46]">The Counsellor AI</span>
             </div>
             <p className="text-xs leading-relaxed max-w-xs text-slate-500">
-              Integrated school management software, student intelligence, and AI-powered educational solutions through Rai Plus.
+              Saving 10+ weekly teacher hours, accelerating fee recovery, and uniting student learning, counselling, and smart exam planning through Rai Plus.
             </p>
             <div className="flex items-center gap-3 pt-1 text-xs font-semibold text-slate-700">
               <a href="tel:+919992023224" className="hover:text-[#142B46] hover:underline">
@@ -941,7 +1295,33 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </div>
 
           <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Products</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Direct Products</h3>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a href="/student-hub/register" onClick={(e) => { e.preventDefault(); handlePublicProductRoute('/student-hub/register', 'footer'); }} className="hover:text-[#142B46]">
+                  Individual Student Registration (7-Day Trial)
+                </a>
+              </li>
+              <li>
+                <a href="/student-hub" onClick={(e) => { e.preventDefault(); handlePublicProductRoute('/student-hub', 'footer'); }} className="hover:text-[#142B46]">
+                  Class Learning Hub &amp; Storyboards
+                </a>
+              </li>
+              <li>
+                <a href="/counselling" onClick={(e) => { e.preventDefault(); handlePublicProductRoute('/counselling', 'footer'); }} className="hover:text-[#142B46]">
+                  Personal Counselling &amp; N3C
+                </a>
+              </li>
+              <li>
+                <a href="/study-planner" onClick={(e) => { e.preventDefault(); handlePublicProductRoute('/study-planner', 'footer'); }} className="hover:text-[#142B46]">
+                  Study IQ · Smart Planner
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">For Schools</h3>
             <ul className="space-y-2 text-xs">
               <li>
                 <a href="/platform" onClick={(e) => { e.preventDefault(); navigateInternal('/platform'); }} className="hover:text-[#142B46]">
@@ -949,34 +1329,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                 </a>
               </li>
               <li>
-                <a href="/student-hub" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/student-hub'); }} className="hover:text-[#142B46]">
-                  Class Learning Hub
-                </a>
-              </li>
-              <li>
-                <a href="/counselling" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/counselling'); }} className="hover:text-[#142B46]">
-                  Personal Counselling
-                </a>
-              </li>
-              <li>
-                <a href="/study-planner" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/study-planner'); }} className="hover:text-[#142B46]">
-                  Smart Study Planner
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Solutions</h3>
-            <ul className="space-y-2 text-xs">
-              <li>
                 <a href="/solutions" onClick={(e) => { e.preventDefault(); navigateInternal('/solutions'); }} className="hover:text-[#142B46]">
-                  For School Owners
-                </a>
-              </li>
-              <li>
-                <a href="/solutions" onClick={(e) => { e.preventDefault(); navigateInternal('/solutions'); }} className="hover:text-[#142B46]">
-                  For Principals &amp; Teachers
+                  Solutions by Role
                 </a>
               </li>
               <li>
@@ -986,7 +1340,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </li>
               <li>
                 <a href="/resources" onClick={(e) => { e.preventDefault(); navigateInternal('/resources'); }} className="hover:text-[#142B46]">
-                  Resources
+                  Resources &amp; Articles
                 </a>
               </li>
             </ul>
@@ -1002,7 +1356,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </li>
               <li>
                 <a href="/contact" onClick={(e) => { e.preventDefault(); navigateInternal('/contact'); }} className="hover:text-[#142B46]">
-                  Contact &amp; Demo
+                  Contact &amp; Book Demo
                 </a>
               </li>
               <li>

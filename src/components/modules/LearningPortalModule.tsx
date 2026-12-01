@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Flag,
   FlaskConical,
+  Gamepad2,
   GraduationCap,
   LineChart,
   Maximize2,
@@ -25,6 +26,8 @@ import {
 import type { ContentEditQueryRecord, UserAccount } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
+import { ChapterStudyGameWorkspace } from '../ChapterStudyGameWorkspace';
+import { InteractiveLearningModule } from '../interactiveLearning/InteractiveLearningModule';
 import {
   ContentQueriesDrawer,
   RaiseContentQueryModal,
@@ -36,6 +39,8 @@ export type LearningHubSurface =
   | 'chapters'
   | 'storyboards'
   | 'quick_revise'
+  | 'quick_revise_arena'
+  | 'interactive_lab'
   | 'class10_hub';
 
 type ChapterModeTab = 'lesson' | 'storyboard' | 'games';
@@ -77,6 +82,9 @@ interface LearningPortalModuleProps {
   token: string;
   embedded?: boolean;
   initialSurface?: LearningHubSurface;
+  initialSurfaceNonce?: number;
+  interactiveLabEnabled?: boolean;
+  onRefresh?: () => Promise<void>;
 }
 
 const ALL_CLASSES = ['6', '7', '8', '9', '10', '11', '12'] as const;
@@ -118,6 +126,9 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
   token,
   embedded = false,
   initialSurface = 'unified',
+  initialSurfaceNonce = 0,
+  interactiveLabEnabled = true,
+  onRefresh,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -162,14 +173,32 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
 
   const [catalog, setCatalog] = useState<UnifiedCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [surface, setSurface] = useState<'unified' | 'quick_revise' | 'class10_hub' | 'portal_tool'>(
-    initialSurface === 'quick_revise'
-      ? 'quick_revise'
-      : initialSurface === 'class10_hub'
-        ? 'class10_hub'
-        : 'unified',
+  const resolveSurface = (
+    raw: LearningHubSurface,
+  ): 'unified' | 'quick_revise' | 'interactive_lab' | 'class10_hub' | 'portal_tool' => {
+    if (raw === 'quick_revise' || raw === 'quick_revise_arena') return 'quick_revise';
+    if (raw === 'interactive_lab') return 'interactive_lab';
+    if (raw === 'class10_hub') return 'class10_hub';
+    return 'unified';
+  };
+  const [surface, setSurface] = useState<
+    'unified' | 'quick_revise' | 'interactive_lab' | 'class10_hub' | 'portal_tool'
+  >(() => resolveSurface(initialSurface));
+  const [arenaMode, setArenaMode] = useState<'arena' | 'study_lab'>(
+    initialSurface === 'quick_revise' ? 'study_lab' : 'arena',
   );
   const [portalToolHash, setPortalToolHash] = useState<'#monitor' | '#me' | '#setup'>('#monitor');
+
+  useEffect(() => {
+    if (initialSurfaceNonce > 0) {
+      setSurface(resolveSurface(initialSurface));
+      if (initialSurface === 'quick_revise_arena') setArenaMode('arena');
+      else if (initialSurface === 'quick_revise') setArenaMode('study_lab');
+      if (initialSurface === 'unified' || initialSurface === 'chapters') {
+        setActiveChapterId(null);
+      }
+    }
+  }, [initialSurface, initialSurfaceNonce]);
 
   const [selectedClass, setSelectedClass] = useState<string>(defaultSelectedClass);
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
@@ -380,11 +409,22 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
         pageSurface: 'Class 10 Revision Hub',
       };
     }
+    if (surface === 'interactive_lab') {
+      return {
+        classLevel: selectedClass,
+        subject: selectedSubject === 'all' ? 'All Subjects' : selectedSubject,
+        chapterTitle: `Interactive Learning Lab (Class ${selectedClass})`,
+        pageSurface: 'Study Games + Lab',
+      };
+    }
     if (surface === 'quick_revise') {
       return {
         classLevel: selectedClass,
         subject: selectedSubject === 'all' ? 'All Subjects' : selectedSubject,
-        chapterTitle: `Quick Revise · Study Games + Concept Lab (Class ${selectedClass})`,
+        chapterTitle:
+          arenaMode === 'arena'
+            ? `Quick Revision Arena (Class ${selectedClass})`
+            : `Study Games + Concept Lab (Class ${selectedClass})`,
         pageSurface: 'Study Games + Lab',
       };
     }
@@ -489,9 +529,25 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
                 : 'bg-white/10 text-slate-100 hover:bg-white/20'
             }`}
           >
-            <FlaskConical className="h-3.5 w-3.5" />
-            Games + Lab
+            <Gamepad2 className="h-3.5 w-3.5" />
+            Quick Revision Arena
           </button>
+
+          {Boolean(data) && interactiveLabEnabled && (
+            <button
+              type="button"
+              data-testid="hub-surface-interactive-lab"
+              onClick={() => setSurface('interactive_lab')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                surface === 'interactive_lab'
+                  ? 'bg-emerald-500 text-white shadow-xs'
+                  : 'bg-white/10 text-slate-100 hover:bg-white/20'
+              }`}
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              Interactive Lab
+            </button>
+          )}
 
           {(!lockedClass || lockedClass === '10') && (
             <button
@@ -623,16 +679,86 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
               : 'w-full flex flex-col overflow-hidden h-[calc(100vh-185px)] min-h-[680px]'
         }
       >
-        {/* SURFACE 1: Direct Quick Revise · Study Games + Lab */}
+        {/* SURFACE 1: Merged Quick Revision Arena + Study Games & Concept Lab */}
         {surface === 'quick_revise' && (
-          <iframe
-            key={`qr-full-${schoolKey}-${activeUser.id}-${lockedQuickReviseClass}-${reloadKey}`}
-            src={quickReviseSrc}
-            data-testid="learning-portal-quick-revise-iframe"
-            title="Quick Revise · Study Games + Interactive Concept Lab"
-            className="flex-1 w-full border-0 block bg-[#FFF7ED]"
-            allow="fullscreen"
-          />
+          <div className="flex-1 flex flex-col overflow-hidden" data-testid="merged-quick-revision-arena">
+            {Boolean(data) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2">
+                <div className="flex items-center gap-2">
+                  <Gamepad2 className="h-4 w-4 text-[#FF6B35]" />
+                  <span className="text-xs font-bold text-slate-900">
+                    Quick Revision Arena &amp; Concept Lab
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-slate-500">
+                    Rapid chapter recall games + 2,422 interactive study games &amp; simulations
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                  <button
+                    type="button"
+                    data-testid="arena-submode-games"
+                    onClick={() => setArenaMode('arena')}
+                    className={`rounded-md px-3 py-1 text-xs font-bold transition-colors ${
+                      arenaMode === 'arena'
+                        ? 'bg-[#142B46] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Quick Revision Arena
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="arena-submode-lab"
+                    onClick={() => setArenaMode('study_lab')}
+                    className={`rounded-md px-3 py-1 text-xs font-bold transition-colors ${
+                      arenaMode === 'study_lab'
+                        ? 'bg-[#FF6B35] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Study Games + Sim Lab
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {Boolean(data) && arenaMode === 'arena' ? (
+              <div className="flex-1 overflow-y-auto p-4 bg-[#F8FAFC]">
+                <ChapterStudyGameWorkspace
+                  board={data!.activeSchool.board}
+                  userId={data!.user.id}
+                  userRole={data!.user.role}
+                  token={token}
+                  studentName={linkedStudent?.name || activeUser.name}
+                  defaultClassLabel={`Class ${selectedClass}`}
+                  subjectSpecialty={data!.user.subjectSpecialty}
+                  registerRows={data!.productionRegister || []}
+                  schoolResources={data!.resources}
+                />
+              </div>
+            ) : (
+              <iframe
+                key={`qr-full-${schoolKey}-${activeUser.id}-${lockedQuickReviseClass}-${reloadKey}`}
+                src={quickReviseSrc}
+                data-testid="learning-portal-quick-revise-iframe"
+                title="Quick Revise · Study Games + Interactive Concept Lab"
+                className="flex-1 w-full border-0 block bg-[#FFF7ED]"
+                allow="fullscreen"
+              />
+            )}
+          </div>
+        )}
+
+        {/* SURFACE 1B: Merged Interactive Learning Lab (inside Class Learning Hub) */}
+        {surface === 'interactive_lab' && Boolean(data) && interactiveLabEnabled && (
+          <div className="flex-1 overflow-y-auto p-4 bg-[#F8FAFC]" data-testid="merged-interactive-lab">
+            <InteractiveLearningModule
+              data={data!}
+              token={token}
+              onRefresh={onRefresh || (async () => {})}
+              embedded
+            />
+          </div>
         )}
 
         {/* SURFACE 2: Class 10 Revision Bookshelf (82 Chapters · 9 Subjects) */}

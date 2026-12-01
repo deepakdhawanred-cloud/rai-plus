@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpenCheck, CheckCircle2, Gamepad2, Plus, Sparkles } from 'lucide-react';
+import { BookOpenCheck, CheckCircle2, Plus, Sparkles } from 'lucide-react';
 import type { ResourceCategory } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
 import { AcademicProgressLedgerPanel } from '../AcademicProgressLedgerPanel';
-import { ChapterStudyGameWorkspace } from '../ChapterStudyGameWorkspace';
 import { ClassSubjectResourceHub } from '../ClassSubjectResourceHub';
 import { PresentationStudioWorkspace } from '../PresentationStudioWorkspace';
 import { TimetableExplorerPanel } from '../TimetableExplorerPanel';
@@ -12,8 +11,7 @@ import {
   ProductionRegisterView,
   ViratDriveRepositoryView,
 } from '../ViratDriveCurriculumViews';
-import { InteractiveLearningModule } from '../interactiveLearning/InteractiveLearningModule';
-import { LearningPortalModule } from './LearningPortalModule';
+import { LearningPortalModule, type LearningHubSurface } from './LearningPortalModule';
 
 interface AcademicsModuleProps {
   data: WorkspaceData;
@@ -35,7 +33,6 @@ const RESOURCE_CATEGORIES: ResourceCategory[] = [
 
 type AcademicsTab =
   | 'learn_play_studio'
-  | 'interactive_lab'
   | 'hub'
   | 'presentations'
   | 'timetable'
@@ -43,8 +40,6 @@ type AcademicsTab =
   | 'school'
   | 'drive'
   | 'register';
-
-type LearnPlayMode = 'chapters' | 'quick_revise';
 
 export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
   data,
@@ -64,22 +59,33 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
   const mapInitialToTab = (
     sub?: AcademicsModuleProps['initialSubTab'],
   ): AcademicsTab => {
-    if (!sub || sub === 'learning_portal' || sub === 'study_game') return 'learn_play_studio';
+    if (!sub || sub === 'learning_portal' || sub === 'study_game' || sub === 'interactive_lab') {
+      return 'learn_play_studio';
+    }
     return sub;
+  };
+
+  const mapInitialToHubSurface = (
+    sub?: AcademicsModuleProps['initialSubTab'],
+  ): LearningHubSurface => {
+    if (sub === 'study_game') return 'quick_revise_arena';
+    if (sub === 'interactive_lab') return 'interactive_lab';
+    return 'unified';
   };
 
   const [viewTab, setViewTab] = useState<AcademicsTab>(
     initialSubTabNonce > 0 && initialSubTab ? mapInitialToTab(initialSubTab) : 'learn_play_studio',
   );
-  const [learnPlayMode, setLearnPlayMode] = useState<LearnPlayMode>(
-    initialSubTab === 'study_game' ? 'quick_revise' : 'chapters',
+  const [hubSurface, setHubSurface] = useState<LearningHubSurface>(
+    mapInitialToHubSurface(initialSubTab),
   );
+  const [hubSurfaceNonce, setHubSurfaceNonce] = useState<number>(initialSubTabNonce);
 
   useEffect(() => {
     if (initialSubTabNonce > 0 && initialSubTab) {
       setViewTab(mapInitialToTab(initialSubTab));
-      if (initialSubTab === 'study_game') setLearnPlayMode('quick_revise');
-      else if (initialSubTab === 'learning_portal') setLearnPlayMode('chapters');
+      setHubSurface(mapInitialToHubSurface(initialSubTab));
+      setHubSurfaceNonce(initialSubTabNonce);
     }
   }, [initialSubTab, initialSubTabNonce]);
   const [requestedClassKey, setRequestedClassKey] = useState<string | null>(null);
@@ -215,13 +221,9 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
   const canUseInteractiveLab = interactiveLabEnabled;
 
   const effectiveTab: AcademicsTab = (() => {
-    if (viewTab === 'interactive_lab' && !canUseInteractiveLab) {
-      return 'learn_play_studio';
-    }
     if (isParentOrStudent) {
       if (
         viewTab === 'learn_play_studio' ||
-        viewTab === 'interactive_lab' ||
         viewTab === 'hub' ||
         viewTab === 'timetable' ||
         viewTab === 'progress'
@@ -233,41 +235,31 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
     return viewTab;
   })();
 
-  const defaultStudentClassLabel =
-    data.user.classTeacherOf ||
-    data.students[0]?.classSection ||
-    'Class 10';
-
-  const activeLearnerName =
-    data.user.role === 'parent' || data.user.role === 'student'
-      ? data.students[0]?.name || data.user.name
-      : data.user.name;
-
   return (
-    <div className="space-y-6">
-      <div className="border-b border-slate-200 pb-4 space-y-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[#142B46]">
-            Class Learning Hub
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-600">
+    <div className="space-y-4">
+      <div className="border-b border-slate-200 pb-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-[#142B46]">
+              Class Learning Hub
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               {isParentOrStudent
-                ? `All class work in one place — Classes 6–12 Interactive Learning Portal (127 chapters & 394 visuals/3D models), Quick Revise games, Interactive Learning Lab, ${data.activeSchool.board} notes, timetable, and progress.`
+                ? `Everything for your class in one unified studio — 279 Chapters, 48 Animated Storyboards, Quick Revision Arena, Interactive Lab, ${data.activeSchool.board} notes, timetable & progress.`
                 : data.user.role === 'teacher'
-                  ? `All class teaching & revision tools in one place — 127-Chapter Learning Portal & Syllabus Monitor, Quick Revise games, Interactive Learning Lab, class resources, presentations, and lesson plans (${data.user.subjectSpecialty || data.user.designation}).`
-                  : `${data.activeSchool.board} unified Class Learning Hub — 127-Chapter Interactive Learning Portal (394 visuals & 3D models), Syllabus Monitor, Quick Revise games, Interactive Learning Lab, class resources, and curriculum governance.`}
+                  ? `Unified teaching & revision studio — 279 Chapters, 48 Animated Storyboards, Quick Revision Arena, Interactive Lab, class notes & lesson plans (${data.user.subjectSpecialty || data.user.designation}).`
+                  : `${data.activeSchool.board} unified Class Learning Hub — 279 Chapters, 48 Animated Storyboards, Quick Revision Arena, Interactive Lab, Syllabus Monitor & curriculum governance.`}
             </p>
-            {data.user.role === 'teacher' && onOpenOneGoAttendance && (
-              <button
-                type="button"
-                onClick={onOpenOneGoAttendance}
-                className="text-xs font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0"
-              >
-                Open One-Go Attendance in Today Workspace →
-              </button>
-            )}
           </div>
+          {data.user.role === 'teacher' && onOpenOneGoAttendance && (
+            <button
+              type="button"
+              onClick={onOpenOneGoAttendance}
+              className="text-xs font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0"
+            >
+              Open One-Go Attendance →
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5D7C3] bg-[#F3E6D8]/75 p-1">
@@ -282,23 +274,8 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
             }`}
           >
             <BookOpenCheck className="h-3.5 w-3.5 text-[#D6B66D]" />
-            Learn &amp; Play Studio (Chapters + Quick Revise)
+            Learning Hub, Revision Arena &amp; Lab
           </button>
-          {canUseInteractiveLab && (
-            <button
-              type="button"
-              onClick={() => setViewTab('interactive_lab')}
-              data-testid="academics-tab-interactive-lab"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                effectiveTab === 'interactive_lab'
-                  ? 'bg-[#142B46] text-[#FAF4EC] shadow-xs'
-                  : 'text-[#142B46] hover:bg-white/80'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#D6B66D]" />
-              Interactive Learning Lab
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setViewTab('hub')}
@@ -389,69 +366,17 @@ export const AcademicsModule: React.FC<AcademicsModuleProps> = ({
       </div>
 
       {effectiveTab === 'learn_play_studio' ? (
-        <div className="space-y-4" data-testid="learn-play-studio-unified">
-          <div className="rounded-2xl border border-[#E5D7C3] bg-gradient-to-r from-[#142B46] to-[#1E3B5C] px-4 py-3 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#D6B66D]">
-                Unified Study &amp; Active Recall Studio
-              </p>
-              <p className="text-xs text-[#E5D7C3] mt-0.5">
-                Study interactive chapters, 3D visuals &amp; syllabus notes, then jump straight into Quick Revise games and rapid concept sprints.
-              </p>
-            </div>
-            <div className="inline-flex rounded-xl bg-white/10 p-1 border border-white/15 shrink-0">
-              <button
-                type="button"
-                data-testid="learn-play-mode-chapters"
-                onClick={() => setLearnPlayMode('chapters')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  learnPlayMode === 'chapters'
-                    ? 'bg-emerald-500 text-white shadow-xs'
-                    : 'text-[#E5D7C3] hover:text-white'
-                }`}
-              >
-                <BookOpenCheck className="h-3.5 w-3.5" />
-                Class Learning Hub (233 Ch + Games &amp; Lab)
-              </button>
-              <button
-                type="button"
-                data-testid="learn-play-mode-quick-revise"
-                onClick={() => setLearnPlayMode('quick_revise')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  learnPlayMode === 'quick_revise'
-                    ? 'bg-[#D6B66D] text-[#142B46] shadow-xs'
-                    : 'text-[#E5D7C3] hover:text-white'
-                }`}
-              >
-                <Gamepad2 className="h-3.5 w-3.5" />
-                Quick Revise Arena
-              </button>
-            </div>
-          </div>
-
-          {learnPlayMode === 'chapters' ? (
-            <LearningPortalModule data={data} token={token} embedded />
-          ) : (
-            <ChapterStudyGameWorkspace
-              board={data.activeSchool.board}
-              userId={data.user.id}
-              userRole={data.user.role}
-              token={token}
-              studentName={activeLearnerName}
-              defaultClassLabel={defaultStudentClassLabel}
-              subjectSpecialty={data.user.subjectSpecialty}
-              registerRows={registerRows}
-              schoolResources={data.resources}
-            />
-          )}
+        <div data-testid="learn-play-studio-unified">
+          <LearningPortalModule
+            data={data}
+            token={token}
+            embedded
+            initialSurface={hubSurface}
+            initialSurfaceNonce={hubSurfaceNonce}
+            interactiveLabEnabled={canUseInteractiveLab}
+            onRefresh={onRefresh}
+          />
         </div>
-      ) : effectiveTab === 'interactive_lab' && canUseInteractiveLab ? (
-        <InteractiveLearningModule
-          data={data}
-          token={token}
-          onRefresh={onRefresh}
-          embedded
-        />
       ) : effectiveTab === 'hub' ? (
         <ClassSubjectResourceHub
           packs={drivePacks}

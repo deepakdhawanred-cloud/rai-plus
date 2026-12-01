@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /assets/
 Disallow: /api/
+Disallow: /app/
+Disallow: /school/
 
-Sitemap: /sitemap.xml
+Sitemap: https://thecounsellorai.com/sitemap.xml

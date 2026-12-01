@@ -1,70 +1,35 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Award,
+  BookOpenCheck,
+  Brain,
+  Building2,
   Bus,
-  Check,
-  ChevronDown,
+  CheckCircle2,
   Compass,
-  FileCheck2,
+  GraduationCap,
+  Layers,
+  Lock,
   Menu,
-  Shield,
+  MessageCircle,
+  ShieldCheck,
   Sparkles,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
-import {
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-} from 'recharts';
-import type {
-  BlogArticle,
-  CareerCounsellingRequest,
-  RouteRecommendationResult,
-  UserAccount,
-  UserRole,
-} from '../types';
-import {
-  CareerIntelligenceLandingPage,
-  DynamicPricingPage,
-  SsbAcademyLandingPage,
-} from './public/FlagshipPublicPages';
-import { SchoolMicrositePage } from './public/SchoolMicrositePage';
-import { toSchoolWebsiteSlug } from '../utils/schoolWebsiteEngine';
-import { RAI_PLUS_LOGO_URL } from '../utils/transportEngine';
+import type { BlogArticle, UserAccount } from '../types';
 import type { PublicDemoAccount } from './UnifiedLoginModal';
+import { PublicInteractivePreview } from './PublicInteractivePreview';
 import {
-  PublicFaqAccordion,
-  PublicInteractivePreview,
-  type PublicLang,
-} from './PublicInteractivePreview';
-import {
-  FloatingWhatsAppDemoButton,
-  LegalComplianceModal,
-  PublicPricingAndRoiSection,
-  type LegalDocKind,
-} from './PublicMarketingEnhancements';
-import { AnimatePresence, motion } from 'motion/react';
-import { AnimatedPageTransition, RAI_VARIANTS } from './motion/RaiMotionSystem';
-import { apiRequest } from '../utils/api';
-import {
-  ARCHITECTURE_PILLARS,
-  HERO_VCIP_RADAR_PREVIEW,
-  STAKEHOLDER_WORKSPACES,
-  findDemoAccountForRole,
-  validateCareerForm,
-  validateEnquiryForm,
-  validateParentAdmissionForm,
-  type ArchitecturePillarId,
-  type StakeholderRoleTabId,
-} from '../utils/publicHomeContent';
+  DemoContactForm,
+  PublicSeoPages,
+  type PublicSeoSlug,
+} from './public/PublicSeoPages';
+import { applyPublicPageSeo, initGa4IfConfigured, trackAnalyticsEvent } from '../utils/seoClient';
+import { RAI_PLUS_LOGO_URL } from '../utils/transportEngine';
 
-interface PublicSchoolSummary {
+export interface PublicSchoolSummary {
   id: string;
   name: string;
   code: string;
@@ -88,2584 +53,976 @@ interface PublicPortalProps {
   }) => void;
 }
 
-const INTEREST_OPTIONS = [
-  'Mathematics & Data',
-  'Physics & Engineering',
-  'Biology & Healthcare',
-  'Economics & Commerce',
-  'Law & Public Policy',
-  'Literature & Media',
-  'Design & Architecture',
-  'Skilled Entrepreneurship',
+type PublicView = 'home' | PublicSeoSlug;
+
+const NAV_ITEMS: Array<{ label: string; path: string; view: PublicView }> = [
+  { label: 'Home', path: '/', view: 'home' },
+  { label: 'Platform', path: '/platform', view: 'platform' },
+  { label: 'Solutions', path: '/solutions', view: 'solutions' },
+  { label: 'AI Solutions', path: '/ai-solutions', view: 'ai-solutions' },
+  { label: 'About Us', path: '/about', view: 'about' },
+  { label: 'Resources', path: '/resources', view: 'resources' },
+  { label: 'Contact', path: '/contact', view: 'contact' },
 ];
 
-const OPERATIONAL_COMPARISON = [
+function parsePublicViewFromPath(pathname: string): PublicView {
+  const clean = (pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+  if (clean === '/platform') return 'platform';
+  if (clean === '/solutions') return 'solutions';
+  if (clean === '/ai-solutions') return 'ai-solutions';
+  if (clean === '/about') return 'about';
+  if (clean === '/resources' || clean.startsWith('/resources/')) return 'resources';
+  if (clean === '/contact') return 'contact';
+  if (clean === '/privacy') return 'privacy';
+  if (clean === '/terms') return 'terms';
+  return 'home';
+}
+
+const VALUE_PILLARS = [
   {
-    area: 'Daily Notebook & Homework Checking',
-    before: 'Separate subject registers, manual parent diary notes, zero trait history',
-    after: '30-second whole-class entry auto-updates Academics, OLQs & Parent Alerts',
+    icon: Layers,
+    title: 'Intelligent School Management',
+    description:
+      'Unify attendance, fee ledgers, GPS transport monitoring, digital visitor register, photo gate passes, and staff operations in one structured ERP.',
   },
   {
-    area: 'Student Reasoning & Cognitive Growth',
-    before: 'Single exam percentage or opaque external test with no longitudinal view',
-    after: 'Original 6-domain VCIP radar & grouped progress bars + 5-min Daily Brain Gym',
+    icon: Brain,
+    title: 'Student Intelligence & Development',
+    description:
+      'Track holistic growth beyond marks with 15 Officer-Like Qualities (OLQs), 6-domain VCIP cognitive profiles, and protected developmental counselling.',
   },
   {
-    area: 'Chapter Revision & Study Resources',
-    before: 'Static textbook pages & unstructured coaching handouts',
-    after: 'Interactive chapter mindmaps & step-by-step flowcharts across Classes 1–12',
+    icon: Sparkles,
+    title: 'AI-Powered Educational Solutions',
+    description:
+      'Deliver interactive CBSE & HBSE chapters, animated storyboards, Quick Revision Arena, Concept Labs, and goal-based exam study planners.',
+  },
+];
+
+const PRODUCT_ECOSYSTEM = [
+  {
+    id: 'erp',
+    icon: Building2,
+    badge: 'Flagship Platform',
+    name: 'Rai Plus School ERP & Administration',
+    summary:
+      'Complete campus administration built for Indian K–12 schools and coaching institutes.',
+    benefits: [
+      'Fee Management, sibling billing & salary governance',
+      'Attendance (School In/Out + Morning/Evening Bus) & SMS alerts',
+      'Digital Visitor Register, Photo Gate Pass & Live GPS Transport',
+    ],
+    ctaLabel: 'Explore Platform',
+    targetPath: '/platform',
+    external: false,
   },
   {
-    area: 'Multi-Campus Compliance & Privacy',
-    before: 'Shared spreadsheets with mixed teacher access and zero audit logs',
-    after: 'Isolated school databases, UDISE+ / Haryana MIS readiness & protected counsellor notes',
+    id: 'learning-hub',
+    icon: BookOpenCheck,
+    badge: 'Classes 6–12',
+    name: 'Class Learning Hub & Quick Revision Arena',
+    summary:
+      'Interactive chapter-wise revision, animated storyboards, study games, and concept labs.',
+    benefits: [
+      '279 unified chapters & 48 animated Class 11–12 storyboards',
+      'Class 10 Revision Hub (82 chapters) & Quick Revision Arena',
+      'Available inside School ERP and independently via Student Hub',
+    ],
+    ctaLabel: 'Explore Student Hub',
+    targetPath: '/student-hub',
+    external: true,
+  },
+  {
+    id: 'ai-dev',
+    icon: Brain,
+    badge: 'Holistic Growth',
+    name: 'Student Development & AI Analytics',
+    summary:
+      'Longitudinal reasoning, character development, and academic intelligence tools.',
+    benefits: [
+      '15 OLQ tracking & 6-domain VCIP cognitive progression charts',
+      'AI Interactive Learning Lab & Virtual Soroban Abacus',
+      'Role-protected Clinical & Remedial Care records',
+    ],
+    ctaLabel: 'Explore AI Solutions',
+    targetPath: '/ai-solutions',
+    external: false,
+  },
+  {
+    id: 'counselling',
+    icon: Compass,
+    badge: '1-on-1 Guidance',
+    name: 'Personal Counselling & Career Guidance',
+    summary:
+      'Structured personal counselling, N3C developmental guidance, and career clarity.',
+    benefits: [
+      'Book confidential 1-on-1 counselling sessions online',
+      'N3C student & parent guidance frameworks',
+      'Goal-based Smart Study Planner (Study IQ) for board & competitive exams',
+    ],
+    ctaLabel: 'Explore Counselling',
+    targetPath: '/counselling',
+    external: true,
+  },
+];
+
+const AUDIENCE_SOLUTIONS = [
+  {
+    id: 'owners',
+    icon: Building2,
+    role: 'School Owners & Directors',
+    headline: 'Multi-campus visibility with strict financial & access governance.',
+    points: [
+      'Oversee multiple K–12 schools and coaching centres from one Director / COO scope',
+      'Real-time fee collection, pending dues, and campus-level module allotment',
+      'Complete audit trail for user creation, fee receipts, and operational approvals',
+    ],
+  },
+  {
+    id: 'principals',
+    icon: ShieldCheck,
+    role: 'Principals & Administrators',
+    headline: 'Run daily campus operations cleanly without spreadsheet silos.',
+    points: [
+      'Provision teacher, staff, parent, and student accounts with role-based permissions',
+      'Monitor live attendance, visitor logs, photo gate passes, and bus GPS routes',
+      'Approve report cards, track syllabus coverage, and review teacher content queries',
+    ],
+  },
+  {
+    id: 'teachers',
+    icon: GraduationCap,
+    role: 'Teachers',
+    headline: 'Spend less time on clerical registers and more time teaching.',
+    points: [
+      'One-go batch attendance and notebook checking in under a minute',
+      'Teach directly from the unified Class Learning Hub, Storyboards & Interactive Lab',
+      'Raise content edit queries on any chapter or visual right from the teaching screen',
+    ],
+  },
+  {
+    id: 'families',
+    icon: Users,
+    role: 'Parents & Students',
+    headline: 'Transparent daily updates and structured self-paced learning.',
+    points: [
+      'Instant School In/Out & bus boarding visibility, attendance summary, and fee receipts',
+      'Class-locked Learning Hub, Animated Storyboards, Study Games, and Concept Labs',
+      'Access to Smart Study Planner and Personal Counselling whenever guidance is needed',
+    ],
+  },
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Register your institution',
+    description:
+      'Share your school or group requirements and choose the exact modules your campus needs—from ERP essentials to full Student Intelligence.',
+  },
+  {
+    step: '02',
+    title: 'Configure your school ecosystem',
+    description:
+      'We set up your isolated school tenant, classes, fee structure, transport routes, and role-based login credentials for staff and families.',
+  },
+  {
+    step: '03',
+    title: 'Manage, monitor and improve performance',
+    description:
+      'Track daily attendance, fees, gate safety, classroom revision, and longitudinal student growth from one unified platform.',
   },
 ];
 
 export const PublicPortal: React.FC<PublicPortalProps> = ({
-  schoolsCount,
-  schools = [],
-  demoAccounts = [],
   publishedBlogs,
   onOpenLogin,
   onOpenStudyPlanner,
-  onQuickLoginRole,
-  onAuthSuccess,
 }) => {
-  type PublicPageView = 'home' | 'ssb_academy' | 'career_intelligence' | 'pricing' | 'school_website';
-
-  function resolveSchoolSlugFromPath(): string | null {
-    if (typeof window === 'undefined') return null;
-    const m = window.location.pathname.match(/^\/school\/([^/?#]+)/i);
-    return m ? decodeURIComponent(m[1]) : null;
-  }
-
-  function resolvePublicPageFromPath(): PublicPageView {
-    if (typeof window === 'undefined') return 'home';
-    const p = window.location.pathname.toLowerCase();
-    if (p.startsWith('/school/')) return 'school_website';
-    if (p.startsWith('/products/ssb-academy')) return 'ssb_academy';
-    if (p.startsWith('/products/career-intelligence')) return 'career_intelligence';
-    if (p === '/pricing' || p.startsWith('/pricing/')) return 'pricing';
-    return 'home';
-  }
-
-  const [publicPage, setPublicPage] = useState<PublicPageView>(() => resolvePublicPageFromPath());
-  const [activeSchoolSlug, setActiveSchoolSlug] = useState<string>(
-    () => resolveSchoolSlugFromPath() || 'vis-jjr-01',
+  const [activeView, setActiveView] = useState<PublicView>(() =>
+    typeof window === 'undefined' ? 'home' : parsePublicViewFromPath(window.location.pathname),
   );
-  const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedAudience, setSelectedAudience] = useState<string>('owners');
 
   useEffect(() => {
-    const onPop = () => {
-      setPublicPage(resolvePublicPageFromPath());
-      const slug = resolveSchoolSlugFromPath();
-      if (slug) setActiveSchoolSlug(slug);
+    initGa4IfConfigured();
+    const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+    applyPublicPageSeo(path, false);
+    trackAnalyticsEvent('page_view', { page_path: path });
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const nextView = parsePublicViewFromPath(window.location.pathname);
+      setActiveView(nextView);
+      applyPublicPageSeo(window.location.pathname, false);
+      trackAnalyticsEvent('page_view', { page_path: window.location.pathname });
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function navigateSchoolWebsite(slug: string) {
-    const clean = slug || 'vis-jjr-01';
-    setActiveSchoolSlug(clean);
-    setPublicPage('school_website');
-    setProductsMenuOpen(false);
-    setMobileNavOpen(false);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
+
+  function navigateInternal(path: string) {
+    const nextView = parsePublicViewFromPath(path);
+    setActiveView(nextView);
+    setMobileMenuOpen(false);
     if (typeof window !== 'undefined') {
-      const targetPath = `/school/${encodeURIComponent(clean)}`;
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({}, '', targetPath);
+      if (window.location.pathname !== path) {
+        window.history.pushState({}, '', path);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      applyPublicPageSeo(path, false);
+      trackAnalyticsEvent('page_view', { page_path: path });
     }
   }
 
-  function navigatePublicPage(target: Exclude<PublicPageView, 'school_website'>) {
-    setPublicPage(target);
-    setProductsMenuOpen(false);
-    setMobileNavOpen(false);
-    if (typeof window !== 'undefined') {
-      const pathMap: Record<Exclude<PublicPageView, 'school_website'>, string> = {
-        home: '/',
-        ssb_academy: '/products/ssb-academy',
-        career_intelligence: '/products/career-intelligence',
-        pricing: '/pricing',
-      };
-      if (window.location.pathname !== pathMap[target]) {
-        window.history.pushState({}, '', pathMap[target]);
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }
-
-  const [activeSection, setActiveSection] = useState<
-    'home' | 'architecture' | 'roles' | 'pricing' | 'career' | 'blog' | 'contact'
-  >('home');
-  const [heroAudience, setHeroAudience] = useState<'individuals' | 'schools'>('individuals');
-  const [legalDocOpen, setLegalDocOpen] = useState<LegalDocKind | null>(null);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [lang, setLang] = useState<PublicLang>('en');
-  const isHi = lang === 'hi';
-
-  // Interactive Architecture & Role Showcase state
-  const [activePillarId, setActivePillarId] = useState<ArchitecturePillarId>('erp_evidence');
-  const [activeRoleTabId, setActiveRoleTabId] = useState<StakeholderRoleTabId>('principal');
-  const [quickLoginBusy, setQuickLoginBusy] = useState<UserRole | null>(null);
-
-  // Career Counselling state
-  const [applicantName, setApplicantName] = useState('');
-  const [category, setCategory] = useState<CareerCounsellingRequest['category']>('School Student');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [currentStage, setCurrentStage] = useState('');
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(['Economics & Commerce']);
-  const [strengths, setStrengths] = useState('');
-  const [goalSummary, setGoalSummary] = useState('');
-  const [preferredSlot, setPreferredSlot] = useState('Saturday 11:00 IST');
-  const [careerSubmitting, setCareerSubmitting] = useState(false);
-  const [careerError, setCareerError] = useState<string | null>(null);
-  const [careerResult, setCareerResult] = useState<CareerCounsellingRequest | null>(null);
-
-  // Blog filter & reader
-  const [blogCategory, setBlogCategory] = useState<string>('All');
-  const [selectedArticle, setSelectedArticle] = useState<BlogArticle | null>(null);
-
-  // School registration, Parent Admissions & Contact enquiry
-  const [enquiryType, setEnquiryType] = useState<
-    'Parent Admission & Campus Visit' | 'School Demo & Onboarding' | 'General Contact'
-  >('Parent Admission & Campus Visit');
-  const [targetSchoolId, setTargetSchoolId] = useState<string>(schools[0]?.id || 'school-vis-jjr');
-  const [admStudentName, setAdmStudentName] = useState('');
-  const [admApplyingClass, setAdmApplyingClass] = useState('Class 6');
-  const [admVisitDate, setAdmVisitDate] = useState('');
-  const [schoolOrOrgName, setSchoolOrOrgName] = useState('');
-  const [contactName, setContactName] = useState('');
-  const [enqEmail, setEnqEmail] = useState('');
-  const [enqPhone, setEnqPhone] = useState('');
-  const [cityState, setCityState] = useState('');
-  const [board, setBoard] = useState('HBSE');
-  const [message, setMessage] = useState('');
-  const [enqSubmitting, setEnqSubmitting] = useState(false);
-  const [enqError, setEnqError] = useState<string | null>(null);
-  const [enqSuccess, setEnqSuccess] = useState<string | null>(null);
-  const [enqRecommendedRoute, setEnqRecommendedRoute] =
-    useState<RouteRecommendationResult | null>(null);
-
-  useEffect(() => {
-    if (schools.length > 0 && !schools.some((s) => s.id === targetSchoolId)) {
-      setTargetSchoolId(schools[0].id);
-    }
-  }, [schools, targetSchoolId]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return;
-    const sectionMap: Array<{
-      id: string;
-      nav: 'home' | 'architecture' | 'roles' | 'pricing' | 'career' | 'blog' | 'contact';
-    }> = [
-      { id: 'section-home', nav: 'home' },
-      { id: 'section-architecture', nav: 'architecture' },
-      { id: 'section-roles', nav: 'roles' },
-      { id: 'section-sample', nav: 'roles' },
-      { id: 'section-career', nav: 'career' },
-      { id: 'section-blog', nav: 'blog' },
-      { id: 'section-faq', nav: 'blog' },
-      { id: 'section-pricing', nav: 'pricing' },
-      { id: 'section-contact', nav: 'contact' },
-    ];
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (!visible) return;
-        const matched = sectionMap.find((s) => s.id === visible.target.id);
-        if (matched) setActiveSection(matched.nav);
-      },
-      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] },
-    );
-    sectionMap.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  const activePillar = useMemo(
-    () => ARCHITECTURE_PILLARS.find((p) => p.id === activePillarId) || ARCHITECTURE_PILLARS[0],
-    [activePillarId],
-  );
-  const activeRoleWorkspace = useMemo(
-    () =>
-      STAKEHOLDER_WORKSPACES.find((r) => r.id === activeRoleTabId) || STAKEHOLDER_WORKSPACES[0],
-    [activeRoleTabId],
-  );
-
-  const activeSchoolCities = useMemo(() => {
-    if (schools.length === 0) return 'Jhajjar · Kurukshetra · Karnal';
-    return Array.from(new Set(schools.map((s) => s.city))).join(' · ');
-  }, [schools]);
-
-  function scrollToSection(
-    id: 'home' | 'architecture' | 'roles' | 'pricing' | 'career' | 'blog' | 'contact',
-    presetEnquiryType?:
-      | 'Parent Admission & Campus Visit'
-      | 'School Demo & Onboarding'
-      | 'General Contact',
-  ) {
-    if (publicPage !== 'home') {
-      navigatePublicPage('home');
-      setTimeout(() => {
-        const el = document.getElementById(`section-${id}`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    }
-    setActiveSection(id);
-    setProductsMenuOpen(false);
-    setMobileNavOpen(false);
-    if (presetEnquiryType) {
-      setEnquiryType(presetEnquiryType);
-      setEnqError(null);
-      setEnqSuccess(null);
-    }
-    const el = document.getElementById(`section-${id}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  async function handleLaunchRolePortal(role: UserRole) {
-    const matched = findDemoAccountForRole(demoAccounts, role);
-    if (!matched || !onQuickLoginRole) {
-      onOpenLogin();
-      return;
-    }
-    setQuickLoginBusy(role);
-    try {
-      await onQuickLoginRole(matched.id);
-    } catch {
-      onOpenLogin();
-    } finally {
-      setQuickLoginBusy(null);
-    }
-  }
-
-  function toggleInterest(label: string) {
-    setSelectedInterests((prev) =>
-      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label],
-    );
-  }
-
-  async function handleCareerSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setCareerError(null);
-    const validationError = validateCareerForm({
-      applicantName,
-      email,
-      phone,
-      currentStage,
-      goalSummary,
-    });
-    if (validationError) {
-      setCareerError(validationError);
-      return;
-    }
-
-    setCareerSubmitting(true);
-    try {
-      const data = await apiRequest<{ request: CareerCounsellingRequest }>(
-        '/api/public/career-counselling',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            applicantName,
-            category,
-            email,
-            phone,
-            currentStage,
-            interests: selectedInterests,
-            strengths,
-            goalSummary,
-            preferredSlot,
-          }),
-        },
-      );
-      setCareerResult(data.request);
-    } catch (err) {
-      setCareerError(err instanceof Error ? err.message : 'Unable to submit request.');
-    } finally {
-      setCareerSubmitting(false);
-    }
-  }
-
-  async function handleEnquirySubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setEnqError(null);
-    setEnqSuccess(null);
-    setEnqRecommendedRoute(null);
-
-    if (enquiryType === 'Parent Admission & Campus Visit') {
-      const validationError = validateParentAdmissionForm({
-        studentName: admStudentName,
-        applyingClass: admApplyingClass,
-        parentName: contactName,
-        phone: enqPhone,
-        email: enqEmail,
-      });
-      if (validationError) {
-        setEnqError(validationError);
+  function handleBookDemoClick(source: string) {
+    trackAnalyticsEvent('book_demo_click', { source });
+    if (activeView === 'home') {
+      const el = document.getElementById('book-demo-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+        setMobileMenuOpen(false);
         return;
       }
-      setEnqSubmitting(true);
-      try {
-        const res = await apiRequest<{
-          ok: boolean;
-          schoolName?: string;
-          recommendedRoute?: RouteRecommendationResult | null;
-        }>('/api/public/admission-enquiry', {
-          method: 'POST',
-          body: JSON.stringify({
-            schoolId: targetSchoolId,
-            studentName: admStudentName,
-            applyingClass: admApplyingClass,
-            parentName: contactName,
-            phone: enqPhone,
-            email: enqEmail,
-            preferredVisitDate: admVisitDate,
-            locality: cityState,
-            notes: message,
-          }),
-        });
-        setEnqRecommendedRoute(res.recommendedRoute || null);
-        setEnqSuccess(
-          isHi
-            ? `${res.schoolName || 'विद्यालय'} की प्रवेश सूची (Admissions CRM) में अनुरोध दर्ज हो गया है। प्रवेश टीम शीघ्र संपर्क करेगी।`
-            : `Admission enquiry & campus visit logged directly into ${res.schoolName || 'the school'} Admissions CRM. Our admissions desk & faculty team will follow up shortly.`,
-        );
-        setAdmStudentName('');
-        setAdmVisitDate('');
-        setContactName('');
-        setEnqEmail('');
-        setEnqPhone('');
-        setCityState('');
-        setMessage('');
-      } catch (err) {
-        setEnqError(err instanceof Error ? err.message : 'Unable to submit admission enquiry.');
-      } finally {
-        setEnqSubmitting(false);
-      }
-      return;
     }
-
-    const validationError = validateEnquiryForm({
-      contactName,
-      email: enqEmail,
-      phone: enqPhone,
-      message,
-    });
-    if (validationError) {
-      setEnqError(validationError);
-      return;
-    }
-    setEnqSubmitting(true);
-    try {
-      await apiRequest<{ ok?: boolean }>('/api/public/enquiry', {
-        method: 'POST',
-        body: JSON.stringify({
-          type: enquiryType,
-          schoolOrOrgName,
-          contactName,
-          email: enqEmail,
-          phone: enqPhone,
-          cityState,
-          board,
-          message,
-        }),
-      });
-      setEnqSuccess(
-        enquiryType === 'School Demo & Onboarding'
-          ? 'School onboarding request registered. Our North India implementation team will reach out within 1 working day.'
-          : 'Enquiry logged directly into the school Admission CRM queue.',
-      );
-      setSchoolOrOrgName('');
-      setContactName('');
-      setEnqEmail('');
-      setEnqPhone('');
-      setCityState('');
-      setMessage('');
-    } catch (err) {
-      setEnqError(err instanceof Error ? err.message : 'Submission error');
-    } finally {
-      setEnqSubmitting(false);
-    }
+    navigateInternal('/contact');
   }
 
-  const blogCategories = ['All', ...Array.from(new Set(publishedBlogs.map((b) => b.category)))];
-  const filteredBlogs =
-    blogCategory === 'All'
-      ? publishedBlogs
-      : publishedBlogs.filter((b) => b.category === blogCategory);
-
-  const leadArticle = filteredBlogs[0] || null;
-  const secondaryArticles = filteredBlogs.slice(1);
-
-  if (publicPage === 'school_website') {
-    return (
-      <SchoolMicrositePage
-        schoolSlug={activeSchoolSlug}
-        onSelectSchoolSlug={(slug) => navigateSchoolWebsite(slug)}
-        onBackToRaiPlus={() => navigatePublicPage('home')}
-        onOpenLogin={onOpenLogin}
-      />
-    );
+  function handleLoginClick(source: string) {
+    trackAnalyticsEvent('login_click', { source });
+    setMobileMenuOpen(false);
+    onOpenLogin();
   }
+
+  const activeAudienceData =
+    AUDIENCE_SOLUTIONS.find((a) => a.id === selectedAudience) || AUDIENCE_SOLUTIONS[0];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16 md:pb-0">
-      {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
-          {/* Zone 1: Official Rai Plus Logo & Wordmark */}
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-clip">
+      {/* Skip to main content link for keyboard accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[#142B46] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
+
+      {/* PHASE 2: Clean 7-Item Navigation Header + Login + Book a Demo */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <a
-            href="#section-home"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              scrollToSection('home');
+              navigateInternal('/');
             }}
-            className="font-display text-xl font-extrabold tracking-tight text-[#142B46] whitespace-nowrap shrink-0 inline-flex items-center gap-2.5"
+            className="flex items-center gap-2.5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#142B46] rounded-lg"
           >
             <img
               src={RAI_PLUS_LOGO_URL}
-              alt="Rai Plus Logo"
-              className="h-9 w-9 rounded-lg border border-[#D6B66D]/70 object-cover bg-[#F3E6D8] shrink-0"
+              alt="The Counsellor AI — Rai Plus logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-lg border border-slate-200 object-cover bg-[#F3E6D8]"
             />
-            <span className="inline-flex items-baseline gap-0.5">
-              <span>RAI</span>
-              <span className="text-[#937024]">PLUS</span>
-              <span className="text-[#D6B66D] font-black leading-none" aria-hidden="true">+</span>
-            </span>
+            <div className="leading-tight">
+              <span className="block text-sm font-extrabold tracking-tight text-[#142B46]">
+                The Counsellor AI
+              </span>
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Rai Plus Ecosystem
+              </span>
+            </div>
           </a>
 
-          {/* Zone 2: Products Dropdown + concise single-line nav links */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium text-slate-600"
-          >
-            {/* Products Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={productsMenuOpen}
-                onClick={() => setProductsMenuOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                  publicPage === 'ssb_academy' || publicPage === 'career_intelligence'
-                    ? 'text-blue-900 font-semibold'
-                    : ''
-                }`}
-              >
-                Products{' '}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                    productsMenuOpen ? 'rotate-180' : ''
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeView === item.view;
+              return (
+                <a
+                  key={item.path}
+                  href={item.path}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateInternal(item.path);
+                  }}
+                  className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-slate-100 text-[#142B46] font-semibold'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
-                />
-              </button>
-              <AnimatePresence>
-              {productsMenuOpen && (
-                <motion.div
-                  variants={RAI_VARIANTS.dropdown}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className="absolute left-0 top-full mt-2 w-72 origin-top-left rounded-xl border border-slate-200 bg-white p-2 shadow-xl z-50 space-y-1 text-left"
-                  onMouseLeave={() => setProductsMenuOpen(false)}
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProductsMenuOpen(false);
-                      onOpenStudyPlanner?.('/counselling');
-                    }}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-rose-50 border border-rose-200/80 bg-rose-50/40"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#142B46]">Personal Counselling Centre</p>
-                      <span className="rounded bg-rose-700 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        4D N3C · HABITS
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">4D N3C Relationships (SSLD), Break the Loop &amp; Stress Care</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProductsMenuOpen(false);
-                      onOpenStudyPlanner?.('/student-hub');
-                    }}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-amber-50 border border-amber-200/80 bg-amber-50/40"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#142B46]">Rai Plus Student Hub</p>
-                      <span className="rounded bg-[#142B46] px-1.5 py-0.5 text-[9px] font-bold text-[#D6B66D]">
-                        7-DAY TRIAL
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">Class 6–12 Learning Hub, 10 Brain Games &amp; Study Plans</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProductsMenuOpen(false);
-                      onOpenStudyPlanner?.('/study-planner');
-                    }}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-indigo-50 border border-indigo-200/80 bg-indigo-50/50"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#142B46]">StudyIQ AI Study Planner</p>
-                      <span className="rounded bg-indigo-700 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        FREE AI
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">JEE · NEET · NDA · UPSC · Boards &amp; General Daily Routine</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('architecture')}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                  >
-                    <p className="text-xs font-bold text-[#142B46]">School ERP</p>
-                    <p className="text-[11px] text-slate-500">Multi-tenant Operations, Finance, Attendance &amp; HR</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('roles')}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                  >
-                    <p className="text-xs font-bold text-[#142B46]">AI Learning Ecosystem</p>
-                    <p className="text-[11px] text-slate-500">Classes 6–12 Portal, 3D Visuals &amp; Mindmaps</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigatePublicPage('ssb_academy')}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-amber-50 border border-amber-200/70 bg-amber-50/40"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#142B46]">SSB Academy</p>
-                      <span className="rounded bg-[#142B46] px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
-                        100 SETS
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">NDA · CDS · AFCAT · WAT/SRT/TAT/PPDT &amp; 15 OLQs</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigatePublicPage('career_intelligence')}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-emerald-50 border border-emerald-200/70 bg-emerald-50/40"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#0F2A3F]">Career Intelligence</p>
-                      <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        100% FREE
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">5-Stage IQ/EQ/AQ/CQ, Budget Bypass &amp; Global Roadmap</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('architecture')}
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-                  >
-                    <p className="text-xs font-bold text-[#142B46]">Smart Campus</p>
-                    <p className="text-[11px] text-slate-500">Inventory AI, GPS Transport, Gate Pass &amp; RFID</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigateSchoolWebsite(
-                        toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
-                      )
-                    }
-                    className="w-full rounded-lg px-3 py-2 text-left hover:bg-blue-50 border border-blue-200/70 bg-blue-50/40"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-[#142B46]">Partner School Websites</p>
-                      <span className="rounded bg-[#142B46] px-1.5 py-0.5 text-[9px] font-bold text-[#D6B66D]">
-                        LIVE SITES
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">Dedicated website for every onboarded school</p>
-                  </button>
-                </motion.div>
-              )}
-              </AnimatePresence>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/counselling')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-rose-900"
-            >
-              Counselling
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/student-hub')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-amber-900"
-            >
-              Student Hub
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/study-planner')}
-              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
-            >
-              <span>StudyIQ</span>
-              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
-                AI
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('career_intelligence')}
-              className={`inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                publicPage === 'career_intelligence' ? 'text-emerald-800 font-semibold' : ''
-              }`}
-            >
-              <span>Career</span>
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
-                FREE
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                navigateSchoolWebsite(
-                  toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
-                )
-              }
-              className="hidden xl:inline-block hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              Schools
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('pricing')}
-              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                publicPage === 'pricing' ? 'text-blue-900 font-semibold' : ''
-              }`}
-            >
-              Pricing
-            </button>
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
 
-          {/* Zone 3: Compact Language Toggle + Primary CTA (+ mobile menu affordance below md) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              role="group"
-              aria-label="Public site language switcher"
-              data-testid="public-lang-switcher"
-              className="hidden sm:inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 text-[11px] font-semibold"
-            >
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  !isHi ? 'bg-[#142B46] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('hi')}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  isHi ? 'bg-[#142B46] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                हिं
-              </button>
-            </div>
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={onOpenLogin}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#142B46] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D3A5C] shadow-xs transition-all whitespace-nowrap shrink-0"
+              data-testid="public-header-login-btn"
+              onClick={() => handleLoginClick('header')}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors min-h-[40px]"
             >
-              Portal Login
+              Login
             </button>
             <button
               type="button"
-              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileNavOpen}
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              className="md:hidden inline-flex items-center justify-center h-11 w-11 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
+              data-testid="public-header-demo-btn"
+              onClick={() => handleBookDemoClick('header')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E3B5C] transition-colors min-h-[40px]"
             >
-              {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              Book a Demo
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <div className="flex lg:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleLoginClick('mobile-header')}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 min-h-[44px]"
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileNavOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-5 py-3 divide-y divide-slate-100 text-sm font-medium text-slate-700 max-h-[75vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                onOpenStudyPlanner?.('/student-hub/register');
-              }}
-              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-amber-800"
-            >
-              <span>Student Hub + Class Learning Hub</span>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                7-DAY FREE
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                onOpenStudyPlanner?.('/counselling');
-              }}
-              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-rose-800"
-            >
-              <span>Personal Counselling (4D N3C SSLD)</span>
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900">
-                PRIVATE
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                onOpenStudyPlanner?.('/study-planner');
-              }}
-              className="flex w-full items-center justify-between text-left min-h-[44px] py-2.5 font-bold text-indigo-800"
-            >
-              <span>StudyIQ AI Study Planner</span>
-              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-900">
-                FREE PLAN
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('ssb_academy')}
-              className="block w-full text-left min-h-[44px] py-2.5 font-bold text-[#142B46]"
-            >
-              SSB Academy (100 Practice Sets)
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('career_intelligence')}
-              className="block w-full text-left min-h-[44px] py-2.5 font-bold text-emerald-700"
-            >
-              Career Intelligence (100% Free)
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                navigateSchoolWebsite(
-                  toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
-                )
-              }
-              className="block w-full text-left min-h-[44px] py-2.5 font-semibold text-[#142B46] hover:text-blue-900"
-            >
-              Partner School Websites
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('pricing')}
-              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
-            >
-              Pricing &amp; Packages
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('architecture')}
-              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
-            >
-              Architecture
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('roles')}
-              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
-            >
-              Role Workspaces
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('career')}
-              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
-            >
-              Career Guidance
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('blog')}
-              className="block w-full text-left min-h-[44px] py-2.5 hover:text-blue-900"
-            >
-              Knowledge Centre
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('contact')}
-              className="block w-full text-left min-h-[44px] py-2.5 text-blue-900 font-semibold"
-            >
-              Schedule School Walkthrough
-            </button>
-          </div>
+        {/* Accessible Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-1 shadow-lg"
+          >
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeView === item.view;
+              return (
+                <a
+                  key={item.path}
+                  href={item.path}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateInternal(item.path);
+                  }}
+                  className={`flex items-center rounded-lg px-3 py-2.5 text-sm font-medium min-h-[44px] ${
+                    isActive
+                      ? 'bg-slate-100 text-[#142B46] font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+            <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleLoginClick('mobile-drawer')}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 min-h-[44px]"
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBookDemoClick('mobile-drawer')}
+                className="rounded-xl bg-[#142B46] px-4 py-2.5 text-sm font-semibold text-white min-h-[44px]"
+              >
+                Book a Demo
+              </button>
+            </div>
+          </nav>
         )}
       </header>
 
-      <AnimatedPageTransition routeKey={publicPage}>
-      {publicPage === 'ssb_academy' ? (
-        <SsbAcademyLandingPage
-          onBackHome={() => navigatePublicPage('home')}
-          onNavigatePricing={() => navigatePublicPage('pricing')}
-          onOpenLogin={onOpenLogin}
-          onQuickDemoSsb={
-            onQuickLoginRole ? () => void handleLaunchRolePortal('ssb_student') : undefined
-          }
-          onRegistered={(payload) => onAuthSuccess?.(payload)}
-        />
-      ) : publicPage === 'career_intelligence' ? (
-        <CareerIntelligenceLandingPage
-          onBackHome={() => navigatePublicPage('home')}
-          onNavigatePricing={() => navigatePublicPage('pricing')}
-          onOpenLogin={onOpenLogin}
-          onQuickDemoCareer={
-            onQuickLoginRole ? () => void handleLaunchRolePortal('career_user') : undefined
-          }
-          onRegistered={(payload) => onAuthSuccess?.(payload)}
-        />
-      ) : publicPage === 'pricing' ? (
-        <DynamicPricingPage
-          onBackHome={() => navigatePublicPage('home')}
-          onNavigateSsb={() => navigatePublicPage('ssb_academy')}
-          onNavigateCareer={() => navigatePublicPage('career_intelligence')}
-        />
-      ) : (
-      <main>
-        {/* ==================== SECTION 1: HIGH-CONVERTING DUAL-AUDIENCE HERO + FLAGSHIP BENTO ==================== */}
-        <section
-          id="section-home"
-          className="relative overflow-hidden bg-gradient-to-b from-[#FAF5EC] via-white to-[#F5F8FC] border-b border-slate-200/80"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-7 pb-10 lg:pt-10 lg:pb-12 space-y-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-              <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
-                {/* Instant Audience Pathway Toggle */}
-                <div
-                  role="tablist"
-                  aria-label="Choose your Rai Plus pathway"
-                  className="inline-flex self-start rounded-xl border border-[#D6B66D]/60 bg-[#FAF1DF] p-1 text-xs font-bold"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={heroAudience === 'individuals'}
-                    onClick={() => setHeroAudience('individuals')}
-                    className={`rounded-lg px-3 py-1.5 min-h-[36px] transition-all ${
-                      heroAudience === 'individuals'
-                        ? 'bg-[#142B46] text-white shadow-xs'
-                        : 'text-[#7B5D1C] hover:text-[#142B46]'
-                    }`}
-                  >
-                    {isHi ? 'व्यक्ति व छात्र (7-दिन निःशुल्क)' : 'Individuals & Students · 7-Day Free Trial'}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={heroAudience === 'schools'}
-                    onClick={() => setHeroAudience('schools')}
-                    className={`rounded-lg px-3 py-1.5 min-h-[36px] transition-all ${
-                      heroAudience === 'schools'
-                        ? 'bg-[#142B46] text-white shadow-xs'
-                        : 'text-[#7B5D1C] hover:text-[#142B46]'
-                    }`}
-                  >
-                    {isHi ? 'स्कूल और कैंपस ERP' : 'K–12 Schools & Campuses'}
-                  </button>
-                </div>
-
-                <h1
-                  className="font-display text-3xl sm:text-5xl lg:text-[3.1rem] font-extrabold tracking-tight text-[#142B46] leading-[1.08]"
-                  style={{ textWrap: 'balance' }}
-                >
-                  {heroAudience === 'individuals'
-                    ? isHi
-                      ? 'सीखें, संतुलित बनें और आगे बढ़ें — बिना किसी स्कूल के सीधे जुड़ें।'
-                      : 'Learn smarter. Grow stronger. Start directly with zero school needed.'
-                    : isHi
-                      ? 'एक शिक्षा मंच। हर विद्यालय और विद्यार्थी की संपूर्ण 360° स्पष्टता।'
-                      : 'One education platform. Complete 360° clarity for every K–12 campus.'}
-                </h1>
-
-                <p className="text-sm sm:text-base leading-relaxed text-slate-600 max-w-xl">
-                  {heroAudience === 'individuals'
-                    ? isHi
-                      ? '7-दिन के निःशुल्क ट्रायल के साथ क्लास 6–12 लर्निंग हब, 10 ब्रेन गेम्स, StudyIQ AI स्टडी प्लानर और The Counsellor की 4D N3C रिलेशनशिप व हैबिट काउंसलिंग सीधे शुरू करें।'
-                      : 'Experience Class 6–12 interactive chapters, 10 cognitive Brain Games, StudyIQ AI Study Planner, and The Counsellor’s confidential 4D N3C Relationship & Habit Counselling — open directly to every individual, parent, and student.'
-                    : isHi
-                      ? 'अटेंडेंस, फाइनेंस 360° (डायरेक्ट स्कूल UPI सेटलमेंट), क्लास 6–12 लर्निंग पोर्टल, VCIP कॉग्निटिव प्रोफाइल और स्कूल वेबसाइट — एक ही सुरक्षित मल्टी-टेनेंट प्लेटफॉर्म पर।'
-                      : 'Unify Daily Operations, Direct School UPI Fee Settlement, Classes 6–12 Learning Portal, 15 OLQs, VCIP Cognitive Profiles, and a live school website in one isolated K–12 platform.'}
-                </p>
-
-                {/* Focused Single-Row CTA Hierarchy (Zero wrapping, Zero duplicate Portal Login!) */}
-                {heroAudience === 'individuals' ? (
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-xl bg-[#D6B66D] px-4 py-2.5 text-sm font-extrabold text-[#142B46] shadow-md hover:bg-[#E5C87E] transition-all whitespace-nowrap"
-                    >
-                      <Sparkles className="h-4 w-4 text-[#142B46]" />
-                      {isHi ? '7-दिन निःशुल्क ट्रायल' : 'Start 7-Day Free Trial'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/counselling')}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[46px] rounded-xl bg-rose-800 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition-all whitespace-nowrap"
-                    >
-                      {isHi ? '4D N3C काउंसलिंग' : '4D N3C Counselling'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/study-planner')}
-                      className="inline-flex items-center gap-1 min-h-[44px] px-1.5 text-sm font-bold text-indigo-900 hover:text-indigo-700 hover:underline whitespace-nowrap"
-                    >
-                      {isHi ? 'StudyIQ फ्री' : 'Try StudyIQ'}
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => navigatePublicPage('pricing')}
-                      className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl bg-[#142B46] px-5 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#1E3B5C] transition-all whitespace-nowrap"
-                    >
-                      {isHi ? 'स्कूल पैकेज देखें (₹199/वर्ष से)' : 'Compare School Packages (From ₹199/yr)'}
-                      <ArrowRight className="h-4 w-4 text-[#D6B66D]" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection('contact', 'School Demo & Onboarding')}
-                      className="inline-flex items-center justify-center gap-2 min-h-[46px] rounded-xl border border-[#142B46]/25 bg-white px-5 py-3 text-sm font-bold text-[#142B46] shadow-xs hover:bg-slate-50 transition-all whitespace-nowrap"
-                    >
-                      {isHi ? '15-मिनट डेमो बुक करें' : 'Book 15-Min Walkthrough'}
-                    </button>
-                  </div>
-                )}
-
-                <div className="pt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-800 whitespace-nowrap">
-                    <Check className="h-3.5 w-3.5" />
-                    {isHi ? 'कार्ड की आवश्यकता नहीं · 7-दिन ट्रायल' : '7-Day Free Trial · No Card Needed'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-rose-800 whitespace-nowrap">
-                    {isHi ? '4D N3C (SSLD) गोपनीय काउंसलिंग' : '4D N3C Confidential Counselling'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="whitespace-nowrap">
-                    {isHi ? 'DPDP 2023 सुरक्षित' : 'DPDP 2023 Compliant'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-6">
-                <div className="relative h-full min-h-[300px] lg:min-h-[380px] overflow-hidden rounded-2xl border border-[#D6B66D]/45 bg-[#142B46] shadow-xl">
-                  <img
-                    src="/assets/images/hero_campus_india_1794713007660.jpg"
-                    alt="Rai Plus campuses and student learning ecosystem across North India"
-                    referrerPolicy="no-referrer"
-                    fetchPriority="high"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#142B46]/85 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-[#F3E6D8]">
-                      Powered by The Counsellor · {activeSchoolCities}
-                    </span>
-                    <span className="rounded-full bg-emerald-600/95 px-3 py-1 text-[11px] font-extrabold text-white shadow-sm">
-                      Session 2026–27 Live
-                    </span>
-                  </div>
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0D1E33] via-[#142B46]/85 to-transparent p-5 pt-16 text-white space-y-2.5">
-                    <p className="font-display text-sm sm:text-base font-bold leading-snug text-white">
-                      {isHi
-                        ? 'व्यक्तिगत काउंसलिंग, स्वतंत्र स्टूडेंट हब (कक्षा 6–12), StudyIQ AI और K–12 स्कूल ERP — एक विश्वसनीय मंच।'
-                        : 'Personal Counselling, Independent Student Hub (Classes 6–12), StudyIQ AI & K–12 School ERP in one trusted platform.'}
-                    </p>
-                    <div className="grid grid-cols-3 gap-2 text-[10px] sm:text-[11px]">
-                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
-                        <span className="block font-extrabold text-[#F5D88A]">7 Days Free</span>
-                        <span className="text-slate-200">Individual Trial</span>
-                      </div>
-                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
-                        <span className="block font-extrabold text-emerald-300">233 Chapters</span>
-                        <span className="text-slate-200">Hub + Games Lab</span>
-                      </div>
-                      <div className="rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 px-2.5 py-1.5">
-                        <span className="block font-extrabold text-rose-200">4D N3C SSLD</span>
-                        <span className="text-slate-200">Private Care</span>
-                      </div>
+      {/* MAIN CONTENT */}
+      <main id="main-content" className="flex-1">
+        {activeView !== 'home' ? (
+          <PublicSeoPages
+            slug={activeView}
+            publishedBlogs={publishedBlogs}
+            onNavigate={navigateInternal}
+            onOpenLogin={() => handleLoginClick(`page-${activeView}`)}
+            onOpenExternalPublic={(p) => {
+              trackAnalyticsEvent('explore_rai_plus', { target: p });
+              onOpenStudyPlanner?.(p);
+            }}
+          />
+        ) : (
+          <>
+            {/* SECTION 1 — HERO SECTION */}
+            <section
+              id="section-home"
+              className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9]"
+            >
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 lg:py-28">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                  <div className="lg:col-span-6 space-y-6">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#142B46] shadow-2xs">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                      <span>The Counsellor AI · Powered by Rai Plus</span>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            {/* UNIFIED 3-CARD DIRECT-TO-CLIENT BENTO (ZERO SCHOOL INVOLVEMENT NEEDED) */}
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
-                    Open Directly to Everyone · Zero School Involvement Needed
-                  </p>
-                  <h2 className="font-display text-lg sm:text-2xl font-extrabold text-[#142B46]">
-                    Start Directly as an Individual, Parent, or Independent Student
-                  </h2>
-                </div>
-              </div>
+                    <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
+                      Intelligence That Transforms Education.
+                    </h1>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* Card 1: Independent Student Hub + Class 6-12 Learning Hub */}
-                <div className="rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-white to-indigo-50/30 p-5 shadow-xs flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D6B66D]">
-                        Student Hub · 7-Day Free Trial
-                      </span>
-                      <span className="text-[11px] font-bold text-amber-900">Classes 6–12</span>
-                    </div>
-                    <h3 className="font-display text-lg font-extrabold text-[#142B46] leading-snug">
-                      Class Learning Hub, 10 Brain Games &amp; Growth Profile
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      Access your exact class’s interactive chapters &amp; 3D visuals, 10 cognitive Brain Games, personal goals, and StudyIQ timetable — free for 7 days, then Static UPI QR verified by the COO.
+                    <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                      An integrated ecosystem of intelligent school management, student development and AI-powered educational solutions.
                     </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
-                      className="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E5C87E]"
-                    >
-                      Start 7-Day Trial
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/student-hub/games')}
-                      className="inline-flex items-center justify-center min-h-[44px] rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-50"
-                    >
-                      Try Games Free
-                    </button>
-                  </div>
-                </div>
 
-                {/* Card 2: Personal Counselling Centre + 4D N3C */}
-                <div className="rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/30 p-5 shadow-xs flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-rose-700 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                        Personal Counselling | The Counsellor
-                      </span>
-                      <span className="text-[11px] font-bold text-rose-900">100% Private</span>
-                    </div>
-                    <h3 className="font-display text-lg font-extrabold text-[#142B46] leading-snug">
-                      4D N3C Relationship Framework, Habits &amp; Stress Care
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      Understand relationships deeply through <strong>Needs, Circumstances, Characteristics &amp; Capacity</strong> (SSLD-aligned), transform habits with <strong>Break the Loop</strong>, or book confidential 1-on-1 counselling.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/counselling/n3c')}
-                      className="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-xl bg-rose-800 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700"
-                    >
-                      4D N3C Assessment
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/counselling/book')}
-                      className="inline-flex items-center justify-center min-h-[44px] rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-rose-900 hover:bg-rose-50"
-                    >
-                      Book Session
-                    </button>
-                  </div>
-                </div>
-
-                {/* Card 3: StudyIQ AI Study Planner */}
-                <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-[#142B46] via-[#1C3B63] to-[#10243C] p-5 text-white shadow-md flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D6B66D]/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#F3D892]">
-                        <Sparkles className="h-3 w-3" /> StudyIQ AI Planner
-                      </span>
-                      <span className="text-[11px] font-bold text-emerald-300">No Login Needed</span>
-                    </div>
-                    <h3 className="font-display text-lg font-extrabold leading-snug">
-                      Personalised Exam Roadmap &amp; 1-4-7-15-30 Revision
-                    </h3>
-                    <p className="text-xs text-slate-200 leading-relaxed">
-                      Build a 4-level roadmap, Target Achievement Calculator &amp; anti-burnout daily schedule for JEE, NEET, NDA (+ SSB), UPSC, CUET, Boards &amp; General Daily Routines.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenStudyPlanner?.('/study-planner')}
-                      className="flex-1 inline-flex items-center justify-center gap-1 min-h-[44px] rounded-xl bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#142B46] hover:bg-[#E7CB82]"
-                    >
-                      Build Free Plan <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                    {[
-                      { label: 'JEE', path: '/study-planner/jee' },
-                      { label: 'NEET', path: '/study-planner/neet' },
-                      { label: 'NDA', path: '/study-planner/nda' },
-                    ].map((item) => (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
                       <button
-                        key={item.path}
                         type="button"
-                        onClick={() => onOpenStudyPlanner?.(item.path)}
-                        className="min-h-[44px] rounded-xl border border-white/25 bg-white/10 px-2.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
+                        data-testid="hero-explore-platform-btn"
+                        onClick={() => {
+                          trackAnalyticsEvent('explore_rai_plus', { source: 'hero' });
+                          navigateInternal('/platform');
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#1E3B5C] shadow-sm transition-colors min-h-[48px]"
                       >
-                        {item.label}
+                        Explore Platform
+                        <ArrowRight className="h-4 w-4" />
                       </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* COMPACT 4-COLUMN SECONDARY ECOSYSTEM & PARTNER SITES BAR */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <button
-                type="button"
-                onClick={() => navigatePublicPage('pricing')}
-                className="group min-h-[44px] rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
-                  <span className="text-[#142B46]">School ERP 360°</span>
-                  <span className="font-mono text-blue-900">From ₹199/yr</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-snug">Direct School UPI Fees, Attendance, HR, VCIP &amp; Clinical Care.</p>
-                <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                  Compare 4 Packages <ArrowRight className="h-3 w-3" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigatePublicPage('ssb_academy')}
-                className="group min-h-[44px] rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
-                  <span className="text-[#142B46]">SSB Academy</span>
-                  <span className="font-mono text-amber-800">100 Sets</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-snug">WAT, SRT, TAT, PPDT + Voice GD Simulator &amp; 15 OLQ profile.</p>
-                <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                  Explore SSB Academy <ArrowRight className="h-3 w-3" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigatePublicPage('career_intelligence')}
-                className="group min-h-[44px] rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-left hover:border-emerald-700 hover:shadow-sm transition-all flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
-                  <span className="text-emerald-900">Career Intelligence</span>
-                  <span className="font-mono text-emerald-700">₹0 Forever</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-snug">5-Stage IQ/EQ/AQ/CQ, Budget Bypass &amp; 12-month roadmap.</p>
-                <span className="text-[11px] font-bold text-emerald-800 inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                  Start Free Discovery <ArrowRight className="h-3 w-3" />
-                </span>
-              </button>
-
-              {schools.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigateSchoolWebsite(
-                      toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
-                    )
-                  }
-                  className="group min-h-[44px] rounded-xl border border-blue-200 bg-blue-50/40 p-4 text-left hover:border-[#142B46] hover:shadow-sm transition-all flex flex-col justify-between gap-2"
-                >
-                  <div className="flex items-center justify-between text-[10px] font-extrabold uppercase">
-                    <span className="text-[#142B46]">Partner School Sites</span>
-                    <span className="font-mono text-blue-900">{schools.length} Live</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-snug truncate">
-                    {schools.map((s) => s.name.split(',')[0]).join(' · ')}
-                  </p>
-                  <span className="text-[11px] font-bold text-[#142B46] inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                    Visit {schools[0]?.name.split(',')[0]} <ArrowRight className="h-3 w-3" />
-                  </span>
-                </button>
-              )}
-            </div>
-
-            {/* Compact 4-Column Proof Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#29486B] rounded-2xl border border-[#142B46] bg-[#142B46] text-[#F3E6D8] shadow-sm">
-              <div className="p-4">
-                <p className="font-mono text-xl font-bold text-[#D6B66D] tabular-nums">{schoolsCount} Campuses</p>
-                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Isolated school tenants + standalone Student Hub</p>
-              </div>
-              <div className="p-4">
-                <p className="font-mono text-xl font-bold text-[#D6B66D] tabular-nums">7-Day Trial</p>
-                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Full individual product access · Static UPI QR verified by COO</p>
-              </div>
-              <div className="p-4">
-                <p className="font-mono text-xl font-bold text-[#6E987A] tabular-nums">4D N3C SSLD</p>
-                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">Needs · Circumstances · Characteristics · Capacity counselling</p>
-              </div>
-              <div className="p-4">
-                <p className="font-mono text-xl font-bold text-[#A9C5D8] tabular-nums">Nursery–12</p>
-                <p className="text-[11px] text-[#F3E6D8]/85 mt-0.5">233 interactive chapters, 234 visual packs, Study Games + Concept Lab</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ==================== SECTION 2: 5-PILLAR INTERACTIVE ARCHITECTURE ==================== */}
-        <section
-          id="section-architecture"
-          data-testid="home-architecture-section"
-          className="mx-auto max-w-7xl px-4 sm:px-6 py-12 lg:py-16 space-y-8"
-        >
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-semibold text-blue-900">
-                Five-Pillar Student &amp; Institutional Intelligence Architecture
-              </p>
-              <h2
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
-                style={{ textWrap: 'balance' }}
-              >
-                Every classroom, finance, and care record feeds one transparent picture.
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Inspect all five pillars below—including Today Workspace &amp; Finance 360°, 15
-                OLQs, VCIP Cognitive Profiles, Visual Mindmaps, and specialist-led Clinical &amp;
-                Developmental Care 360°—with strict privacy boundaries and zero automated diagnoses.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => scrollToSection('roles')}
-              className="text-sm font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0 self-start lg:self-auto"
-            >
-              See role-by-role workspaces →
-            </button>
-          </div>
-
-          {/* Interactive Pillar Selector + Live Preview Stage */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left Selector Column (4 Pillars) */}
-            <div
-              role="tablist"
-              aria-label="Four platform architecture pillars"
-              className="lg:col-span-5 flex flex-col gap-2.5"
-            >
-              {ARCHITECTURE_PILLARS.map((pillar) => {
-                const isSelected = pillar.id === activePillar.id;
-                return (
-                  <button
-                    key={pillar.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActivePillarId(pillar.id)}
-                    className={`rounded-xl border p-5 text-left transition-colors ${
-                      isSelected
-                        ? 'border-blue-900 bg-white shadow-xs'
-                        : 'border-slate-200 bg-white/70 hover:border-slate-300 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span
-                        className={`font-mono font-semibold ${
-                          isSelected ? 'text-blue-900' : 'text-amber-700'
-                        }`}
+                      <button
+                        type="button"
+                        data-testid="hero-book-demo-btn"
+                        onClick={() => handleBookDemoClick('hero')}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
                       >
-                        {pillar.index}. {pillar.shortLabel}
-                      </span>
-                      {isSelected && (
-                        <span className="text-[11px] font-semibold text-blue-900">Viewing</span>
-                      )}
+                        Book a Demo
+                      </button>
                     </div>
-                    <h3 className="mt-1.5 font-display text-base font-bold text-slate-900 leading-snug">
-                      {pillar.title}
-                    </h3>
-                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed line-clamp-2">
-                      {pillar.summary}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
 
-            {/* Right Interactive Proof Canvas */}
-            <div
-              data-testid="home-pillar-stage"
-              className="lg:col-span-7 rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between"
-            >
-              {/* Visual Header Media / Live Chart Preview */}
-              <div className="border-b border-slate-200 bg-slate-50/70">
-                {activePillar.id === 'vcip_cognitive' ? (
-                  <div className="p-6 space-y-3" data-testid="home-vcip-preview-chart">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-slate-900">
-                        Live Preview · Six-Domain VCIP Cognitive Radar (Baseline vs Latest)
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-slate-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Multi-School Tenant Isolation
                       </span>
-                      <span className="font-mono text-slate-500 tabular-nums">
-                        Non-clinical 0–100 scale
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        CBSE &amp; HBSE Aligned
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Role-Based Security
                       </span>
                     </div>
-                    <div className="h-56 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RadarChart data={HERO_VCIP_RADAR_PREVIEW} cx="50%" cy="50%" outerRadius="74%">
-                          <PolarGrid stroke="#E6D8C6" />
-                          <PolarAngleAxis
-                            dataKey="domain"
-                            tick={{ fill: '#142B46', fontSize: 11, fontWeight: 600 }}
-                          />
-                          <PolarRadiusAxis
-                            angle={30}
-                            domain={[0, 100]}
-                            tickCount={4}
-                            tick={{ fill: '#64778C', fontSize: 10 }}
-                          />
-                          <Radar
-                            name="Baseline"
-                            dataKey="baseline"
-                            stroke="#A9C5D8"
-                            fill="#A9C5D8"
-                            fillOpacity={0.38}
-                            strokeWidth={1.75}
-                          />
-                          <Radar
-                            name="Latest"
-                            dataKey="current"
-                            stroke="#142B46"
-                            fill="#6E987A"
-                            fillOpacity={0.32}
-                            strokeWidth={2.25}
-                          />
-                          <Tooltip />
-                        </RadarChart>
-                      </ResponsiveContainer>
+                  </div>
+
+                  {/* Clean Product Visual Stage */}
+                  <div className="lg:col-span-6">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/5">
+                      <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 mb-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-slate-200" />
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400">
+                          thecounsellorai.com · Rai Plus Workspace
+                        </span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Live Platform
+                        </span>
+                      </div>
+
+                      <div className="relative overflow-hidden rounded-xl border border-slate-100">
+                        <img
+                          src="/assets/images/hero_campus_india_1794713007660.jpg"
+                          alt="Rai Plus intelligent school campus management and classroom ecosystem"
+                          width={800}
+                          height={480}
+                          loading="eager"
+                          decoding="async"
+                          className="w-full h-56 sm:h-64 object-cover"
+                        />
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-3 gap-2.5">
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                            <Wallet className="h-3.5 w-3.5 text-[#142B46]" />
+                            School ERP
+                          </div>
+                          <p className="mt-1 text-xs font-bold text-slate-900">
+                            Fees, Attendance &amp; Gate Pass
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                            <BookOpenCheck className="h-3.5 w-3.5 text-violet-700" />
+                            Learning Hub
+                          </div>
+                          <p className="mt-1 text-xs font-bold text-slate-900">
+                            279 Chapters &amp; Storyboards
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                            <Bus className="h-3.5 w-3.5 text-emerald-700" />
+                            Safety &amp; GPS
+                          </div>
+                          <p className="mt-1 text-xs font-bold text-slate-900">
+                            Live Bus Tracking &amp; SMS
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                ) : activePillar.imageSrc ? (
-                  <div className="h-60 w-full overflow-hidden bg-slate-100">
-                    <img
-                      src={activePillar.imageSrc}
-                      alt={activePillar.imageAlt || activePillar.title}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Mechanism Chain & Outcome */}
-              <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-6">
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-mono font-semibold text-amber-800">
-                      Pillar {activePillar.index} · Operational Mechanism
-                    </p>
-                    <h3 className="font-display text-xl font-bold text-slate-900">
-                      {activePillar.title}
-                    </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">{activePillar.summary}</p>
-                  </div>
-
-                  <ul className="space-y-2.5 pt-1">
-                    {activePillar.mechanismChain.map((step, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
-                        <Check className="h-4 w-4 text-blue-900 shrink-0 mt-0.5" />
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-4">
-                  <div className="text-xs text-slate-600">
-                    <span className="font-semibold text-slate-900">Outcome: </span>
-                    {activePillar.measurableOutcome}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={quickLoginBusy !== null}
-                    onClick={() => void handleLaunchRolePortal(activePillar.recommendedRole)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    {quickLoginBusy === activePillar.recommendedRole
-                      ? 'Opening Demo...'
-                      : activePillar.ctaLabel}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
                 </div>
               </div>
-            </div>
-          </div>
+            </section>
 
-          {/* Asymmetric Before vs After + Ethical Safeguards Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white overflow-hidden">
-              <div className="border-b border-slate-200 px-6 py-4">
-                <h3 className="font-display text-base font-bold text-slate-900">
-                  Why Schools Replace Fragmented Registers with Rai Plus
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Concrete workflow shifts measured across daily academic and developmental operations
+            {/* SECTION 2 — CORE VALUE PROPOSITIONS (3 Pillars) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24">
+              <div className="max-w-2xl space-y-3 mb-12">
+                <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                  Core Architecture
                 </p>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
-                      <th className="py-3 px-6 font-semibold">School Process</th>
-                      <th className="py-3 px-4 font-semibold">Traditional Setup</th>
-                      <th className="py-3 px-6 font-semibold text-blue-900">Rai Plus</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {OPERATIONAL_COMPARISON.map((row) => (
-                      <tr key={row.area} className="align-top">
-                        <td className="py-3.5 px-6 font-semibold text-slate-900 whitespace-nowrap">
-                          {row.area}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-500 leading-relaxed">{row.before}</td>
-                        <td className="py-3.5 px-6 text-slate-800 font-medium leading-relaxed">
-                          {row.after}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="lg:col-span-4 rounded-xl border border-slate-200 bg-slate-900 text-white p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-4">
-                <p className="text-xs font-semibold text-amber-400">
-                  Ethical Assessment &amp; Fairness Charter
-                </p>
-                <h3 className="font-display text-lg font-bold leading-snug">
-                  Student intelligence designed to guide growth—never to stereotype or exclude.
-                </h3>
-                <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
-                  <li className="flex items-start gap-2.5">
-                    <Shield className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      Missing evidence is never scored as zero, and absences never auto-penalise
-                      OLQ development records.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Shield className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      Quiet, reflective students are never tagged as &ldquo;Passive&rdquo;, and
-                      VCIP cognitive scores are never converted into clinical IQ labels.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Shield className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      Daily Brain Gym practice logs remain strictly separated from formal timed
-                      cognitive assessments and confidential counsellor notes.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
-              >
-                Inspect Live Sandbox Portal <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* ==================== SECTION 3: STAKEHOLDER ROLE WORKSPACES ==================== */}
-        <section
-          id="section-roles"
-          data-testid="home-roles-section"
-          className="bg-white border-y border-slate-200 py-12 lg:py-16"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-7">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-semibold text-blue-900">
-                  Eleven Authorised Roles · One Unified Portal
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                  Built for every person who shapes a student’s journey.
+                <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                  Three pillars working together in one platform.
                 </h2>
               </div>
 
-              {/* Interactive Stakeholder Tabs */}
-              <div
-                role="tablist"
-                data-testid="home-roles-tablist"
-                aria-label="School stakeholder workspaces"
-                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
-              >
-                {STAKEHOLDER_WORKSPACES.map((ws) => {
-                  const active = ws.id === activeRoleWorkspace.id;
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {VALUE_PILLARS.map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <article
+                      key={pillar.title}
+                      className="rounded-2xl border border-slate-200 bg-white p-7 space-y-4 shadow-2xs hover:shadow-md transition-shadow"
+                    >
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#142B46] text-white">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900">{pillar.title}</h3>
+                      <p className="text-sm text-slate-600 leading-relaxed">{pillar.description}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* SECTION 3 — PRODUCT ECOSYSTEM */}
+            <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="max-w-2xl space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                      Product Ecosystem
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                      Modular solutions built to grow with your institution.
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigateInternal('/platform')}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:underline self-start sm:self-auto"
+                  >
+                    View all platform modules
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {PRODUCT_ECOSYSTEM.map((prod) => {
+                    const Icon = prod.icon;
+                    return (
+                      <article
+                        key={prod.id}
+                        className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 flex flex-col justify-between gap-6 hover:border-slate-300 hover:bg-white transition-all"
+                      >
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-[#142B46]">
+                              <Icon className="h-5 w-5" />
+                            </div>
+                            <span className="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {prod.badge}
+                            </span>
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-bold text-slate-900">{prod.name}</h3>
+                            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                              {prod.summary}
+                            </p>
+                          </div>
+                          <ul className="space-y-2 text-sm text-slate-700">
+                            {prod.benefits.map((b) => (
+                              <li key={b} className="flex items-start gap-2">
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                                <span>{b}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              trackAnalyticsEvent('explore_rai_plus', { product: prod.id });
+                              if (prod.external && onOpenStudyPlanner) {
+                                onOpenStudyPlanner(prod.targetPath);
+                              } else {
+                                navigateInternal(prod.targetPath);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:text-blue-900 hover:underline min-h-[44px]"
+                          >
+                            {prod.ctaLabel}
+                            <ArrowRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 4 — SOLUTIONS BY USER TYPE (4 Interactive Cards) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-10">
+              <div className="max-w-2xl space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                  Solutions by Role
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                  Focused workspaces for every member of your campus.
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" role="tablist" aria-label="Solutions by user type">
+                {AUDIENCE_SOLUTIONS.map((aud) => {
+                  const Icon = aud.icon;
+                  const active = aud.id === selectedAudience;
                   return (
                     <button
-                      key={ws.id}
+                      key={aud.id}
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setActiveRoleTabId(ws.id)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      onClick={() => setSelectedAudience(aud.id)}
+                      className={`text-left rounded-2xl border p-5 transition-all min-h-[96px] ${
                         active
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'border-[#142B46] bg-[#142B46] text-white shadow-md'
+                          : 'border-slate-200 bg-white text-slate-900 hover:border-slate-300'
                       }`}
                     >
-                      {ws.label}
+                      <Icon className={`h-5 w-5 mb-2.5 ${active ? 'text-amber-300' : 'text-[#142B46]'}`} />
+                      <span className="block text-sm font-bold">{aud.role}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
 
-            {/* Active Role Workspace Detail Card */}
-            <div
-              data-testid="home-role-card"
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-            >
-              <div className="lg:col-span-5 space-y-4">
-                <p className="text-xs font-semibold text-amber-800">
-                  {activeRoleWorkspace.roleTitle}
-                </p>
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
-                  {activeRoleWorkspace.headline}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {activeRoleWorkspace.summary}
-                </p>
-                <div className="pt-2 flex flex-wrap items-center gap-5 border-t border-slate-200">
-                  <div>
-                    <p className="text-[11px] text-slate-500">
-                      {activeRoleWorkspace.keyMetricLabel}
-                    </p>
-                    <p className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                      {activeRoleWorkspace.keyMetricValue}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={quickLoginBusy !== null}
-                    onClick={() => void handleLaunchRolePortal(activeRoleWorkspace.targetRole)}
-                    className="ml-auto inline-flex items-center gap-2 rounded-lg bg-blue-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    {quickLoginBusy === activeRoleWorkspace.targetRole
-                      ? 'Signing In...'
-                      : activeRoleWorkspace.ctaLabel}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {activeRoleWorkspace.dailyWorkflows.map((wf, idx) => (
-                  <div
-                    key={wf.title}
-                    className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-2.5"
-                  >
-                    <p className="font-mono text-xs font-semibold text-blue-900">0{idx + 1}</p>
-                    <h4 className="font-display text-sm font-bold text-slate-900 leading-snug">
-                      {wf.title}
-                    </h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">{wf.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ==================== SECTION 3B: ZERO-LOGIN 30-SECOND INTERACTIVE SAMPLE ==================== */}
-        <PublicInteractivePreview lang={lang} onOpenLogin={onOpenLogin} />
-
-        {/* ==================== SECTION 4: OPEN PUBLIC CAREER COUNSELLING ==================== */}
-        <section id="section-career" className="mx-auto max-w-7xl px-4 sm:px-6 py-12 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            <div className="lg:col-span-5 space-y-5">
-              <p className="text-xs font-semibold text-amber-800">
-                Open Public Service · No School ERP Account Required
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Career Counselling &amp; Stream Guidance
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Open to school students (Classes 8–12), college learners, graduates, and working
-                professionals evaluating stream choices, CUET/JEE/NEET/CLAT/NDA exams, or career
-                transitions.
-              </p>
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 aspect-[4/3]">
-                <img
-                  src="/assets/images/career_counselling_session_1794713007994.jpg"
-                  alt="Career counsellor reviewing academic stream charts with student"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 leading-relaxed">
-                <span className="font-semibold text-slate-900">Advisory Standard: </span>
-                Automated pathway briefs are structured conversation starters—not definitive
-                psychological diagnoses or career guarantees. Every serious recommendation is
-                reviewed by a qualified human Career Counsellor.
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-              <h3 className="font-display text-lg font-bold text-slate-900">
-                Request Career Advisory Brief &amp; Counsellor Session
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Receive an immediate structured brief and reserve a 1-on-1 review slot.
-              </p>
-
-              <form onSubmit={handleCareerSubmit} className="mt-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="cc-name"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Full Name
-                    </label>
-                    <input
-                      id="cc-name"
-                      type="text"
-                      value={applicantName}
-                      onChange={(e) => setApplicantName(e.target.value)}
-                      placeholder="e.g. Ritika Ahlawat"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cc-category"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Applicant Category
-                    </label>
-                    <select
-                      id="cc-category"
-                      value={category}
-                      onChange={(e) =>
-                        setCategory(e.target.value as CareerCounsellingRequest['category'])
-                      }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    >
-                      <option value="School Student">School Student (Class 8–12)</option>
-                      <option value="College Student">College Student</option>
-                      <option value="Graduate">Graduate</option>
-                      <option value="Working Professional">Working Professional</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="cc-email"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Email Address
-                    </label>
-                    <input
-                      id="cc-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ritika@example.in"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cc-phone"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Phone / WhatsApp
-                    </label>
-                    <input
-                      id="cc-phone"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98120 00000"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="cc-stage"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Current Class, Degree, or Role
-                    </label>
-                    <input
-                      id="cc-stage"
-                      type="text"
-                      value={currentStage}
-                      onChange={(e) => setCurrentStage(e.target.value)}
-                      placeholder="e.g. Class 10 HBSE · Stream Selection"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cc-slot"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      Preferred Appointment Slot
-                    </label>
-                    <input
-                      id="cc-slot"
-                      type="text"
-                      value={preferredSlot}
-                      onChange={(e) => setPreferredSlot(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-xs font-semibold text-slate-700 mb-2">
-                    Career &amp; Subject Interests
+              <div
+                role="tabpanel"
+                className="rounded-2xl border border-slate-200 bg-white p-7 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-2xs"
+              >
+                <div className="lg:col-span-5 space-y-3">
+                  <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#142B46]">
+                    {activeAudienceData.role}
                   </span>
-                  <div className="flex flex-wrap gap-2">
-                    {INTEREST_OPTIONS.map((item) => {
-                      const active = selectedInterests.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => toggleInterest(item)}
-                          className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                            active
-                              ? 'border-blue-900 bg-blue-900 text-white'
-                              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="cc-strengths"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
-                  >
-                    Observed Strengths or Exam Preferences
-                  </label>
-                  <input
-                    id="cc-strengths"
-                    type="text"
-                    value={strengths}
-                    onChange={(e) => setStrengths(e.target.value)}
-                    placeholder="e.g. Strong analytical writing, interested in CUET or CLAT"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="cc-goal"
-                    className="block text-xs font-semibold text-slate-700 mb-1"
-                  >
-                    Career Dilemma or Guidance Question
-                  </label>
-                  <textarea
-                    id="cc-goal"
-                    rows={3}
-                    value={goalSummary}
-                    onChange={(e) => setGoalSummary(e.target.value)}
-                    placeholder="Describe the stream, college, competitive exam, or career transition you want advice on."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-900 focus:outline-none"
-                  />
-                </div>
-
-                {careerError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700"
-                  >
-                    {careerError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={careerSubmitting}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 transition-colors"
-                >
-                  {careerSubmitting
-                    ? 'Preparing Advisory Brief...'
-                    : 'Generate Advisory Report & Book Session'}
-                  <Compass className="h-4 w-4" />
-                </button>
-              </form>
-
-              {careerResult && (
-                <div
-                  className="mt-6 rounded-xl border border-blue-200 bg-blue-50/40 p-5 space-y-2"
-                  data-testid="career-advisory-result"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                    <span className="font-semibold text-blue-900">
-                      Request Logged · Assigned to {careerResult.assignedCounsellor}
-                    </span>
-                    <span className="font-mono">Slot: {careerResult.preferredSlot}</span>
-                  </div>
-                  <p className="text-sm text-slate-800 leading-relaxed">
-                    {careerResult.aiAdvisoryReport}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ==================== SECTION 5: BLOG & KNOWLEDGE CENTRE ==================== */}
-        <section id="section-blog" className="bg-white border-t border-slate-200 py-12">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-              <div>
-                <p className="text-xs font-semibold text-blue-900">
-                  Research &amp; Practice Notes
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-                  Blog &amp; Knowledge Centre
-                </h2>
-                <p className="text-sm text-slate-600 mt-1">
-                  Practical articles on educational psychology, OLQ evidence, parenting, and Indian
-                  competitive pathways.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
-                {blogCategories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setBlogCategory(cat)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      blogCategory === cat
-                        ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {leadArticle ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                <article className="lg:col-span-6 rounded-xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 flex flex-col justify-between">
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-amber-800">{leadArticle.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{leadArticle.publishedDate}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{leadArticle.readTime}</span>
-                    </div>
-                    <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
-                      {leadArticle.title}
-                    </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">{leadArticle.excerpt}</p>
-                  </div>
-                  <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between gap-4">
-                    <span className="text-xs font-medium text-slate-600">
-                      By {leadArticle.author}
-                    </span>
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                    {activeAudienceData.headline}
+                  </h3>
+                  <div className="pt-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedArticle(leadArticle)}
-                      className="text-xs font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0"
+                      onClick={() => navigateInternal('/solutions')}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#142B46] hover:underline"
                     >
-                      Read Full Essay →
+                      Explore role workflows
+                      <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
-                </article>
-
-                <div className="lg:col-span-6 flex flex-col gap-4">
-                  {secondaryArticles.length > 0 ? (
-                    secondaryArticles.map((article) => (
-                      <article
-                        key={article.id}
-                        className="flex-1 rounded-xl border border-slate-200 bg-white p-6 flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                            <span className="font-medium text-amber-800">{article.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{article.publishedDate}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{article.readTime}</span>
-                          </div>
-                          <h3 className="font-display text-base font-bold text-slate-900 mt-2 leading-snug">
-                            {article.title}
-                          </h3>
-                          <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                            {article.excerpt}
-                          </p>
-                        </div>
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                          <span className="text-xs text-slate-500">{article.author}</span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedArticle(article)}
-                            className="text-xs font-semibold text-blue-900 hover:underline whitespace-nowrap shrink-0"
-                          >
-                            Read Article →
-                          </button>
-                        </div>
-                      </article>
-                    ))
-                  ) : (
-                    <div className="flex-1 rounded-xl border border-slate-200 bg-white p-6 flex items-center text-xs text-slate-500">
-                      Select &ldquo;All&rdquo; above to browse every published research note.
-                    </div>
-                  )}
                 </div>
+                <ul className="lg:col-span-7 space-y-3.5 text-sm text-slate-700">
+                  {activeAudienceData.points.map((pt) => (
+                    <li
+                      key={pt}
+                      className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-xs text-slate-500">
-                Loading published knowledge centre articles...
+            </section>
+
+            {/* SECTION 5 — HOW IT WORKS (3-Step Timeline) */}
+            <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
+                <div className="max-w-2xl space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                    Simple Onboarding
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                    Go live cleanly in three structured steps.
+                  </h2>
+                </div>
+
+                <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {HOW_IT_WORKS_STEPS.map((item) => (
+                    <li
+                      key={item.step}
+                      className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 space-y-3 relative"
+                    >
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#142B46] font-mono text-sm font-bold text-white">
+                        {item.step}
+                      </span>
+                      <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
+                      <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
+                    </li>
+                  ))}
+                </ol>
               </div>
-            )}
-          </div>
-        </section>
+            </section>
 
-        {/* ==================== SECTION 5B: PRINCIPAL & PARENT FAQ ACCORDION ==================== */}
-        <PublicFaqAccordion lang={lang} />
-
-        {/* ==================== SECTION 5C: OFFICIAL 2026–27 PLANS & QUOTE CALCULATOR ==================== */}
-        <PublicPricingAndRoiSection
-          lang={lang}
-          onSelectPlan={(planName) => {
-            setMessage(`Interested in ${planName} — please schedule a 15-minute live walkthrough.`);
-            scrollToSection('contact', 'School Demo & Onboarding');
-          }}
-          onOpenFullPricing={() => navigatePublicPage('pricing')}
-          onOpenSsb={() => navigatePublicPage('ssb_academy')}
-          onOpenCareer={() => navigatePublicPage('career_intelligence')}
-        />
-
-        {/* ==================== SECTION 6: PARENT ADMISSIONS & SCHOOL ONBOARDING ==================== */}
-        <section id="section-contact" className="bg-slate-900 text-white py-12 lg:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5 space-y-5">
-              <p className="text-xs font-semibold text-amber-400">
-                {enquiryType === 'Parent Admission & Campus Visit'
-                  ? isHi
-                    ? 'अभिभावक प्रवेश डेस्क · सीधे विद्यालय Admissions CRM में दर्ज'
-                    : 'Parent Admissions Desk · Direct Campus CRM Routing'
-                  : 'Institutional Onboarding · Direct North India Support'}
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
-                {enquiryType === 'Parent Admission & Campus Visit'
-                  ? isHi
-                    ? 'प्रवेश पूछताछ दर्ज करें या विद्यालय कैंपस विज़िट बुक करें।'
-                    : 'Submit an admission enquiry or schedule a guided campus visit.'
-                  : 'Deploy Rai Plus across your school in one academic term.'}
-              </h2>
-              <p className="text-sm text-slate-300 leading-relaxed">
-                {enquiryType === 'Parent Admission & Campus Visit'
-                  ? isHi
-                    ? 'आपकी प्रवेश पूछताछ सीधे चुने गए विद्यालय की Admissions टीम व शिक्षकों को दिखाई देती है—बिना किसी कॉल-सेंटर देरी के।'
-                    : 'Every parent admission enquiry routes directly into your chosen school’s live Admissions CRM queue for immediate counsellor and faculty follow-up.'
-                  : 'Every partner school receives a strictly isolated tenant database, HBSE / NCERT / CBSE curriculum templates, Haryana MIS & UDISE+ readiness checklists, and faculty onboarding workshops.'}
-              </p>
-              <div className="space-y-3 pt-2 text-sm text-slate-300">
-                <div className="flex items-start gap-3">
-                  <Shield className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                  <span>Dedicated school-by-school database isolation and role permissions</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <FileCheck2 className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                  <span>
-                    Audit-logged marks, fee receipts, Finance 360°, VCIP &amp; Clinical Care governance
-                  </span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Users className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-                  <span>On-campus implementation &amp; teacher training across Haryana &amp; NCR</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 rounded-xl border border-slate-700 bg-slate-800/80 p-6 sm:p-8">
-              <div className="flex flex-wrap items-center gap-2 mb-5">
-                {(
-                  [
-                    'Parent Admission & Campus Visit',
-                    'School Demo & Onboarding',
-                    'General Contact',
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      setEnquiryType(t);
-                      setEnqError(null);
-                      setEnqSuccess(null);
-                    }}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      enquiryType === t
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
+            {/* SECTION 6 — PRODUCT EXPERIENCE (Authentic Interactive Product Preview) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 space-y-10">
+              <div className="max-w-2xl space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                  Product Experience
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                  Explore the actual Rai Plus interface before you onboard.
+                </h2>
               </div>
 
-              <form onSubmit={handleEnquirySubmit} className="space-y-4">
-                {enquiryType === 'Parent Admission & Campus Visit' ? (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="adm-school"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'विद्यालय चुनें' : 'Select Campus / School'}
-                        </label>
-                        <select
-                          id="adm-school"
-                          value={targetSchoolId}
-                          onChange={(e) => setTargetSchoolId(e.target.value)}
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                        >
-                          {schools.length > 0 ? (
-                            schools.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name} ({s.city} · {s.board})
-                              </option>
-                            ))
-                          ) : (
-                            <option value="school-vis-jjr">
-                              Virat International School (Jhajjar · HBSE)
-                            </option>
-                          )}
-                        </select>
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="adm-class"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'प्रवेश कक्षा' : 'Applying Class'}
-                        </label>
-                        <select
-                          id="adm-class"
-                          value={admApplyingClass}
-                          onChange={(e) => setAdmApplyingClass(e.target.value)}
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                        >
-                          {[
-                            'Nursery',
-                            'KG',
-                            'Class 1',
-                            'Class 2',
-                            'Class 3',
-                            'Class 4',
-                            'Class 5',
-                            'Class 6',
-                            'Class 7',
-                            'Class 8',
-                            'Class 9',
-                            'Class 10',
-                            'Class 11',
-                            'Class 12',
-                          ].map((cls) => (
-                            <option key={cls} value={cls}>
-                              {cls}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+              <PublicInteractivePreview lang="en" onOpenLogin={() => handleLoginClick('interactive-preview')} />
+            </section>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="adm-student"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'विद्यार्थी का नाम' : 'Student Full Name'}
-                        </label>
-                        <input
-                          id="adm-student"
-                          type="text"
-                          value={admStudentName}
-                          onChange={(e) => setAdmStudentName(e.target.value)}
-                          placeholder="e.g. Aarav Deswal"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="adm-parent"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'अभिभावक का नाम' : 'Parent / Guardian Name'}
-                        </label>
-                        <input
-                          id="adm-parent"
-                          type="text"
-                          value={contactName}
-                          onChange={(e) => setContactName(e.target.value)}
-                          placeholder="e.g. Rajesh Deswal"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                    </div>
+            {/* SECTION 7 — TRUST & CREDIBILITY (100% Verifiable Architecture & Security) */}
+            <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
+                <div className="max-w-2xl space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
+                    Security &amp; Institutional Readiness
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                    Built for serious school governance and data privacy.
+                  </h2>
+                </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div>
-                        <label
-                          htmlFor="adm-phone"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'मोबाइल / WhatsApp' : 'Mobile / WhatsApp'}
-                        </label>
-                        <input
-                          id="adm-phone"
-                          type="tel"
-                          value={enqPhone}
-                          onChange={(e) => setEnqPhone(e.target.value)}
-                          placeholder="+91 98120 12345"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="adm-visit"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'पसंदीदा विज़िट तिथि' : 'Preferred Visit Date'}
-                        </label>
-                        <input
-                          id="adm-visit"
-                          type="date"
-                          value={admVisitDate}
-                          onChange={(e) => setAdmVisitDate(e.target.value)}
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="adm-locality"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {isHi ? 'क्षेत्र / गाँव / शहर' : 'Locality / Village / City'}
-                        </label>
-                        <input
-                          id="adm-locality"
-                          type="text"
-                          value={cityState}
-                          onChange={(e) => setCityState(e.target.value)}
-                          placeholder="e.g. Sector 6, Jhajjar"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="adm-notes"
-                        className="block text-xs font-medium text-slate-300 mb-1"
-                      >
-                        {isHi ? 'अतिरिक्त जानकारी (वैकल्पिक)' : 'Transport, Sibling, or Support Notes (Optional)'}
-                      </label>
-                      <textarea
-                        id="adm-notes"
-                        rows={2}
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="e.g. Need bus route info from Bahadurgarh Road or speech-support walkthrough."
-                        className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="enq-org"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          {enquiryType === 'School Demo & Onboarding'
-                            ? 'School Name'
-                            : 'Student / Visitor Name'}
-                        </label>
-                        <input
-                          id="enq-org"
-                          type="text"
-                          value={schoolOrOrgName}
-                          onChange={(e) => setSchoolOrOrgName(e.target.value)}
-                          placeholder="e.g. Arya Senior Secondary School"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="enq-contact"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          Contact Person Name
-                        </label>
-                        <input
-                          id="enq-contact"
-                          type="text"
-                          value={contactName}
-                          onChange={(e) => setContactName(e.target.value)}
-                          placeholder="Principal / Coordinator Name"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div>
-                        <label
-                          htmlFor="enq-email"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          Email
-                        </label>
-                        <input
-                          id="enq-email"
-                          type="email"
-                          value={enqEmail}
-                          onChange={(e) => setEnqEmail(e.target.value)}
-                          placeholder="office@school.edu.in"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="enq-phone"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          Phone
-                        </label>
-                        <input
-                          id="enq-phone"
-                          type="tel"
-                          value={enqPhone}
-                          onChange={(e) => setEnqPhone(e.target.value)}
-                          placeholder="+91 98120 12345"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="enq-board"
-                          className="block text-xs font-medium text-slate-300 mb-1"
-                        >
-                          Board / City
-                        </label>
-                        <input
-                          id="enq-board"
-                          type="text"
-                          value={cityState}
-                          onChange={(e) => setCityState(e.target.value)}
-                          placeholder="Rohtak, Haryana · HBSE"
-                          className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="enq-msg"
-                        className="block text-xs font-medium text-slate-300 mb-1"
-                      >
-                        Requirements or Questions
-                      </label>
-                      <textarea
-                        id="enq-msg"
-                        rows={3}
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Share student strength, preferred demonstration date, or question."
-                        className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {enqError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-red-400/50 bg-red-950/60 px-3.5 py-2 text-xs text-red-200"
-                  >
-                    {enqError}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
+                    <Lock className="h-5 w-5 text-[#142B46]" />
+                    <h3 className="text-base font-bold text-slate-900">Strict Multi-School Isolation</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      Every institution’s students, fees, staff, and reports are isolated at the tenant and API level—zero cross-school data visibility.
+                    </p>
                   </div>
-                )}
-                {enqSuccess && (
-                  <div
-                    role="status"
-                    data-testid="school-enquiry-success"
-                    className="rounded-lg border border-emerald-400/50 bg-emerald-950/60 px-3.5 py-2.5 text-xs text-emerald-200 space-y-2"
-                  >
-                    <p>{enqSuccess}</p>
-                    {enqRecommendedRoute && (
-                      <div
-                        data-testid="public-enquiry-recommended-route"
-                        className="rounded-lg border border-[#D6B66D]/60 bg-[#142B46]/90 px-3 py-2.5 text-[#F3E6D8] space-y-1"
-                      >
-                        <p className="font-bold text-[#D6B66D] inline-flex items-center gap-1.5">
-                          <Bus className="h-3.5 w-3.5 shrink-0" />
-                          Most Recommended Bus Route Connected: {enqRecommendedRoute.routeCode} ·{' '}
-                          {enqRecommendedRoute.routeName}
-                        </p>
-                        <p className="text-[11px] text-[#A9C5D8]">
-                          Nearest Stop: <strong className="text-white">{enqRecommendedRoute.stopName}</strong>{' '}
-                          (Pickup {enqRecommendedRoute.pickupTime} · Drop {enqRecommendedRoute.dropTime}) ·{' '}
-                          Bus {enqRecommendedRoute.busNumber} · Driver: {enqRecommendedRoute.driverName} (
-                          {enqRecommendedRoute.driverPhone}) · {enqRecommendedRoute.availableSeats} seats open
-                        </p>
-                      </div>
-                    )}
+                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
+                    <ShieldCheck className="h-5 w-5 text-[#142B46]" />
+                    <h3 className="text-base font-bold text-slate-900">Encrypted Sessions &amp; RBAC</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      Salted password hashing, HttpOnly refresh-rotated sessions, instant account suspension revocation, and full administrative audit logs.
+                    </p>
                   </div>
-                )}
+                  <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-2.5">
+                    <CheckCircle2 className="h-5 w-5 text-[#142B46]" />
+                    <h3 className="text-base font-bold text-slate-900">Indian Board &amp; Compliance Ready</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      Designed around CBSE, HBSE, and Indian coaching workflows—supporting UDISE+ / MIS identifiers, rupee fee ledgers, and bilingual learning.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-                <button
-                  type="submit"
-                  disabled={enqSubmitting}
-                  className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-60 transition-colors"
-                >
-                  {enqSubmitting
-                    ? 'Submitting...'
-                    : enquiryType === 'Parent Admission & Campus Visit'
-                      ? isHi
-                        ? 'प्रवेश अनुरोध दर्ज करें'
-                        : 'Submit Admission & Visit Request'
-                      : 'Submit Institutional Enquiry'}
-                </button>
-              </form>
-            </div>
-          </div>
-        </section>
+            {/* SECTION 8 — FINAL CTA + VERIFIED DEMO BOOKING */}
+            <section
+              id="book-demo-section"
+              className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24"
+            >
+              <div className="rounded-3xl bg-[#142B46] p-8 sm:p-12 lg:p-14 text-white grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div className="lg:col-span-5 space-y-5">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
+                    Get Started
+                  </p>
+                  <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    Ready to Transform the Way Your Institution Works?
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                    Schedule a live walkthrough of Rai Plus tailored to your school, coaching centre, or multi-campus group.
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => navigateInternal('/contact')}
+                      className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
+                    >
+                      Contact Us
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        trackAnalyticsEvent('explore_rai_plus', { source: 'final_cta' });
+                        onOpenStudyPlanner?.('/student-hub');
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 min-h-[44px]"
+                    >
+                      Explore Rai Plus
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 text-slate-900">
+                  <DemoContactForm compact />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </main>
-      )}
-      </AnimatedPageTransition>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-slate-200 bg-[#F3E6D8]/45 pb-20 md:pb-0">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-600">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <img
-              src={RAI_PLUS_LOGO_URL}
-              alt="Rai Plus Logo"
-              className="h-7 w-7 rounded-md border border-[#D6B66D]/60 object-cover bg-[#F3E6D8]"
-            />
-            <span className="font-display font-extrabold tracking-tight text-[#142B46]">
-              RAI <span className="text-[#937024]">PLUS</span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>The Complete Education Intelligence Platform · Powered by The Counsellor</span>
+      {/* SECTION 9 — STRUCTURED COMPACT FOOTER */}
+      <footer className="border-t border-slate-200 bg-white text-slate-600">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
+          <div className="lg:col-span-2 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={RAI_PLUS_LOGO_URL}
+                alt="The Counsellor AI logo"
+                width={32}
+                height={32}
+                loading="lazy"
+                className="h-8 w-8 rounded-lg border border-slate-200 object-cover bg-[#F3E6D8]"
+              />
+              <span className="text-sm font-extrabold text-[#142B46]">The Counsellor AI</span>
+            </div>
+            <p className="text-xs leading-relaxed max-w-xs text-slate-500">
+              Integrated school management software, student intelligence, and AI-powered educational solutions through Rai Plus.
+            </p>
+            <div className="flex items-center gap-3 pt-1 text-xs font-semibold text-slate-700">
+              <a href="tel:+919992023224" className="hover:text-[#142B46] hover:underline">
+                +91 99920 23224
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="https://wa.me/919992023224"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <button
-              type="button"
-              onClick={() => scrollToSection('architecture')}
-              className="hover:text-slate-900"
-            >
-              Architecture
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('roles')}
-              className="hover:text-slate-900"
-            >
-              Role Workspaces
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/counselling')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-rose-900"
-            >
-              Personal Counselling
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/student-hub')}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-amber-900"
-            >
-              Student Hub
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenStudyPlanner?.('/study-planner')}
-              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 font-semibold text-indigo-900"
-            >
-              <span>StudyIQ AI Planner</span>
-              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-800">
-                NEW
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('ssb_academy')}
-              className="hover:text-slate-900 font-semibold"
-            >
-              SSB Academy
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('career_intelligence')}
-              className="hover:text-emerald-800 font-semibold text-emerald-700"
-            >
-              Free Career Intelligence
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                navigateSchoolWebsite(
-                  toSchoolWebsiteSlug(schools[0]?.code || schools[0]?.name || 'vis-jjr-01'),
-                )
-              }
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              School Websites
-            </button>
-            <button
-              type="button"
-              onClick={() => navigatePublicPage('pricing')}
-              className="hover:text-slate-900 font-semibold"
-            >
-              2026–27 Pricing
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDocOpen('privacy')}
-              className="hover:text-slate-900"
-            >
-              Privacy Policy
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDocOpen('dpdp')}
-              className="hover:text-slate-900"
-            >
-              DPDP Child Data Safeguards
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDocOpen('terms')}
-              className="hover:text-slate-900"
-            >
-              Terms
-            </button>
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="hover:text-slate-900 font-semibold text-blue-900"
-            >
-              Portal Login
-            </button>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Products</h3>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a href="/platform" onClick={(e) => { e.preventDefault(); navigateInternal('/platform'); }} className="hover:text-[#142B46]">
+                  Rai Plus School ERP
+                </a>
+              </li>
+              <li>
+                <a href="/student-hub" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/student-hub'); }} className="hover:text-[#142B46]">
+                  Class Learning Hub
+                </a>
+              </li>
+              <li>
+                <a href="/counselling" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/counselling'); }} className="hover:text-[#142B46]">
+                  Personal Counselling
+                </a>
+              </li>
+              <li>
+                <a href="/study-planner" onClick={(e) => { e.preventDefault(); onOpenStudyPlanner?.('/study-planner'); }} className="hover:text-[#142B46]">
+                  Smart Study Planner
+                </a>
+              </li>
+            </ul>
           </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Solutions</h3>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a href="/solutions" onClick={(e) => { e.preventDefault(); navigateInternal('/solutions'); }} className="hover:text-[#142B46]">
+                  For School Owners
+                </a>
+              </li>
+              <li>
+                <a href="/solutions" onClick={(e) => { e.preventDefault(); navigateInternal('/solutions'); }} className="hover:text-[#142B46]">
+                  For Principals &amp; Teachers
+                </a>
+              </li>
+              <li>
+                <a href="/ai-solutions" onClick={(e) => { e.preventDefault(); navigateInternal('/ai-solutions'); }} className="hover:text-[#142B46]">
+                  AI Education Solutions
+                </a>
+              </li>
+              <li>
+                <a href="/resources" onClick={(e) => { e.preventDefault(); navigateInternal('/resources'); }} className="hover:text-[#142B46]">
+                  Resources
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">Company</h3>
+            <ul className="space-y-2 text-xs">
+              <li>
+                <a href="/about" onClick={(e) => { e.preventDefault(); navigateInternal('/about'); }} className="hover:text-[#142B46]">
+                  About Us
+                </a>
+              </li>
+              <li>
+                <a href="/contact" onClick={(e) => { e.preventDefault(); navigateInternal('/contact'); }} className="hover:text-[#142B46]">
+                  Contact &amp; Demo
+                </a>
+              </li>
+              <li>
+                <a href="/privacy" onClick={(e) => { e.preventDefault(); navigateInternal('/privacy'); }} className="hover:text-[#142B46]">
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a href="/terms" onClick={(e) => { e.preventDefault(); navigateInternal('/terms'); }} className="hover:text-[#142B46]">
+                  Terms &amp; Conditions
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-100 py-4 px-4 sm:px-6 text-center text-[11px] text-slate-400">
+          © {new Date().getFullYear()} The Counsellor AI · Rai Plus Education Intelligence Platform. All rights reserved.
         </div>
       </footer>
-
-      <FloatingWhatsAppDemoButton isHi={isHi} />
-      <LegalComplianceModal doc={legalDocOpen} onClose={() => setLegalDocOpen(null)} />
-
-      {/* Blog Article Reader Modal */}
-      {selectedArticle && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="article-modal-title"
-        >
-          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xl space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-medium text-amber-800">
-                  {selectedArticle.category} · {selectedArticle.publishedDate} ·{' '}
-                  {selectedArticle.readTime}
-                </p>
-                <h3
-                  id="article-modal-title"
-                  className="font-display text-xl font-bold text-slate-900 mt-1"
-                >
-                  {selectedArticle.title}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">By {selectedArticle.author}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedArticle(null)}
-                aria-label="Close article reader"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="text-sm text-slate-700 leading-relaxed border-t border-slate-100 pt-4">
-              {selectedArticle.body}
-            </p>
-          </div>
-        </div>
-      )}
-      {/* High-Conversion Mobile Sticky Action Bar (Zero Duplicate Portal Login) */}
-      <div
-        data-testid="public-mobile-sticky-bar"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 border-t border-slate-200 bg-white/95 backdrop-blur-md px-3.5 flex items-center gap-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
-      >
-        <button
-          type="button"
-          onClick={() => onOpenStudyPlanner?.('/student-hub/register')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-amber-500 px-3 py-2 text-xs font-extrabold text-[#142B46] hover:bg-amber-400 transition-colors whitespace-nowrap shadow-xs"
-        >
-          {isHi ? '7-दिन फ्री ट्रायल' : '7-Day Free Trial'}
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenStudyPlanner?.('/counselling')}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-800 transition-colors whitespace-nowrap shadow-xs"
-        >
-          {isHi ? 'पर्सनल काउंसलिंग' : '4D N3C Counselling'}
-        </button>
-      </div>
     </div>
   );
 };

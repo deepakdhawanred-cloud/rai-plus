@@ -13,6 +13,7 @@ import { UnifiedLoginModal, type PublicDemoAccount } from './components/UnifiedL
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import { RaiMotionProvider } from './components/motion/RaiMotionSystem';
+import { applyPublicPageSeo } from './utils/seoClient';
 
 const ErpWorkspace = lazy(() =>
   import('./components/ErpWorkspace').then((m) => ({ default: m.ErpWorkspace })),
@@ -178,6 +179,7 @@ export default function App() {
     setDirectSchoolSlug(schoolMatch ? decodeURIComponent(schoolMatch[1]) : null);
     setStudyPlannerRoute(parseStudyPlannerRoute(targetPath));
     setSpecialRoute(parseSpecialPublicRoute(targetPath));
+    applyPublicPageSeo(targetPath, false);
   }, []);
 
   const navigateStudyPlannerPath = navigatePublicPath;

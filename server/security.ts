@@ -224,12 +224,12 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "default-src 'self'",
     // Vite dev HMR needs inline/eval; Chapter Storyboards unpack self-contained blob: scripts/styles
     isDev
-      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com"
-      : "script-src 'self' 'unsafe-inline' blob: https://maps.googleapis.com https://maps.gstatic.com",
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com https://www.googletagmanager.com"
+      : "script-src 'self' 'unsafe-inline' blob: https://maps.googleapis.com https://maps.gstatic.com https://www.googletagmanager.com",
     "style-src 'self' 'unsafe-inline' blob: https://fonts.googleapis.com",
     "font-src 'self' data: blob: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com https://*.googleusercontent.com",
-    "connect-src 'self' blob: https://maps.googleapis.com https://*.supabase.co https://generativelanguage.googleapis.com ws: wss:",
+    "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com https://*.googleusercontent.com https://www.google-analytics.com",
+    "connect-src 'self' blob: https://maps.googleapis.com https://*.supabase.co https://generativelanguage.googleapis.com https://www.google-analytics.com https://region1.google-analytics.com ws: wss:",
     "frame-src 'self' blob: https://drive.google.com https://docs.google.com",
     "frame-ancestors 'self'",
     "object-src 'none'",

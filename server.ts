@@ -90,6 +90,7 @@ import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
 import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
 import { registerPaymentRoutes } from './server/paymentRoutes.ts';
 import { registerUserManagementRoutes } from './server/userManagementRoutes.ts';
+import { registerSeoRoutes, sendSeoInjectedSpaHtml } from './server/seoRoutes.ts';
 import {
   clearRefreshCookie,
   extractRefreshToken,
@@ -457,6 +458,7 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(securityHeadersMiddleware);
+  registerSeoRoutes(app);
   app.use(corsMiddleware);
   app.use(express.json({ limit: '4mb' }));
 
@@ -8817,9 +8819,8 @@ async function startServer() {
         },
       }),
     );
-    app.get('*', (_req, res) => {
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (req, res) => {
+      sendSeoInjectedSpaHtml(distDir, req, res);
     });
   }
 

@@ -334,17 +334,39 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     typeof window === 'undefined' ? 'home' : parsePublicViewFromPath(window.location.pathname),
   );
   const [heroAudience, setHeroAudience] = useState<'schools' | 'students'>('schools');
+  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const isHi = lang === 'hi';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedAudience, setSelectedAudience] = useState<string>('owners');
 
-  // Interactive School ROI Estimator state
+  // Interactive School ROI & Edition Estimator state
   const [roiTeachers, setRoiTeachers] = useState<number>(35);
   const [roiStudents, setRoiStudents] = useState<number>(600);
+  const [roiEdition, setRoiEdition] = useState<'foundation' | 'growth' | 'intelligence' | 'infinity'>('intelligence');
 
+  const ROI_EDITIONS: Array<{
+    id: 'foundation' | 'growth' | 'intelligence' | 'infinity';
+    label: string;
+    rate: number;
+  }> = [
+    { id: 'foundation', label: 'Foundation', rate: 199 },
+    { id: 'growth', label: 'Growth', rate: 399 },
+    { id: 'intelligence', label: 'Intelligence', rate: 649 },
+    { id: 'infinity', label: 'Infinity', rate: 999 },
+  ];
+
+  const activeRoiEdition = ROI_EDITIONS.find((e) => e.id === roiEdition) || ROI_EDITIONS[2];
   const weeklyTeacherHoursSaved = roiTeachers * 10;
+  const monthlyTeacherHoursSaved = weeklyTeacherHoursSaved * 4;
   const yearlyTeacherHoursSaved = weeklyTeacherHoursSaved * 36;
   // Conservative benchmark: ₹2,500 avg monthly fee, improving on-time recovery on ~18% delayed pool
   const estimatedMonthlyFeeAcceleratedLakhs = ((roiStudents * 2500 * 0.18) / 100000).toFixed(1);
+  // Conservative annual value of reclaimed teacher hours (@ ₹220/hr) + administrative savings
+  const estimatedAnnualSavingsLakhs = (
+    (yearlyTeacherHoursSaved * 220 + roiStudents * 450) /
+    100000
+  ).toFixed(1);
+  const estimatedEditionAnnualLakhs = ((roiStudents * activeRoiEdition.rate) / 100000).toFixed(2);
 
   useEffect(() => {
     initGa4IfConfigured();
@@ -416,7 +438,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
     AUDIENCE_SOLUTIONS.find((a) => a.id === selectedAudience) || AUDIENCE_SOLUTIONS[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#FAF5EC] text-[#142B46] overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[#142B46] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
@@ -424,8 +446,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         Skip to main content
       </a>
 
-      {/* CLEAN STICKY HEADER WITH DIRECT PRODUCT ACCESS */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+      {/* ROYAL INSTITUTIONAL STICKY HEADER (CONCEPT 1) */}
+      <header className="sticky top-0 z-40 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <a
             href="/"
@@ -438,15 +460,17 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
             <img
               src={RAI_PLUS_LOGO_URL}
               alt="The Counsellor AI — Rai Plus logo"
-              width={36}
-              height={36}
-              className="h-9 w-9 rounded-lg border border-slate-200 object-cover bg-[#F3E6D8]"
+              width={38}
+              height={38}
+              className="h-9 w-9 rounded-lg border border-[#D6B66D]/80 object-cover bg-[#F3E6D8]"
             />
             <div className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight text-[#142B46]">
-                The Counsellor AI
+              <span className="flex items-baseline gap-1.5 text-sm font-extrabold tracking-tight text-[#142B46]">
+                <span>RAI PLUS</span>
+                <span className="text-[#D6B66D] font-normal">|</span>
+                <span className="font-bold text-slate-700">The Counsellor AI</span>
               </span>
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-blue-900">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-[#937024]">
                 Education Intelligence Ecosystem
               </span>
             </div>
@@ -470,8 +494,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                   }}
                   className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-slate-100 text-[#142B46]'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-[#FAF5EC] text-[#142B46] border border-[#E6DAC3]'
+                      : 'text-slate-600 hover:bg-[#FAF5EC]/70 hover:text-[#142B46]'
                   }`}
                 >
                   {item.label}
@@ -481,22 +505,46 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           </nav>
 
           <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="Language switcher"
+              className="inline-flex items-center rounded-full border border-[#E6DAC3] bg-[#FAF5EC] p-0.5 text-[11px] font-bold"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`rounded-full px-2.5 py-1 transition-colors ${
+                  !isHi ? 'bg-[#142B46] text-white' : 'text-slate-600 hover:text-[#142B46]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('hi')}
+                className={`rounded-full px-2.5 py-1 transition-colors ${
+                  isHi ? 'bg-[#142B46] text-white' : 'text-slate-600 hover:text-[#142B46]'
+                }`}
+              >
+                हिं
+              </button>
+            </div>
             <button
               type="button"
               data-testid="public-header-login-btn"
               onClick={() => handleLoginClick('header')}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors min-h-[40px]"
+              className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#142B46] hover:bg-[#FAF5EC] transition-colors min-h-[40px]"
             >
-              Login
+              {isHi ? 'पोर्टल लॉगिन' : 'Portal Login'}
             </button>
             <button
               type="button"
               data-testid="public-header-demo-btn"
               onClick={() => handleBookDemoClick('header')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E3B5C] transition-colors min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C] shadow-xs transition-colors min-h-[40px]"
             >
-              Book a Demo
-              <ArrowRight className="h-3.5 w-3.5" />
+              {isHi ? 'डेमो बुक करें' : 'Book a Demo'}
+              <ArrowRight className="h-3.5 w-3.5 text-[#D6B66D]" />
             </button>
           </div>
 
@@ -602,17 +650,17 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
           />
         ) : (
           <>
-            {/* SECTION 1 — OUTCOME-DRIVEN DUAL-AUDIENCE HERO */}
+            {/* SECTION 1 — CONCEPT 1: ROYAL INSTITUTIONAL SAAS HERO (WARM IVORY + NAVY & GOLD) */}
             <section
               id="section-home"
-              className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white via-[#F8FAFC] to-[#EEF2F6]"
+              className="relative overflow-hidden border-b border-[#E6DAC3] bg-gradient-to-b from-[#FAF5EC] via-[#FDF9F1] to-[#F3EAD8]"
             >
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-20 lg:py-24">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                   <div className="lg:col-span-6 space-y-6">
                     {/* Dual-Audience Instant Switcher */}
                     <div
-                      className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+                      className="inline-flex rounded-full border border-[#DFD2B8] bg-white/90 p-1 shadow-xs"
                       role="tablist"
                       aria-label="Choose your journey"
                     >
@@ -622,13 +670,13 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                         aria-selected={heroAudience === 'schools'}
                         data-testid="hero-switch-schools"
                         onClick={() => setHeroAudience('schools')}
-                        className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+                        className={`rounded-full px-4 py-2 text-xs font-bold transition-all ${
                           heroAudience === 'schools'
                             ? 'bg-[#142B46] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            : 'text-slate-600 hover:text-[#142B46]'
                         }`}
                       >
-                        For Schools &amp; Coaching
+                        {isHi ? 'स्कूल और कोचिंग के लिए' : 'For Schools & Coaching'}
                       </button>
                       <button
                         type="button"
@@ -636,76 +684,81 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                         aria-selected={heroAudience === 'students'}
                         data-testid="hero-switch-students"
                         onClick={() => setHeroAudience('students')}
-                        className={`rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+                        className={`rounded-full px-4 py-2 text-xs font-bold transition-all ${
                           heroAudience === 'students'
                             ? 'bg-[#142B46] text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            : 'text-slate-600 hover:text-[#142B46]'
                         }`}
                       >
-                        For Students &amp; Parents
+                        {isHi ? 'छात्रों और अभिभावकों के लिए' : 'For Students & Parents'}
                       </button>
                     </div>
 
                     {heroAudience === 'schools' ? (
                       <>
-                        <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1 text-[11px] font-bold text-blue-950">
-                          <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#D6B66D]/70 bg-white/80 px-3.5 py-1 text-[11px] font-bold text-[#142B46]">
+                          <Sparkles className="h-3.5 w-3.5 text-[#B88D38]" />
                           <span>More Than an ERP · Complete Education Intelligence Ecosystem</span>
                         </div>
-                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
-                          More Than an ERP. An Intelligence Ecosystem Built to Transform Your School.
+                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#142B46] leading-[1.07]">
+                          More Than an ERP. A Complete Education Intelligence Ecosystem.
                         </h1>
-                        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                          Save <strong className="text-slate-900">10+ teacher hours weekly</strong>, accelerate fee recovery by <strong className="text-slate-900">25–40%</strong>, and make <strong className="text-slate-900">3× faster decisions</strong>—while uniting Campus ERP, Cognitive Intelligence, 48 Animated Storyboards, Interactive Labs, SSB Prep &amp; Personal Counselling.
+                        <p className="text-base sm:text-lg text-slate-700 leading-relaxed max-w-xl">
+                          Uniting campus operations, <strong className="text-[#142B46]">10+ weekly teacher hours saved</strong>, <strong className="text-[#142B46]">25–40% faster fee recovery</strong>, 48 Animated Storyboards, Interactive Labs, SSB Prep &amp; 4D N3C Counselling in one unified platform.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1">
                           <button
                             type="button"
                             data-testid="hero-book-demo-btn"
                             onClick={() => handleBookDemoClick('hero_schools')}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#1E3B5C] shadow-sm transition-colors min-h-[48px]"
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-bold text-white hover:bg-[#1E3B5C] shadow-md shadow-[#142B46]/15 transition-all min-h-[48px]"
                           >
-                            Book a Live School Demo
-                            <ArrowRight className="h-4 w-4" />
+                            Book a Live Demo
+                            <ArrowRight className="h-4 w-4 text-[#D6B66D]" />
                           </button>
                           <button
                             type="button"
                             data-testid="hero-explore-platform-btn"
-                            onClick={() => navigateInternal('/platform')}
-                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
+                            onClick={() => handlePublicProductRoute('/student-hub/register', 'hero_trial_gold')}
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#D6B66D] px-6 py-3.5 text-sm font-extrabold text-[#142B46] hover:bg-[#E4C77F] shadow-sm transition-all min-h-[48px]"
                           >
-                            Explore Platform
+                            Start 7-Day Free Trial
                           </button>
                         </div>
-                        <div className="grid grid-cols-3 gap-2.5 pt-2">
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-[#142B46]">10+ hrs/wk</p>
-                            <p className="text-[11px] text-slate-500">Saved per teacher</p>
+                        {/* 3 Crisp White KPI Cards with Gold Left Accent (Concept 1) */}
+                        <div className="grid grid-cols-3 gap-3 pt-2">
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">10+ hrs/wk</p>
+                            <p className="text-[11px] font-medium text-slate-600">Saved per Teacher</p>
                           </div>
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-emerald-700">25–40%</p>
-                            <p className="text-[11px] text-slate-500">Faster fee recovery</p>
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">25–40%</p>
+                            <p className="text-[11px] font-medium text-slate-600">Faster Fee Recovery</p>
                           </div>
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-blue-900">3× Faster</p>
-                            <p className="text-[11px] text-slate-500">Management decisions</p>
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">3× Faster</p>
+                            <p className="text-[11px] font-medium text-slate-600">Campus Decisions</p>
                           </div>
                         </div>
                       </>
                     ) : (
                       <>
-                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
-                          279 Chapters, Animated Storyboards, Personal Counselling &amp; Study IQ Planner.
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#D6B66D]/70 bg-white/80 px-3.5 py-1 text-[11px] font-bold text-[#142B46]">
+                          <Sparkles className="h-3.5 w-3.5 text-[#B88D38]" />
+                          <span>Direct Student &amp; Parent Access · Zero School ERP Needed</span>
+                        </div>
+                        <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#142B46] leading-[1.07]">
+                          279 Chapters, Animated Storyboards, Personal Counselling &amp; Study IQ.
                         </h1>
-                        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                          Open to every student &amp; parent independently—no school ERP required. Start your <strong className="text-slate-900">7-Day Free Trial</strong>, build a board/JEE/NEET study schedule, or book confidential 1-on-1 counselling.
+                        <p className="text-base sm:text-lg text-slate-700 leading-relaxed max-w-xl">
+                          Open to every student &amp; parent independently. Start your <strong className="text-[#142B46]">7-Day Free Trial</strong>, build a board/JEE/NEET/NDA study timetable, try Perception Games &amp; Labs, or book confidential 1-on-1 counselling.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1">
                           <button
                             type="button"
                             data-testid="hero-start-trial-btn"
                             onClick={() => handlePublicProductRoute('/student-hub/register', 'hero_students')}
-                            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 hover:bg-amber-300 shadow-sm transition-colors min-h-[48px]"
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#D6B66D] px-6 py-3.5 text-sm font-extrabold text-[#142B46] hover:bg-[#E4C77F] shadow-sm transition-all min-h-[48px]"
                           >
                             Start 7-Day Free Trial
                             <ArrowRight className="h-4 w-4" />
@@ -713,100 +766,136 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                           <button
                             type="button"
                             onClick={() => handlePublicProductRoute('/counselling/book', 'hero_counselling')}
-                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors min-h-[48px]"
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#142B46] px-6 py-3.5 text-sm font-bold text-white hover:bg-[#1E3B5C] transition-all min-h-[48px]"
                           >
                             Book 1-on-1 Counselling
                           </button>
                         </div>
-                        <div className="grid grid-cols-3 gap-2.5 pt-2">
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-[#142B46]">279 Ch + 48</p>
-                            <p className="text-[11px] text-slate-500">Animated storyboards</p>
+                        <div className="grid grid-cols-3 gap-3 pt-2">
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">279 Ch + 48</p>
+                            <p className="text-[11px] font-medium text-slate-600">Animated Storyboards</p>
                           </div>
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-violet-700">1-on-1</p>
-                            <p className="text-[11px] text-slate-500">Personal counselling</p>
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">4D N3C</p>
+                            <p className="text-[11px] font-medium text-slate-600">Private Counselling</p>
                           </div>
-                          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                            <p className="text-sm sm:text-base font-extrabold text-emerald-700">Study IQ</p>
-                            <p className="text-[11px] text-slate-500">Smart exam planner</p>
+                          <div className="rounded-xl border border-[#E6DAC3] border-l-4 border-l-[#D6B66D] bg-white px-3.5 py-3 shadow-xs">
+                            <p className="text-base sm:text-lg font-extrabold text-[#142B46]">100 Sets</p>
+                            <p className="text-[11px] font-medium text-slate-600">SSB Prep + Free Career</p>
                           </div>
                         </div>
                       </>
                     )}
                   </div>
 
-                  {/* Authentic Product Control Room Visual Card */}
+                  {/* Concept 1 Right Column: Campus Visual + Overlapping VCIP Cognitive Radar + 4 Mini Ecosystem Tiles */}
                   <div className="lg:col-span-6">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl shadow-slate-900/5 space-y-3">
-                      <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="h-2.5 w-2.5 rounded-full bg-rose-300" />
-                          <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
-                          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                    <div className="relative rounded-3xl border border-[#E4D7BE] bg-white p-4 sm:p-5 shadow-2xl shadow-[#142B46]/10 space-y-4">
+                      <div className="relative">
+                        <div className="overflow-hidden rounded-2xl border border-[#E6DAC3]">
+                          <img
+                            src="/assets/images/hero_campus_india_1794713007660.jpg"
+                            alt="Rai Plus Education Intelligence Ecosystem campus showcase"
+                            width={800}
+                            height={460}
+                            loading="eager"
+                            decoding="async"
+                            className="w-full h-52 sm:h-60 object-cover"
+                          />
                         </div>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          thecounsellorai.com · Rai Plus Live Platform
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleLoginClick('hero-preview-card')}
-                          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-[#142B46] hover:bg-slate-200"
-                        >
-                          Portal Login →
-                        </button>
+
+                        {/* Floating VCIP Cognitive Radar Overlay Card (Concept 1 signature) */}
+                        <div className="hidden sm:block absolute -bottom-10 right-3 w-48 rounded-2xl border border-[#E6DAC3] bg-white/95 backdrop-blur-sm p-3 shadow-xl shadow-[#142B46]/15">
+                          <p className="text-[10px] font-extrabold text-[#142B46] text-center tracking-wide">
+                            VCIP Cognitive Radar
+                          </p>
+                          <svg viewBox="0 0 160 130" className="w-full h-24 mt-1">
+                            {/* Outer & inner hexagon rings */}
+                            <polygon points="80,18 126,42 126,88 80,112 34,88 34,42" fill="#FAF5EC" stroke="#DFD2B8" strokeWidth="1" />
+                            <polygon points="80,34 112,51 112,79 80,96 48,79 48,51" fill="none" stroke="#DFD2B8" strokeWidth="1" />
+                            <polygon points="80,50 98,59 98,71 80,80 62,71 62,59" fill="none" stroke="#E6DAC3" strokeWidth="1" />
+                            {/* Cognitive profile polygon */}
+                            <polygon
+                              points="80,24 114,48 110,84 80,100 44,82 54,48"
+                              fill="rgba(20, 43, 70, 0.72)"
+                              stroke="#D6B66D"
+                              strokeWidth="2"
+                            />
+                            <text x="80" y="12" textAnchor="middle" fill="#142B46" fontSize="8" fontWeight="700">EQ</text>
+                            <text x="142" y="45" textAnchor="middle" fill="#475569" fontSize="7.5" fontWeight="600">N3C</text>
+                            <text x="142" y="92" textAnchor="middle" fill="#475569" fontSize="7.5" fontWeight="600">Verbal</text>
+                            <text x="80" y="125" textAnchor="middle" fill="#475569" fontSize="7.5" fontWeight="600">Memory</text>
+                            <text x="18" y="92" textAnchor="middle" fill="#475569" fontSize="7.5" fontWeight="600">Spatial</text>
+                            <text x="18" y="45" textAnchor="middle" fill="#475569" fontSize="7.5" fontWeight="600">Logic</text>
+                          </svg>
+                        </div>
                       </div>
 
-                      <div className="relative overflow-hidden rounded-xl border border-slate-100">
-                        <img
-                          src="/assets/images/hero_campus_india_1794713007660.jpg"
-                          alt="Rai Plus intelligent school management and student development platform"
-                          width={800}
-                          height={460}
-                          loading="eager"
-                          decoding="async"
-                          className="w-full h-52 sm:h-60 object-cover"
-                        />
+                      <div className="pt-1 sm:pr-52 space-y-1.5">
+                        <p className="text-xs font-extrabold text-[#142B46]">
+                          Campus Intelligence · Live Sync
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                            <strong className="text-[#142B46]">Live</strong> Attendance &amp; GPS
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 rounded-full bg-[#D6B66D]" />
+                            <strong className="text-[#142B46]">Isolated</strong> School Tenants
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Quick-Launch Product Strip inside Hero Card */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => navigateInternal('/platform')}
-                          className="text-left rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 hover:border-[#142B46] hover:bg-white transition-all"
-                        >
-                          <Wallet className="h-4 w-4 text-[#142B46] mb-1" />
-                          <p className="text-[11px] font-bold text-slate-900">Intelligence OS</p>
-                          <p className="text-[10px] text-slate-500">ERP · Fees · GPS</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePublicProductRoute('/student-hub/register', 'hero_tile_trial')}
-                          className="text-left rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 hover:border-amber-400 hover:bg-amber-50 transition-all"
-                        >
-                          <UserPlus className="h-4 w-4 text-amber-800 mb-1" />
-                          <p className="text-[11px] font-bold text-slate-900">7-Day Trial</p>
-                          <p className="text-[10px] text-slate-600">Student Hub</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePublicProductRoute('/counselling', 'hero_tile_counselling')}
-                          className="text-left rounded-xl border border-teal-200 bg-teal-50/80 p-2.5 hover:border-teal-400 hover:bg-teal-50 transition-all"
-                        >
-                          <HeartHandshake className="h-4 w-4 text-teal-800 mb-1" />
-                          <p className="text-[11px] font-bold text-slate-900">Counselling</p>
-                          <p className="text-[10px] text-slate-600">1-on-1 &amp; N3C</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePublicProductRoute('/study-planner', 'hero_tile_studyiq')}
-                          className="text-left rounded-xl border border-violet-200 bg-violet-50/80 p-2.5 hover:border-violet-400 hover:bg-violet-50 transition-all"
-                        >
-                          <CalendarCheck2 className="h-4 w-4 text-violet-800 mb-1" />
-                          <p className="text-[11px] font-bold text-slate-900">Study IQ</p>
-                          <p className="text-[10px] text-slate-600">Smart Planner</p>
-                        </button>
+                      {/* 4 Color-Tinted Mini Ecosystem Tiles (Concept 1) */}
+                      <div className="pt-2 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            Mini Ecosystem Tiles
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleLoginClick('hero-preview-card')}
+                            className="rounded-full bg-[#FAF5EC] border border-[#E6DAC3] px-2.5 py-0.5 text-[10px] font-bold text-[#142B46] hover:bg-[#D6B66D]/30"
+                          >
+                            Portal Login →
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => navigateInternal('/platform')}
+                            className="rounded-2xl border border-slate-200 bg-[#EEF2F7] p-3 text-center hover:border-[#142B46] hover:shadow-xs transition-all flex flex-col items-center gap-1.5"
+                          >
+                            <Wallet className="h-5 w-5 text-[#142B46]" />
+                            <span className="text-xs font-extrabold text-[#142B46]">School ERP</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePublicProductRoute('/study-planner', 'hero_tile_studyiq')}
+                            className="rounded-2xl border border-[#E9D9B4] bg-[#FBF4E2] p-3 text-center hover:border-[#B88D38] hover:shadow-xs transition-all flex flex-col items-center gap-1.5"
+                          >
+                            <CalendarCheck2 className="h-5 w-5 text-[#937024]" />
+                            <span className="text-xs font-extrabold text-[#142B46]">Study IQ AI</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePublicProductRoute('/counselling', 'hero_tile_counselling')}
+                            className="rounded-2xl border border-teal-200 bg-[#E6F6F4] p-3 text-center hover:border-teal-500 hover:shadow-xs transition-all flex flex-col items-center gap-1.5"
+                          >
+                            <HeartHandshake className="h-5 w-5 text-teal-800" />
+                            <span className="text-xs font-extrabold text-[#142B46]">4D N3C Care</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => navigateInternal('/ssb-academy')}
+                            className="rounded-2xl border border-amber-200 bg-[#FDF3E3] p-3 text-center hover:border-amber-500 hover:shadow-xs transition-all flex flex-col items-center gap-1.5"
+                          >
+                            <Medal className="h-5 w-5 text-amber-800" />
+                            <span className="text-xs font-extrabold text-[#142B46]">SSB Academy</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -861,102 +950,297 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </section>
 
-            {/* SECTION 3 — INTERACTIVE SCHOOL ROI & TIME-SAVED ESTIMATOR */}
-            <section className="border-y border-slate-200/80 bg-[#142B46] text-white py-16 sm:py-20">
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-amber-300">
-                    <Calculator className="h-3.5 w-3.5" />
-                    <span>Interactive School Impact Estimator</span>
+            {/* SECTION 3 — DARK-GLASS INTELLIGENCE COMMAND SCHOOL ROI ESTIMATOR (CONCEPT 2 + 3) */}
+            <section
+              className="relative overflow-hidden border-y border-[#233E5F] bg-gradient-to-br from-[#0B192B] via-[#122640] to-[#0D1E34] text-white py-16 sm:py-20"
+              data-testid="school-roi-estimator-section"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-[#D6B66D]/15 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl"
+              />
+
+              <div className="relative mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
+                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                  <div className="max-w-2xl space-y-3">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-[#D6B66D]/40 px-3.5 py-1 text-xs font-bold text-[#F3D892]">
+                      <Calculator className="h-3.5 w-3.5" />
+                      <span>Interactive School ROI &amp; Impact Command Estimator</span>
+                    </div>
+                    <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                      Calculate what your campus reclaims —{' '}
+                      <span className="text-[#F3D892]">every week &amp; academic year.</span>
+                    </h2>
                   </div>
-                  <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
-                    Calculate what your school reclaims every week.
-                  </h2>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Adjust your faculty and student count to estimate weekly teacher hours saved and monthly delayed-fee recovery acceleration when switching from manual registers to Rai Plus.
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    * Estimates are planning benchmarks (10 hrs/week saved per teacher across attendance, notebooks &amp; reports; automated fee ledger &amp; SMS reminders).
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-md">
+                    Slide your student &amp; faculty count and pick an edition to see live teacher hours saved, delayed-fee acceleration, and projected annual institutional value.
                   </p>
                 </div>
 
-                <div className="lg:col-span-7 rounded-2xl border border-white/15 bg-white/5 p-6 sm:p-8 space-y-6 backdrop-blur-xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <label className="block space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-slate-200">Number of Teachers</span>
-                        <span className="font-mono text-base font-bold text-amber-300">
-                          {roiTeachers}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={10}
-                        max={150}
-                        step={5}
-                        value={roiTeachers}
-                        onChange={(e) => setRoiTeachers(Number(e.target.value))}
-                        aria-label="Number of teachers"
-                        className="w-full accent-amber-400 cursor-pointer"
-                      />
-                    </label>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                  {/* Left 5 Cols: Crisp Interactive Sliders + 4 Edition Selector */}
+                  <div className="lg:col-span-5 rounded-3xl border border-white/15 bg-white/5 backdrop-blur-md p-6 sm:p-7 flex flex-col justify-between gap-6">
+                    <div className="space-y-5">
+                      <label className="block space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-200">Total Students Enrolled</span>
+                          <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-extrabold text-emerald-300">
+                            {roiStudents.toLocaleString()} Students
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={100}
+                          max={3000}
+                          step={50}
+                          value={roiStudents}
+                          onChange={(e) => setRoiStudents(Number(e.target.value))}
+                          aria-label="Total students"
+                          className="w-full accent-[#D6B66D] cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                          <span>100</span>
+                          <span>1,500</span>
+                          <span>3,000</span>
+                        </div>
+                      </label>
 
-                    <label className="block space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-slate-200">Total Students</span>
-                        <span className="font-mono text-base font-bold text-emerald-300">
-                          {roiStudents.toLocaleString()}
-                        </span>
+                      <label className="block space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-200">Faculty / Teachers</span>
+                          <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm font-extrabold text-[#F3D892]">
+                            {roiTeachers} Teachers
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={150}
+                          step={5}
+                          value={roiTeachers}
+                          onChange={(e) => setRoiTeachers(Number(e.target.value))}
+                          aria-label="Number of teachers"
+                          className="w-full accent-sky-400 cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                          <span>10</span>
+                          <span>75</span>
+                          <span>150</span>
+                        </div>
+                      </label>
+
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-200">Target Rai Plus Edition</span>
+                          <span className="font-mono text-[#F3D892]">
+                            ₹{activeRoiEdition.rate}/stu/yr (~₹{estimatedEditionAnnualLakhs}L/yr)
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {ROI_EDITIONS.map((ed) => {
+                            const active = ed.id === roiEdition;
+                            return (
+                              <button
+                                key={ed.id}
+                                type="button"
+                                onClick={() => setRoiEdition(ed.id)}
+                                className={`rounded-xl px-2.5 py-2 text-[11px] font-bold transition-all border ${
+                                  active
+                                    ? 'border-[#D6B66D] bg-[#D6B66D] text-[#142B46] shadow-sm'
+                                    : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                                }`}
+                              >
+                                {ed.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <input
-                        type="range"
-                        min={100}
-                        max={3000}
-                        step={50}
-                        value={roiStudents}
-                        onChange={(e) => setRoiStudents(Number(e.target.value))}
-                        aria-label="Total students"
-                        className="w-full accent-emerald-400 cursor-pointer"
-                      />
-                    </label>
+                    </div>
+
+                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-[11px] text-slate-400">
+                        * Planning benchmark (10 hrs/teacher/wk &amp; automated fee recovery)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleBookDemoClick('roi_calculator')}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D6B66D] px-5 py-3 text-xs font-extrabold text-[#142B46] hover:bg-[#E7C97F] min-h-[44px]"
+                      >
+                        Get Custom Campus Plan
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                      <p className="text-[11px] text-slate-300">Teacher Time Saved / Week</p>
-                      <p className="mt-1 font-mono text-2xl font-extrabold text-amber-300">
-                        {weeklyTeacherHoursSaved.toLocaleString()} hrs
-                      </p>
+                  {/* Right 7 Cols: 3 Dark-Glass Intelligence Command Readout Widgets (Concept 2 Aesthetic) */}
+                  <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* Widget 1: Teacher Hours Reclaimed + Live Sparkline */}
+                    <div className="rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-5 flex flex-col justify-between gap-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-200">Teacher Hours Saved</span>
+                        <Clock className="h-4 w-4 text-sky-300" />
+                      </div>
+                      <svg viewBox="0 0 180 68" className="w-full h-16">
+                        <defs>
+                          <linearGradient id="roiSpark" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="#38BDF8" />
+                            <stop offset="100%" stopColor="#D6B66D" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="M6 54 C 28 50, 38 26, 62 34 S 98 18, 124 28 S 152 10, 174 14"
+                          fill="none"
+                          stroke="url(#roiSpark)"
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                        />
+                        <circle cx="174" cy="14" r="4" fill="#F3D892" />
+                      </svg>
+                      <div className="space-y-1">
+                        <p className="font-mono text-2xl sm:text-3xl font-extrabold text-[#F3D892]">
+                          {monthlyTeacherHoursSaved.toLocaleString()}
+                          <span className="text-xs font-semibold text-slate-300 ml-1">hrs/mo</span>
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          {weeklyTeacherHoursSaved.toLocaleString()} hrs/wk ·{' '}
+                          <strong className="text-white">{yearlyTeacherHoursSaved.toLocaleString()} hrs/yr</strong>
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                      <p className="text-[11px] text-slate-300">Reclaimed / Academic Year</p>
-                      <p className="mt-1 font-mono text-2xl font-extrabold text-white">
-                        {yearlyTeacherHoursSaved.toLocaleString()} hrs
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                      <p className="text-[11px] text-slate-300">Est. Delayed Dues Accelerated / Mo</p>
-                      <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-300">
-                        ₹{estimatedMonthlyFeeAcceleratedLakhs}L
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="text-xs text-slate-300">
-                      Want a tailored rollout plan for {roiStudents.toLocaleString()} students &amp; {roiTeachers} teachers?
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleBookDemoClick('roi_calculator')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 min-h-[44px]"
-                    >
-                      Get Custom Campus Plan
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                    {/* Widget 2: Fee Recovery Gauge */}
+                    <div className="rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-5 flex flex-col justify-between gap-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-200">Fee Recovery Lift</span>
+                        <Wallet className="h-4 w-4 text-emerald-300" />
+                      </div>
+                      <div className="flex justify-center py-1">
+                        <svg viewBox="0 0 110 110" className="h-24 w-24">
+                          <circle
+                            cx="55"
+                            cy="55"
+                            r="42"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.12)"
+                            strokeWidth="9"
+                          />
+                          <circle
+                            cx="55"
+                            cy="55"
+                            r="42"
+                            fill="none"
+                            stroke="#D6B66D"
+                            strokeWidth="9"
+                            strokeDasharray="172 264"
+                            strokeLinecap="round"
+                            transform="rotate(-90 55 55)"
+                          />
+                          <text
+                            x="55"
+                            y="52"
+                            textAnchor="middle"
+                            fill="#FFFFFF"
+                            fontSize="16"
+                            fontWeight="800"
+                          >
+                            33%
+                          </text>
+                          <text
+                            x="55"
+                            y="67"
+                            textAnchor="middle"
+                            fill="#94A3B8"
+                            fontSize="8.5"
+                            fontWeight="600"
+                          >
+                            Faster Dues
+                          </text>
+                        </svg>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-mono text-2xl sm:text-3xl font-extrabold text-emerald-300">
+                          ₹{estimatedMonthlyFeeAcceleratedLakhs}L
+                          <span className="text-xs font-semibold text-slate-300 ml-1">/mo</span>
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          Delayed fees accelerated via automated ledgers &amp; SMS
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Widget 3: Est. Annual Savings & 15-OLQ Radar */}
+                    <div className="rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-5 flex flex-col justify-between gap-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-200">Annual Value &amp; OLQ</span>
+                        <Brain className="h-4 w-4 text-[#F3D892]" />
+                      </div>
+                      <div className="flex justify-center py-1">
+                        <svg viewBox="0 0 110 110" className="h-24 w-24">
+                          <polygon
+                            points="55,12 92,33 92,77 55,98 18,77 18,33"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.16)"
+                            strokeWidth="1.2"
+                          />
+                          <polygon
+                            points="55,27 79,41 79,69 55,83 31,69 31,41"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.14)"
+                            strokeWidth="1"
+                          />
+                          <polygon
+                            points="55,18 86,39 81,74 55,88 26,71 33,38"
+                            fill="rgba(56, 189, 248, 0.25)"
+                            stroke="#D6B66D"
+                            strokeWidth="2"
+                          />
+                        </svg>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-mono text-2xl sm:text-3xl font-extrabold text-white">
+                          ₹{estimatedAnnualSavingsLakhs}L
+                          <span className="text-xs font-semibold text-[#F3D892] ml-1">/yr</span>
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          Projected operational efficiency + full VCIP &amp; 15-OLQ ecosystem
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* SECTION 3B — MACOS-FRAMED LIVE PRODUCT PLAYGROUND (CONCEPT 3 + 4) */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-16 sm:pt-20 space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="max-w-3xl space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#937024]">
+                    Try Live Inside-Portal Experience
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#142B46]">
+                    Live Product Playground — Labs, Perception Games, 48 Storyboards &amp; Control Room.
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePublicProductRoute('/student-hub/register', 'playground_header_trial')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] px-4 py-2.5 text-xs font-extrabold text-[#142B46] hover:bg-[#E7C97F] self-start sm:self-auto min-h-[42px]"
+                >
+                  Start 7-Day Free Trial
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <PublicInteractivePreview
+                lang={lang}
+                onOpenLogin={() => handleLoginClick('interactive-preview')}
+                onStartTrial={() => handlePublicProductRoute('/student-hub/register', 'interactive_showcase')}
+              />
             </section>
 
             {/* SECTION 4 — DIRECT ACCESS FOR STUDENTS & PARENTS (B2C SPOTLIGHT) */}
@@ -1180,50 +1464,32 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
               </div>
             </section>
 
-            {/* SECTION 7 — HOW IT WORKS + LIVE PRODUCT EXPERIENCE */}
-            <section className="border-y border-slate-200/80 bg-white py-16 sm:py-24">
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-16">
-                <div className="space-y-10">
-                  <div className="max-w-2xl space-y-3">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                      How It Works
-                    </p>
-                    <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                      From onboarding to measurable campus impact in three steps.
-                    </h2>
-                  </div>
-
-                  <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {HOW_IT_WORKS_STEPS.map((item) => (
-                      <li
-                        key={item.step}
-                        className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-7 space-y-3"
-                      >
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#142B46] font-mono text-sm font-bold text-white">
-                          {item.step}
-                        </span>
-                        <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
-                        <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
-                      </li>
-                    ))}
-                  </ol>
+            {/* SECTION 7 — HOW IT WORKS (3-STEP TIMELINE) */}
+            <section className="border-y border-[#E6DAC3] bg-white py-16 sm:py-20">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
+                <div className="max-w-2xl space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-[#937024]">
+                    How It Works
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#142B46]">
+                    From onboarding to measurable campus impact in three steps.
+                  </h2>
                 </div>
 
-                <div className="space-y-8 pt-4">
-                  <div className="max-w-3xl space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-blue-900">
-                      Interactive Inside-Portal Experience
-                    </p>
-                    <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                      Try Perception Games, Interactive Lab Simulations &amp; Live Chapter Storyboards.
-                    </h2>
-                  </div>
-                  <PublicInteractivePreview
-                    lang="en"
-                    onOpenLogin={() => handleLoginClick('interactive-preview')}
-                    onStartTrial={() => handlePublicProductRoute('/student-hub/register', 'interactive_showcase')}
-                  />
-                </div>
+                <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {HOW_IT_WORKS_STEPS.map((item) => (
+                    <li
+                      key={item.step}
+                      className="rounded-2xl border border-[#E6DAC3] bg-[#FAF5EC]/70 p-7 space-y-3"
+                    >
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#142B46] font-mono text-sm font-bold text-[#F3D892]">
+                        {item.step}
+                      </span>
+                      <h3 className="text-lg font-bold text-[#142B46]">{item.title}</h3>
+                      <p className="text-sm text-slate-700 leading-relaxed">{item.description}</p>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </section>
 
@@ -1298,7 +1564,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
 
             {/* PRODUCT MODELS & VERSIONS PRICING UI (EXACT PREVIOUS COMMERCIAL TIER DESIGN) */}
             <PublicPricingAndRoiSection
-              lang="en"
+              lang={lang}
               onSelectPlan={() => handleBookDemoClick('pricing_tier_select')}
               onOpenFullPricing={() => navigateInternal('/pricing')}
               onOpenSsb={() => navigateInternal('/ssb-academy')}
@@ -1499,7 +1765,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         </div>
       </footer>
 
-      <FloatingWhatsAppDemoButton isHi={false} />
+      <FloatingWhatsAppDemoButton isHi={isHi} />
     </div>
   );
 };

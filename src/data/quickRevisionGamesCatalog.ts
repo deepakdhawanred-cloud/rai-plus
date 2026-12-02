@@ -1,4 +1,5 @@
 import type { SchoolClassNumber } from '../types';
+import { compareChapterOrder, compareSubjectsCanonical } from '../utils/chapterSorting';
 
 export type QuickGameType = 'platter' | 'bins' | 'sequence' | 'label' | 'pairs' | 'odd';
 
@@ -2775,7 +2776,9 @@ export function getGamesForClass(cls: SchoolClassNumber): QuickRevisionGame[] {
 }
 
 export function getSubjectsForQuickReviseClass(cls: SchoolClassNumber): string[] {
-  return Array.from(new Set(getGamesForClass(cls).map((g) => g.subject)));
+  return Array.from(new Set(getGamesForClass(cls).map((g) => g.subject))).sort(
+    compareSubjectsCanonical,
+  );
 }
 
 export function getChapterQuestsForClass(
@@ -2794,28 +2797,35 @@ export function getChapterQuestsForClass(
     grouped.set(key, list);
   }
 
-  return Array.from(grouped.entries()).map(([key, chapterGames]) => {
-    const first = chapterGames[0];
-    const seenIdeas = new Set<string>();
-    const rememberHighlights: Array<[string, string]> = [];
-    for (const gm of chapterGames) {
-      for (const [ic, txt] of gm.ideas) {
-        if (!seenIdeas.has(txt)) {
-          seenIdeas.add(txt);
-          rememberHighlights.push([ic, txt]);
+  return Array.from(grouped.entries())
+    .map(([key, chapterGames]) => {
+      const first = chapterGames[0];
+      const seenIdeas = new Set<string>();
+      const rememberHighlights: Array<[string, string]> = [];
+      for (const gm of chapterGames) {
+        for (const [ic, txt] of gm.ideas) {
+          if (!seenIdeas.has(txt)) {
+            seenIdeas.add(txt);
+            rememberHighlights.push([ic, txt]);
+          }
         }
       }
-    }
-    return {
-      key,
-      cls: first.cls,
-      subject: first.subject,
-      chapter: first.chapter,
-      games: chapterGames,
-      primaryIcon: first.icon,
-      accentColor: getSubjectColor(first.subject),
-      topics: chapterGames.map((g) => g.topicLabel),
-      rememberHighlights: rememberHighlights.slice(0, 8),
-    };
-  });
+      return {
+        key,
+        cls: first.cls,
+        subject: first.subject,
+        chapter: first.chapter,
+        games: chapterGames,
+        primaryIcon: first.icon,
+        accentColor: getSubjectColor(first.subject),
+        topics: chapterGames.map((g) => g.topicLabel),
+        rememberHighlights: rememberHighlights.slice(0, 8),
+      };
+    })
+    .sort((a, b) =>
+      compareChapterOrder(
+        { cls: a.cls, subject: a.subject, title: a.chapter },
+        { cls: b.cls, subject: b.subject, title: b.chapter },
+      ),
+    );
 }

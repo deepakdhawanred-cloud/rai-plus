@@ -31,6 +31,7 @@ import {
   isAttemptMastered,
 } from '../../utils/interactiveLearningEngine';
 import { apiRequest } from '../../utils/api';
+import { compareChapterOrder } from '../../utils/chapterSorting';
 import { pushToast } from '../ToastProvider';
 
 interface ChapterCoverageAndStudioPanelProps {
@@ -123,11 +124,22 @@ export const ChapterCoverageAndStudioPanel: React.FC<ChapterCoverageAndStudioPan
   const [savingPolicy, setSavingPolicy] = useState(false);
   const canConfigurePolicy = ['super_admin', 'school_admin', 'principal', 'coordinator'].includes(userRole);
 
+  const sortedCoverageScores = useMemo(
+    () =>
+      [...overview.coverageScores].sort((a, b) =>
+        compareChapterOrder(
+          { cls: a.classLevel, subject: a.subject, title: a.chapterTitle },
+          { cls: b.classLevel, subject: b.subject, title: b.chapterTitle },
+        ),
+      ),
+    [overview.coverageScores],
+  );
+
   const selectedCoverage: ChapterCoverageScore | undefined = useMemo(
     () =>
-      overview.coverageScores.find((c) => c.chapterId === selectedChapterId) ||
-      overview.coverageScores[0],
-    [overview.coverageScores, selectedChapterId],
+      sortedCoverageScores.find((c) => c.chapterId === selectedChapterId) ||
+      sortedCoverageScores[0],
+    [sortedCoverageScores, selectedChapterId],
   );
 
   const selectedBlueprint: ChapterLearningBlueprint | undefined = useMemo(
@@ -637,7 +649,7 @@ export const ChapterCoverageAndStudioPanel: React.FC<ChapterCoverageAndStudioPan
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {overview.coverageScores.map((cov) => {
+                    {sortedCoverageScores.map((cov) => {
                       const active = cov.chapterId === selectedCoverage?.chapterId;
                       return (
                         <tr

@@ -28,6 +28,7 @@ import {
 import type { ContentEditQueryRecord, UserAccount } from '../../types';
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
+import { compareChapterOrder, compareSubjectsCanonical } from '../../utils/chapterSorting';
 import { ChapterStudyGameWorkspace } from '../ChapterStudyGameWorkspace';
 import { InteractiveLearningModule } from '../interactiveLearning/InteractiveLearningModule';
 import {
@@ -325,12 +326,14 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Chapters belonging to the active class
+  // Chapters belonging to the active class — sorted systematically by Subject -> Section -> Chapter No.
   const chaptersForClass = useMemo(() => {
     if (!catalog) return [];
-    return catalog.chapters.filter(
-      (ch) => ch.cls === selectedClass || Boolean(ch.alsoClasses?.includes(selectedClass)),
-    );
+    return catalog.chapters
+      .filter(
+        (ch) => ch.cls === selectedClass || Boolean(ch.alsoClasses?.includes(selectedClass)),
+      )
+      .sort((a, b) => compareChapterOrder(a, b));
   }, [catalog, selectedClass]);
 
   const subjectsForClass = useMemo(() => {
@@ -340,7 +343,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
     }
     return Array.from(counts.entries())
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => compareSubjectsCanonical(a.name, b.name));
   }, [chaptersForClass]);
 
   const storyboardCountInClass = useMemo(
@@ -382,6 +385,17 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
     });
   }, [chaptersForClass, selectedSubject, quickFilter, revisedMap, searchQuery]);
 
+  // Grouped chapters for Browse Mode (keeps every subject neatly separated in canonical order)
+  const groupedFilteredChapters = useMemo(() => {
+    const groups = new Map<string, UnifiedChapterEntry[]>();
+    for (const ch of filteredChapters) {
+      const list = groups.get(ch.subject) || [];
+      list.push(ch);
+      groups.set(ch.subject, list);
+    }
+    return Array.from(groups.entries()).sort((a, b) => compareSubjectsCanonical(a[0], b[0]));
+  }, [filteredChapters]);
+
   // Grouped chapters for the Split-Pane Player left sidebar (Hybrid B)
   const sidebarGroups = useMemo(() => {
     const q = sidebarSearch.trim().toLowerCase();
@@ -395,7 +409,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
       list.push(ch);
       groups.set(ch.subject, list);
     }
-    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return Array.from(groups.entries()).sort((a, b) => compareSubjectsCanonical(a[0], b[0]));
   }, [chaptersForClass, sidebarSearch]);
 
   const activeChapter = useMemo(() => {
@@ -522,7 +536,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
       return `${base}${portalToolHash}`;
     }
     if (activeChapter?.lessonKey) {
-      return `${base}#ch-${encodeURIComponent(activeChapter.lessonKey)}`;
+      return `${base}#ch-${encodeURIComponent(activeChapter.lessonKey)}-learn`;
     }
     return `${base}#home`;
   }, [activeUser.id, activeUser.role, surface, portalToolHash, activeChapter?.lessonKey]);
@@ -1437,98 +1451,144 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
                   </button>
                 </div>
               ) : (
-                /* Calm 3-Column Chapter Grid with 3px Subject Accent & Direct Mode Chips */
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {filteredChapters.map((ch) => {
-                    const isDone = Boolean(revisedMap[ch.id]);
+                /* Calm Subject-Grouped 3-Column Chapter Grid with 3px Subject Accent & Direct Mode Chips */
+                <div className="space-y-6">
+                  {groupedFilteredChapters.map(([subjectName, subjectChapters]) => {
+                    const subjColor = subjectChapters[0]?.color || '#142B46';
+                    const subjRevised = subjectChapters.filter((c) => Boolean(revisedMap[c.id])).length;
+                    const showSectionHeader =
+                      selectedSubject === 'all' && groupedFilteredChapters.length > 1;
                     return (
-                      <article
-                        key={ch.id}
-                        data-testid={`unified-chapter-card-${ch.id}`}
-                        className={`group rounded-xl border bg-white overflow-hidden flex flex-col justify-between transition-all hover:shadow-md ${
-                          isDone
-                            ? 'border-emerald-300 bg-emerald-50/15'
-                            : 'border-slate-200 hover:border-slate-300'
-                        }`}
+                      <section
+                        key={subjectName}
+                        data-testid={`subject-group-${subjectName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                        className="space-y-3"
                       >
-                        <div>
-                          <div className="h-1 w-full" style={{ backgroundColor: ch.color }} />
-                          <div className="p-4 space-y-2">
-                            <div className="flex items-center justify-between gap-2">
+                        {showSectionHeader && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                            <div className="flex items-center gap-2.5">
                               <span
-                                className="text-[11px] font-extrabold uppercase tracking-wide"
-                                style={{ color: ch.color }}
-                              >
-                                {ch.subject} · Ch {ch.chLabel || ch.chapterNo}
+                                className="h-3 w-3 rounded-full shrink-0"
+                                style={{ backgroundColor: subjColor }}
+                              />
+                              <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
+                                {subjectName}
+                              </h3>
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                                {subjectChapters.length}{' '}
+                                {subjectChapters.length === 1 ? 'Chapter' : 'Chapters'}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => toggleRevised(ch.id)}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                              {subjRevised > 0 && (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                  {subjRevised} Revised
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedSubject(subjectName)}
+                              className="text-[11px] font-bold text-blue-900 hover:underline"
+                            >
+                              Focus {subjectName} →
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                          {subjectChapters.map((ch) => {
+                            const isDone = Boolean(revisedMap[ch.id]);
+                            return (
+                              <article
+                                key={ch.id}
+                                data-testid={`unified-chapter-card-${ch.id}`}
+                                className={`group rounded-xl border bg-white overflow-hidden flex flex-col justify-between transition-all hover:shadow-md ${
                                   isDone
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800'
+                                    ? 'border-emerald-300 bg-emerald-50/15'
+                                    : 'border-slate-200 hover:border-slate-300'
                                 }`}
                               >
-                                <CheckCircle2 className="h-3 w-3" />
-                                {isDone ? 'Revised' : 'Mark Done'}
-                              </button>
-                            </div>
+                                <div>
+                                  <div className="h-1 w-full" style={{ backgroundColor: ch.color }} />
+                                  <div className="p-4 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span
+                                        className="text-[11px] font-extrabold uppercase tracking-wide"
+                                        style={{ color: ch.color }}
+                                      >
+                                        {ch.subject} · Ch {ch.chLabel || ch.chapterNo}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleRevised(ch.id)}
+                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                                          isDone
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800'
+                                        }`}
+                                      >
+                                        <CheckCircle2 className="h-3 w-3" />
+                                        {isDone ? 'Revised' : 'Mark Done'}
+                                      </button>
+                                    </div>
 
-                            <h4 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
-                              {ch.title}
-                            </h4>
+                                    <h4 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                                      {ch.title}
+                                    </h4>
 
-                            {ch.summary && (
-                              <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                                {ch.summary}
-                              </p>
-                            )}
-                          </div>
+                                    {ch.summary && (
+                                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                        {ch.summary}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Direct 1-Click Mode Launch Chips */}
+                                <div className="px-4 pb-3.5 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                                  {ch.hasLesson && (
+                                    <button
+                                      type="button"
+                                      data-testid={`open-unified-chapter-${ch.id}`}
+                                      onClick={() => openChapter(ch, 'lesson')}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1E3B5C] transition-colors"
+                                    >
+                                      <BookOpenCheck className="h-3 w-3" />
+                                      Lesson
+                                    </button>
+                                  )}
+
+                                  {ch.storyboardUrl && (
+                                    <button
+                                      type="button"
+                                      data-testid={
+                                        !ch.hasLesson ? `open-unified-chapter-${ch.id}` : undefined
+                                      }
+                                      onClick={() => openChapter(ch, 'storyboard')}
+                                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                                        !ch.hasLesson
+                                          ? 'bg-violet-700 text-white hover:bg-violet-800'
+                                          : 'bg-violet-100 text-violet-900 hover:bg-violet-200'
+                                      }`}
+                                    >
+                                      <Clapperboard className="h-3 w-3" />
+                                      Storyboard
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openChapter(ch, 'games')}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-200 transition-colors"
+                                  >
+                                    <FlaskConical className="h-3 w-3" />
+                                    Games
+                                  </button>
+                                </div>
+                              </article>
+                            );
+                          })}
                         </div>
-
-                        {/* Direct 1-Click Mode Launch Chips */}
-                        <div className="px-4 pb-3.5 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-                          {ch.hasLesson && (
-                            <button
-                              type="button"
-                              data-testid={`open-unified-chapter-${ch.id}`}
-                              onClick={() => openChapter(ch, 'lesson')}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1E3B5C] transition-colors"
-                            >
-                              <BookOpenCheck className="h-3 w-3" />
-                              Lesson
-                            </button>
-                          )}
-
-                          {ch.storyboardUrl && (
-                            <button
-                              type="button"
-                              data-testid={
-                                !ch.hasLesson ? `open-unified-chapter-${ch.id}` : undefined
-                              }
-                              onClick={() => openChapter(ch, 'storyboard')}
-                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-                                !ch.hasLesson
-                                  ? 'bg-violet-700 text-white hover:bg-violet-800'
-                                  : 'bg-violet-100 text-violet-900 hover:bg-violet-200'
-                              }`}
-                            >
-                              <Clapperboard className="h-3 w-3" />
-                              Storyboard
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => openChapter(ch, 'games')}
-                            className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-200 transition-colors"
-                          >
-                            <FlaskConical className="h-3 w-3" />
-                            Games
-                          </button>
-                        </div>
-                      </article>
+                      </section>
                     );
                   })}
                 </div>

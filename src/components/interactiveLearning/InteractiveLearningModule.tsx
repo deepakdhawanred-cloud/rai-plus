@@ -28,6 +28,7 @@ import {
   GAME_FORMAT_CATALOG,
   isAttemptMastered,
 } from '../../utils/interactiveLearningEngine';
+import { compareChapterOrder, compareSubjectsCanonical } from '../../utils/chapterSorting';
 import { apiRequest } from '../../utils/api';
 import { pushToast } from '../ToastProvider';
 import { SorobanAbacusStudio } from './SorobanAbacusStudio';
@@ -196,7 +197,7 @@ export const InteractiveLearningModule: React.FC<InteractiveLearningModuleProps>
         ...overview.games.map((g) => g.subject),
         ...overview.experientialAssets.map((e) => e.subject),
       ]),
-    ).sort();
+    ).sort(compareSubjectsCanonical);
   }, [overview]);
 
   const availableClasses = useMemo(() => {
@@ -212,20 +213,34 @@ export const InteractiveLearningModule: React.FC<InteractiveLearningModuleProps>
 
   const filteredGames = useMemo(() => {
     if (!overview) return [];
-    return overview.games.filter((g) => {
-      if (subjectFilter !== 'ALL' && g.subject !== subjectFilter) return false;
-      if (classFilter !== 'ALL' && String(g.classLevel) !== classFilter) return false;
-      return true;
-    });
+    return overview.games
+      .filter((g) => {
+        if (subjectFilter !== 'ALL' && g.subject !== subjectFilter) return false;
+        if (classFilter !== 'ALL' && String(g.classLevel) !== classFilter) return false;
+        return true;
+      })
+      .sort((a, b) =>
+        compareChapterOrder(
+          { cls: a.classLevel, subject: a.subject, title: a.title },
+          { cls: b.classLevel, subject: b.subject, title: b.title },
+        ),
+      );
   }, [overview, subjectFilter, classFilter]);
 
   const filteredSims = useMemo(() => {
     if (!overview) return [];
-    return overview.experientialAssets.filter((e) => {
-      if (subjectFilter !== 'ALL' && e.subject !== subjectFilter) return false;
-      if (classFilter !== 'ALL' && String(e.classLevel) !== classFilter) return false;
-      return true;
-    });
+    return overview.experientialAssets
+      .filter((e) => {
+        if (subjectFilter !== 'ALL' && e.subject !== subjectFilter) return false;
+        if (classFilter !== 'ALL' && String(e.classLevel) !== classFilter) return false;
+        return true;
+      })
+      .sort((a, b) =>
+        compareChapterOrder(
+          { cls: a.classLevel, subject: a.subject, title: a.title },
+          { cls: b.classLevel, subject: b.subject, title: b.title },
+        ),
+      );
   }, [overview, subjectFilter, classFilter]);
 
   const handleLaunchRecommended = (rec: PersonalizedCoachPlan['recommendedActivities'][number]) => {

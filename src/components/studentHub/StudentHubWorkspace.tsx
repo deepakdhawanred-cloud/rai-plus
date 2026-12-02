@@ -637,7 +637,7 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
     ];
 
     return (
-      <div className="min-h-screen bg-[#FAF8F4] text-[#142B46]">
+      <div className="rai-standalone-shell min-h-screen bg-[#FAF8F4] text-[#142B46]">
         <header className="sticky top-0 z-40 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">

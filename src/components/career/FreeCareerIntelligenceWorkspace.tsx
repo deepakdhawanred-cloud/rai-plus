@@ -324,9 +324,9 @@ export const FreeCareerIntelligenceWorkspace: React.FC<FreeCareerIntelligenceWor
   ].filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-[#F5F8FA] text-slate-900 flex flex-col">
+    <div className="rai-standalone-shell min-h-screen bg-[#FAF8F4] text-[#0B192B] flex flex-col">
       {/* Standalone Free Career Intelligence Header — Zero School ERP exposure */}
-      <header className="sticky top-0 z-30 border-b border-emerald-900/40 bg-[#0F2A3F] text-white shadow-sm print:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#254264] bg-gradient-to-r from-[#0B192B] via-[#142B46] to-[#153A4B] text-white shadow-md print:hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img

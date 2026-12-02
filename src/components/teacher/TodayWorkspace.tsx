@@ -574,11 +574,11 @@ export const TodayWorkspace: React.FC<TodayWorkspaceProps> = ({
       className="space-y-5"
     >
       {/* Top Operational Header & Segmented View Switcher */}
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between border-b border-slate-200">
+      <div className="rounded-2xl border border-[#E6DAC3] bg-white overflow-hidden shadow-xs">
+        <div className="rai-exec-banner flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between text-white">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
-              <span className="font-medium text-slate-700">{rawTodayName}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#F3D892] font-semibold tabular-nums">
+              <span className="font-bold text-white">{rawTodayName}</span>
               <span aria-hidden="true">·</span>
               <span>{todayIso}</span>
               {data.user.classTeacherOf && (
@@ -594,10 +594,10 @@ export const TodayWorkspace: React.FC<TodayWorkspaceProps> = ({
                 </>
               )}
             </div>
-            <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-900">
+            <h2 className="mt-1 font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               Today Workspace
             </h2>
-            <p className="mt-0.5 text-sm text-slate-600">
+            <p className="mt-0.5 text-xs sm:text-sm text-[#CBD5E1]">
               Daily teaching timetable, One-Go class attendance, lesson plans, and pending academic actions.
             </p>
           </div>
@@ -606,7 +606,7 @@ export const TodayWorkspace: React.FC<TodayWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => openOneGoAttendanceForClass(data.user.classTeacherOf || assignedClasses[0] || null)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 whitespace-nowrap shrink-0 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#D6B66D] to-[#E7C980] px-3.5 py-2 text-xs font-extrabold text-[#0B192B] hover:brightness-95 whitespace-nowrap shrink-0 transition shadow-xs"
             >
               <UserCheck className="h-3.5 w-3.5" />
               One-Go Attendance
@@ -615,26 +615,26 @@ export const TodayWorkspace: React.FC<TodayWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => onAssignHomework()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 transition"
               >
-                <BookOpenCheck className="h-3.5 w-3.5 text-slate-600" />
+                <BookOpenCheck className="h-3.5 w-3.5 text-[#F3D892]" />
                 Assign Homework
               </button>
             )}
             <button
               type="button"
               onClick={() => onNavigate('marks_report_card')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 transition cursor-pointer"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-blue-900" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[#F3D892]" />
               Marks Dashboard
             </button>
             <button
               type="button"
               onClick={() => onNavigate('notebook')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 transition cursor-pointer"
             >
-              <NotebookPen className="h-3.5 w-3.5 text-slate-600" />
+              <NotebookPen className="h-3.5 w-3.5 text-[#F3D892]" />
               Notebook Checking
             </button>
           </div>

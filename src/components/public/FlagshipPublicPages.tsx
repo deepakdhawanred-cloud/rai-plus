@@ -347,9 +347,9 @@ export const SsbAcademyLandingPage: React.FC<{
   const ssbPricing = registry.ssbAcademy;
 
   return (
-    <div className="bg-slate-50 text-slate-900">
+    <div className="rai-public-shell min-h-screen bg-[#FAF8F4] text-[#0B192B]">
       {/* Top Breadcrumb */}
-      <div className="border-b border-slate-200 bg-white">
+      <div className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <button
             type="button"
@@ -644,8 +644,8 @@ export const CareerIntelligenceLandingPage: React.FC<{
   const cms = registry.publicCms.careerIntelligence;
 
   return (
-    <div className="bg-slate-50 text-slate-900">
-      <div className="border-b border-slate-200 bg-white">
+    <div className="rai-public-shell min-h-screen bg-[#FAF8F4] text-[#0B192B]">
+      <div className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <button
             type="button"
@@ -797,8 +797,8 @@ export const DynamicPricingPage: React.FC<{
   );
 
   return (
-    <div className="bg-slate-50 text-slate-900">
-      <div className="border-b border-slate-200 bg-white">
+    <div className="rai-public-shell min-h-screen bg-[#FAF8F4] text-[#0B192B]">
+      <div className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-6 py-3 flex items-center justify-between text-xs">
           <button
             type="button"

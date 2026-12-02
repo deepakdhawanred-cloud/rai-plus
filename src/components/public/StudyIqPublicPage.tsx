@@ -1154,9 +1154,9 @@ export const StudyIqPublicPage: React.FC<StudyIqPublicPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="rai-public-shell min-h-screen bg-[#FAF8F4] text-[#0B192B]">
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm print:hidden">
+      <header className="sticky top-0 z-40 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md shadow-[0_2px_10px_rgba(11,25,43,0.03)] print:hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button

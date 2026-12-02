@@ -540,9 +540,9 @@ export const SsbAcademyWorkspace: React.FC<SsbAcademyWorkspaceProps> = ({
   const progressPct = Math.min(100, Math.round((completedSetIds.size / Math.max(1, data.practiceSets.length)) * 100));
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col">
+    <div className="rai-standalone-shell min-h-screen bg-[#FAF8F4] text-[#0B192B] flex flex-col">
       {/* Standalone SSB Academy Header — Zero School ERP exposure */}
-      <header className="sticky top-0 z-30 border-b border-[#254264] bg-[#142B46] text-white shadow-sm print:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#254264] bg-gradient-to-r from-[#0B192B] via-[#142B46] to-[#1A3554] text-white shadow-md print:hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img

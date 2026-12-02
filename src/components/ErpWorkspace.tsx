@@ -1594,7 +1594,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
   })();
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] flex">
+    <div className="rai-portal-shell min-h-screen bg-[#FAF8F4] flex">
       {/* Desktop Sidebar (Collapsible 256px <-> 68px Rail) — Royal Midnight Navy Authority Surface */}
       <aside
         className={`hidden lg:flex shrink-0 flex-col border-r border-[#0B192B] bg-gradient-to-b from-[#0E2036] via-[#142B46] to-[#0D1D31] text-[#F1F5F9] print:hidden transition-[width] duration-200 ${
@@ -1908,7 +1908,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Workspace Header — Royal Ivory Breadcrumb + Quick Actions */}
-        <header className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 print:hidden">
+        <header className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(11,25,43,0.035)] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

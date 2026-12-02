@@ -142,16 +142,16 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
   return (
     <div className="space-y-6" data-testid="parent-easy-portal">
       {/* Top Calm Family Header + Language Switcher */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#E6DAC3] bg-white overflow-hidden shadow-xs">
+        <div className="rai-exec-banner px-5 sm:px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-blue-900">
-              {isHi ? 'सरल अभिभावक रिपोर्ट पोर्टल' : 'Easy Family Report Portal'}
+            <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#F3D892]">
+              {isHi ? 'सरल अभिभावक रिपोर्ट पोर्टल' : 'Plain-Language Family Portal'}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {isHi ? `नमस्ते, ${data.user.name.split('(')[0].trim()}` : `Hello, ${data.user.name.split('(')[0].trim()}`}
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">
+              {isHi ? `नमस्ते, ${data.user.name.split('(')[0].trim()}` : `Namaste, ${data.user.name.split('(')[0].trim()}`}
             </h1>
-            <p className="text-sm text-slate-600 mt-1">{family.familyHeadline}</p>
+            <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1">{family.familyHeadline}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
@@ -159,7 +159,7 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
               <button
                 type="button"
                 onClick={() => setShowWeeklyDigest((prev) => !prev)}
-                className="rounded-lg border border-[#E5D7C3] bg-[#FAF4EC] px-3 py-1.5 text-xs font-semibold text-[#142B46] hover:bg-[#F3E6D8] whitespace-nowrap cursor-pointer"
+                className="rounded-xl border border-[#D6B66D]/60 bg-[#D6B66D] px-3.5 py-2 text-xs font-extrabold text-[#0B192B] hover:bg-[#E7C980] whitespace-nowrap cursor-pointer shadow-xs"
               >
                 {showWeeklyDigest
                   ? isHi
@@ -171,19 +171,19 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
               </button>
             )}
             <div
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E5D7C3] bg-[#FAF4EC] p-0.5"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 p-0.5 backdrop-blur-xs"
               role="group"
               aria-label="Choose parent portal language"
             >
-              <Languages className="h-3.5 w-3.5 text-slate-500 ml-2 mr-0.5" />
+              <Languages className="h-3.5 w-3.5 text-[#F3D892] ml-2 mr-0.5" />
               <button
                 type="button"
                 onClick={() => onChangeLang('en')}
                 aria-pressed={parentLang === 'en'}
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                   parentLang === 'en'
-                    ? 'bg-[#142B46] text-white'
-                    : 'text-slate-700 hover:bg-white'
+                    ? 'bg-white text-[#0B192B] shadow-xs'
+                    : 'text-slate-200 hover:bg-white/10'
                 }`}
               >
                 English
@@ -192,10 +192,10 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
                 type="button"
                 onClick={() => onChangeLang('hi')}
                 aria-pressed={parentLang === 'hi'}
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                   parentLang === 'hi'
-                    ? 'bg-[#142B46] text-white'
-                    : 'text-slate-700 hover:bg-white'
+                    ? 'bg-white text-[#0B192B] shadow-xs'
+                    : 'text-slate-200 hover:bg-white/10'
                 }`}
               >
                 हिन्दी
@@ -203,6 +203,7 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
             </div>
           </div>
         </div>
+        <div className="p-5 sm:p-6 space-y-4">
 
         {/* Absence Risk to Yearly Targets Alert Banner for Parents */}
         {(() => {
@@ -334,6 +335,7 @@ export const ParentEasyPortalOverview: React.FC<ParentEasyPortalOverviewProps> =
               </button>
             );
           })}
+        </div>
         </div>
       </div>
 

@@ -180,17 +180,17 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       ariaLabelledBy="unified-login-heading"
-      panelClassName="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+      panelClassName="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#D6B66D]/50 bg-[#FAF8F4] shadow-2xl"
     >
-        <div className="flex items-center justify-between border-b border-[#254264] px-6 py-4 sticky top-0 bg-[#142B46] text-[#F3E6D8] z-10">
+        <div className="flex items-center justify-between border-b border-[#254264] px-6 py-4 sticky top-0 bg-gradient-to-r from-[#0B192B] via-[#142B46] to-[#1A3554] text-[#F3E6D8] z-10">
           <div className="flex items-center gap-3.5">
             <img
               src={RAI_PLUS_LOGO_URL}
               alt="Rai Plus Logo"
-              className="h-11 w-11 rounded-lg border border-[#D6B66D]/60 object-cover bg-[#F3E6D8] shrink-0"
+              className="h-11 w-11 rounded-xl border border-[#D6B66D]/70 object-cover bg-[#FAF5EC] p-0.5 shrink-0"
             />
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D6B66D]">
+              <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#F3D892]">
                 RAI PLUS · The Complete Education Intelligence Platform
               </p>
               <h2 id="unified-login-heading" className="text-lg font-bold text-white mt-0.5">
@@ -213,7 +213,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
 
         <div className="p-6 space-y-5">
           {/* Email & Password Login Form */}
-          <form onSubmit={handleEmailSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <form onSubmit={handleEmailSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-xl border border-[#E6DAC3] bg-white p-3.5 shadow-xs">
             <div className="sm:col-span-5">
               <label htmlFor="portal-email-input" className="sr-only">
                 Email Address or Login ID
@@ -225,7 +225,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email or Login ID / Username"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-900/15"
+                className="w-full rounded-lg border border-[#DECFA9] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#0B192B] placeholder:text-slate-400 focus:border-[#142B46] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D6B66D]/35"
               />
             </div>
             <div className="sm:col-span-4">
@@ -239,13 +239,13 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-900/15"
+                className="w-full rounded-lg border border-[#DECFA9] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#0B192B] placeholder:text-slate-400 focus:border-[#142B46] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D6B66D]/35"
               />
             </div>
             <button
               type="submit"
               disabled={loadingId !== null}
-              className="sm:col-span-3 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
+              className="sm:col-span-3 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#D6B66D] to-[#E7C980] px-5 py-2.5 text-sm font-extrabold text-[#0B192B] hover:brightness-95 disabled:opacity-60 whitespace-nowrap shrink-0 transition-all shadow-xs"
             >
               {loadingId === 'email-form' ? 'Signing in...' : 'Sign In'}
               <ArrowRight className="h-4 w-4" />
@@ -333,7 +333,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Portal login role categories"
-                className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
+                className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E6DAC3] bg-[#F3ECE0] p-1"
               >
                 {CATEGORY_TABS.map((tab) => {
                   const count = demoAccounts.filter((acc) => {
@@ -354,10 +354,10 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                         setActiveCategory(tab.id);
                         setSearchQuery('');
                       }}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
                         active
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#0B192B] text-[#F3D892] shadow-xs'
+                          : 'text-[#334155] hover:text-[#0B192B] hover:bg-white/70'
                       }`}
                     >
                       {tab.label} ({count})
@@ -378,7 +378,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                       ? 'Filter teacher, class (10-A), subject...'
                       : 'Search name, role, or email...'
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-blue-900 focus:outline-none"
+                  className="w-full rounded-lg border border-[#DECFA9] bg-white pl-8 pr-3 py-1.5 text-xs focus:border-[#142B46] focus:outline-none"
                 />
               </div>
             </div>
@@ -391,7 +391,7 @@ export const UnifiedLoginModal: React.FC<UnifiedLoginModalProps> = ({
                   type="button"
                   disabled={loadingId !== null}
                   onClick={() => void handleLogin({ userId: acc.id }, acc.id)}
-                  className="text-left rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 hover:border-blue-900/50 hover:bg-blue-50/40 transition-colors flex flex-col justify-between gap-1.5"
+                  className="text-left rounded-xl border border-[#E6DAC3] bg-white px-3.5 py-2.5 hover:border-[#D6B66D] hover:bg-[#FAF5EC] hover:shadow-xs transition-all flex flex-col justify-between gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-900 truncate">{acc.name}</p>

@@ -415,19 +415,19 @@ export const SuperAdminFeatureAllotmentModule: React.FC<
   return (
     <div className="space-y-6" data-testid="super-admin-feature-allotment-console">
       {/* Header */}
-      <div className="border-b border-[#E5D7C3] pb-4 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="space-y-4">
+        <div className="rai-exec-banner rounded-2xl p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-[#7B5D1C] flex items-center gap-1.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#F3D892] flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5" />
               {isCoo
                 ? 'COO · Rai Plus Plan Pricing & Feature Allotment Governance'
                 : 'Super Admin · Paid Plan, Attendance Mode & Feature Allotment'}
             </p>
-            <h1 className="font-display text-2xl font-bold text-[#142B46] mt-0.5">
+            <h1 className="font-display text-2xl font-extrabold text-white mt-1">
               Plan, Pricing &amp; Feature Allotment Console
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1">
               Allot paid plans, control Manual / RFID / Biometric attendance access per school, and{' '}
               {isCoo
                 ? 'customize official Rai Plus subscription plan prices.'
@@ -439,9 +439,9 @@ export const SuperAdminFeatureAllotmentModule: React.FC<
             type="button"
             data-testid="toggle-onboard-school-btn"
             onClick={() => setShowOnboardForm((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#142B46] px-4 py-2 text-xs font-bold text-[#FAF4EC] hover:bg-[#1E3B5C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#D6B66D] to-[#E7C980] px-4 py-2.5 text-xs font-extrabold text-[#0B192B] hover:brightness-95 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
           >
-            {showOnboardForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5 text-[#D6B66D]" />}
+            {showOnboardForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             {showOnboardForm ? 'Close Onboarding Form' : 'Onboard New School'}
           </button>
         </div>

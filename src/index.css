@@ -208,6 +208,81 @@
   }
 }
 
+@layer components {
+  /* ==========================================================================
+     Rai Plus Royal Institutional Surface System
+     Unifies all 38 ERP modules, standalone hubs & flagship public pages under
+     Warm Ivory (#FAF8F4), Midnight Navy (#0B192B / #142B46) & Metallic Gold (#D6B66D)
+     ========================================================================== */
+  .rai-portal-shell,
+  .rai-standalone-shell {
+    background-color: #FAF8F4;
+    color: #0B192B;
+  }
+
+  /* Elevate crisp white cards with warm gold-sand borders & soft executive depth */
+  .rai-portal-shell main :is(.bg-white.border.border-slate-200, .bg-white.border.border-slate-200\/80, .bg-white.border.border-slate-200\/90),
+  .rai-standalone-shell main :is(.bg-white.border.border-slate-200, .bg-white.border.border-slate-200\/80, .bg-white.border.border-slate-200\/90),
+  .rai-public-shell :is(.bg-white.border.border-slate-200, .bg-white.border.border-slate-200\/80) {
+    border-color: #E6DAC3;
+    box-shadow: 0 4px 18px -6px rgba(11, 25, 43, 0.055), 0 1px 2px rgba(11, 25, 43, 0.025);
+  }
+
+  /* Warm up subtle neutral slate-50 panels inside light workspaces */
+  .rai-portal-shell main .bg-slate-50,
+  .rai-standalone-shell main .bg-slate-50 {
+    background-color: #FCFBF8;
+  }
+  .rai-portal-shell main .border-slate-200,
+  .rai-standalone-shell main .border-slate-200 {
+    border-color: #E6DAC3;
+  }
+
+  /* Executive data tables across all ERP modules */
+  .rai-portal-shell main table,
+  .rai-standalone-shell main table {
+    font-variant-numeric: tabular-nums;
+  }
+  .rai-portal-shell main table thead tr,
+  .rai-standalone-shell main table thead tr {
+    background-color: #FAF6EE;
+    border-bottom: 1px solid #E6DAC3;
+  }
+  .rai-portal-shell main table thead th,
+  .rai-standalone-shell main table thead th {
+    color: #475569;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .rai-portal-shell main table tbody tr,
+  .rai-standalone-shell main table tbody tr {
+    border-color: #F2E9D8;
+    transition: background-color 140ms ease;
+  }
+  .rai-portal-shell main table tbody tr:hover,
+  .rai-standalone-shell main table tbody tr:hover {
+    background-color: #FDF9F0;
+  }
+
+  /* Crisp institutional inputs inside portals */
+  .rai-portal-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea),
+  .rai-standalone-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    border-color: #DECFA9;
+  }
+  .rai-portal-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus,
+  .rai-standalone-shell main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+    border-color: #142B46;
+    box-shadow: 0 0 0 3px rgba(214, 182, 109, 0.24);
+  }
+
+  /* Reusable Midnight Navy Executive Command Strip */
+  .rai-exec-banner {
+    background: linear-gradient(100deg, #0B192B 0%, #142B46 62%, #1A3A4A 100%);
+    border: 1px solid #244166;
+    box-shadow: 0 12px 28px -10px rgba(11, 25, 43, 0.24);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

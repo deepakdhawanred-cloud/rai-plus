@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Counsellor AI · Learning</title>
+<meta name="theme-color" content="#142B46">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand/brand.css">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font-family:var(--tca-font);color:var(--tca-ink);background:var(--tca-cream);font-weight:700;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--tca-gold);outline-offset:2px}
+/* ---------- header ---------- */
+.hd{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,var(--tca-navy) 0,var(--tca-navy-d) 100%);color:#fff;box-shadow:0 6px 18px -10px rgba(12,28,48,.6)}
+.hd-row{display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px) 6px;max-width:1440px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff}
+.lg-tile{width:46px;height:46px;border-radius:14px;background:#FFFDF7;display:grid;place-items:center;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.25),inset 0 0 0 2px rgba(201,162,39,.55)}
+.lg-tile img{width:40px;height:40px;object-fit:contain}
+.lg-tile.big{width:68px;height:68px;border-radius:20px;animation:bob 1.1s ease-in-out infinite}.lg-tile.big img{width:58px;height:58px}
+.logo b{display:block;font:800 19px/1.05 var(--tca-display);letter-spacing:.005em}
+.logo b i{font-style:normal;color:var(--tca-gold-l)}
+.logo small{display:block;font:700 11.5px/1.2 var(--tca-font);color:#B9C6D8;letter-spacing:.02em}
+.hd-sp{flex:1}
+.school{font-size:12.5px;color:#D6DEEA;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:6px 11px;border-radius:999px;white-space:nowrap}
+.site{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);text-decoration:none;font-size:16px}
+@media (max-width:640px){.school{display:none}.logo small{display:none}.logo b{font-size:17px}}
+.cls{display:flex;gap:6px;overflow-x:auto;padding:6px max(3vw,14px) 10px;max-width:1440px;margin:0 auto;scrollbar-width:none}
+.cls::-webkit-scrollbar{display:none}
+.cls button{flex:none;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#E3E9F2;font-size:14px;transition:.15s}
+.cls button:hover{background:rgba(255,255,255,.14)}
+.cls button.on{background:linear-gradient(145deg,var(--tca-gold-l),var(--tca-gold));color:var(--tca-navy);border-color:transparent;box-shadow:0 3px 0 var(--tca-gold-d)}
+.tabs{background:#fff;border-bottom:1px solid var(--tca-line)}
+.tabs-in{display:flex;gap:4px;overflow-x:auto;padding:0 max(3vw,14px);max-width:1440px;margin:0 auto;scrollbar-width:none}
+.tabs-in::-webkit-scrollbar{display:none}
+.tab{flex:none;display:flex;align-items:center;gap:7px;padding:12px 14px 11px;border-bottom:3px solid transparent;color:var(--tca-mute);font-size:15px;white-space:nowrap}
+.tab small{font-size:11px;color:#94A3B8;font-weight:700}
+.tab.on{color:var(--tca-navy);border-color:var(--tca-gold)}
+.tab[hidden]{display:none}
+/* ---------- stage ---------- */
+#stage{position:relative;height:calc(100vh - var(--hh,150px));height:calc(100dvh - var(--hh,150px))}
+.pane{position:absolute;inset:0;overflow:auto}
+.pane[hidden]{display:none}
+.pane iframe{width:100%;height:100%;border:0;display:block;background:var(--tca-cream)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--tca-cream);z-index:2;transition:opacity .4s}
+.loading.done{opacity:0;pointer-events:none}
+.spin{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--tca-mute);font-size:14px}
+.spin .tca-mark{width:56px;height:56px;font-size:21px;animation:bob 1.1s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-4deg)}}
+/* ---------- overview ---------- */
+.ov{max-width:1180px;margin:0 auto;padding:22px max(3vw,14px) 60px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center;background:linear-gradient(125deg,var(--tca-navy) 0,var(--tca-navy-l) 100%);color:#fff;border-radius:26px;padding:26px 28px;position:relative;overflow:hidden;box-shadow:0 18px 40px -24px rgba(12,28,48,.8)}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(243,217,139,.35),transparent 70%)}
+.hero h1{margin:0 0 6px;font:800 clamp(28px,4.2vw,42px)/1.05 var(--tca-display)}
+.hero h1 i{font-style:normal;color:var(--tca-gold-l)}
+.hero p{margin:0 0 14px;color:#C9D4E3;font-size:15px;line-height:1.5;max-width:52ch}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.path span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 11px;font-size:13px}
+.path i{font-style:normal;color:var(--tca-gold-l)}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;position:relative;z-index:1}
+.kpi div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px 14px}
+.kpi b{display:block;font:800 28px/1 var(--tca-display);color:var(--tca-gold-l)}
+.kpi small{color:#C9D4E3;font-size:12.5px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:22px 0}
+.mod{display:flex;flex-direction:column;gap:10px;text-align:left;background:#fff;border:1px solid var(--tca-line);border-radius:22px;padding:20px;box-shadow:0 4px 0 rgba(20,43,70,.05),0 16px 30px -22px rgba(20,43,70,.45);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+.mod:hover{transform:translateY(-3px);box-shadow:0 6px 0 rgba(20,43,70,.06),0 22px 34px -20px rgba(20,43,70,.5)}
+.mod::before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--a)}
+.mod .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--a) 14%,#fff)}
+.mod h3{margin:0;font:800 21px/1.1 var(--tca-display)}
+.mod h3 small{display:block;font:700 12px var(--tca-font);color:var(--tca-mute);letter-spacing:.04em;text-transform:uppercase;margin-bottom:3px}
+.mod p{margin:0;color:var(--tca-mute);font-size:14px;line-height:1.5;font-weight:600}
+.mod ul{margin:0;padding-left:18px;color:var(--tca-ink);font-size:13.5px;line-height:1.6}
+.mod .go{margin-top:auto;align-self:flex-start;background:var(--tca-navy);color:#fff;border-radius:14px;padding:10px 16px;font-size:14.5px;box-shadow:0 4px 0 var(--tca-navy-d)}
+.mod.off{opacity:.55}
+.mod.off .go{background:#94A3B8;box-shadow:none}
+.subs{display:flex;flex-wrap:wrap;gap:6px}
+.subs span{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--tca-navy-t);color:var(--tca-navy)}
+.sec-h{font:800 18px var(--tca-display);margin:26px 0 10px}
+.chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.ch{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--tca-line);border-left:5px solid var(--a,#142B46);border-radius:14px;padding:11px 13px}
+.ch b{font-size:14.5px;line-height:1.25}
+.ch small{color:var(--tca-mute);font-size:12px}
+.ch .acts{display:flex;flex-wrap:wrap;gap:6px}
+.ch .acts button{font-size:12.5px;padding:5px 10px;border-radius:999px;background:var(--tca-navy-t);color:var(--tca-navy)}
+.ch .acts button.g{background:var(--tca-gold-t);color:#7A5C0B}
+.filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.filter input{flex:1 1 240px;border:2px solid var(--tca-line);border-radius:14px;padding:10px 14px;font:700 15px var(--tca-font);background:#fff}
+.filter select{border:2px solid var(--tca-line);border-radius:14px;padding:10px 12px;font:700 14px var(--tca-font);background:#fff}
+.foot{text-align:center;color:var(--tca-mute);font-size:12.5px;margin-top:34px;line-height:1.7}
+.foot b{color:var(--tca-navy)}
+.empty{color:var(--tca-mute);font-weight:600}
+</style>
+</head>
+<body>
+<div class="tca-wm" aria-hidden="true"></div>
+<header class="hd" id="hd">
+  <div class="hd-row">
+    <a class="logo" href="?" id="home-link" aria-label="The Counsellor AI · Learning — home">
+      <span class="lg-tile"><img src="brand/raiplus-logo.png" alt="Rai Plus logo"></span>
+      <span><b>The Counsellor <i>AI</i> · Learning</b><small>Rai Plus · a product of The Counsellor — Intelligence that transforms education</small></span>
+    </a>
+    <span class="hd-sp"></span>
+    <span class="school" id="school-pill">The Counsellor AI · Rai Plus</span>
+    <a class="site" href="https://www.thecounsellorai.com" target="_blank" rel="noopener" title="thecounsellorai.com" aria-label="thecounsellorai.com">🌐</a>
+  </div>
+  <nav class="cls" id="cls" aria-label="Class"></nav>
+  <div class="tabs"><nav class="tabs-in" id="tabs" aria-label="Section"></nav></div>
+</header>
+<main id="stage">
+  <section class="pane" id="p-home"></section>
+  <section class="pane" id="p-rp" hidden></section>
+  <section class="pane" id="p-qr" hidden></section>
+  <section class="pane" id="p-hub" hidden></section>
+</main>
+<script src="rp/plan.js"></script>
+<script src="brand/catalog.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[m]));
+const CAT = window.TCA_CAT || {qr:[], link:[]}, PLAN = window.RP_PLAN || {};
+const CLASSES = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const clsName = c => c === -2 ? 'Nursery' : c === -1 ? 'LKG' : c === 0 ? 'UKG' : 'Class ' + c;
+const SUBMAP = {'Mathematics':'Maths', 'English Core':'English', 'Hindi Core':'Hindi'};
+const COL = {'Science':'#10B981', 'Maths':'#6366F1', 'Mathematics':'#6366F1', 'English':'#EC4899', 'Hindi':'#E11D48', 'Sanskrit':'#C026D3', 'Social Science':'#F59E0B', 'EVS':'#22C55E', 'Physics':'#0EA5E9', 'Chemistry':'#14B8A6', 'Biology':'#16A34A', 'History':'#B45309', 'Geography':'#0D9488', 'Political Science':'#2563EB', 'Economics':'#7C3AED', 'Accountancy':'#0891B2', 'Business Studies':'#DB2777'};
+const colOf = s => COL[s] || COL[SUBMAP[s]] || '#142B46';
+const SPACES = {
+  home:{icon:'🏠', name:'Overview'},
+  rp:{icon:'📘', name:'Lessons', tag:'Rai Plus', src:c => `rp/index.html?embed=1&class=${c}`, has:c => c >= 6},
+  qr:{icon:'🎮', name:'Games & Labs', tag:'Quick Revise', src:c => `qr/index.html?embed=1&class=${c}`, has:() => true},
+  hub:{icon:'📝', name:'Board Revision', tag:'Class 10 Hub', src:() => 'hub/index.html?embed=1', has:c => c === 10}
+};
+const Q = new URLSearchParams(location.search);
+const SCHOOL_NAME = (Q.get('school') || '').trim() || 'The Counsellor AI · Rai Plus';
+const LOCKED_CLS = (() => { const raw = Q.get('lockedClass'); if (raw == null || raw === '') return null; const n = +raw; return CLASSES.includes(n) ? n : null; })();
+const VISIBLE_CLASSES = LOCKED_CLS != null ? [LOCKED_CLS] : CLASSES;
+if ($('#school-pill')) $('#school-pill').textContent = SCHOOL_NAME;
+let cls = (() => { if (LOCKED_CLS != null) return LOCKED_CLS; const v = Q.get('c') != null ? +Q.get('c') : (() => { try { return +localStorage.getItem('tca-cls'); } catch(e){ return NaN; } })(); return CLASSES.includes(v) ? v : 10; })();
+let space = SPACES[Q.get('s')] ? Q.get('s') : 'home';
+const frames = {};
+function notifyParent(){ try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'TCA_LEARNING_STATE', cls, className: clsName(cls), space, spaceName: (SPACES[space] && SPACES[space].name) || 'Overview' }, window.location.origin); } catch(e){} }
+
+/* ---------- matching across modules ---------- */
+const norm = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9ऀ-ॿ ]+/g, ' ').replace(/\b(the|of|and|a|an|in|to|chapter)\b/g, ' ').split(/\s+/).filter(Boolean);
+const sim = (a, b) => { const A = new Set(norm(a)), B = new Set(norm(b)); if (!A.size || !B.size) return 0; let i = 0; A.forEach(x => B.has(x) && i++); return i / Math.min(A.size, B.size); };
+const qrByKey = {}; CAT.qr.forEach(x => qrByKey[x[0]] = x);
+const linkByQR = {}, linkByRP = {}; CAT.link.forEach(([c, s, ch, k]) => { linkByQR[k] = {cls:+c, subject:s, ch}; linkByRP[c + '|' + s + '|' + ch] = k; });
+function rpFor(c, title, subject){
+  c = +c; if (c < 6) return null;
+  const k = CAT.qr.find(x => x[1] === c && x[4] === title); if (k && linkByQR[k[0]]) return linkByQR[k[0]];
+  let best = null, bs = 0;
+  Object.entries(PLAN).forEach(([key, list]) => { const [pc, ps] = key.split('|'); if (+pc !== c) return; if (subject && (SUBMAP[ps] || ps) !== subject && !['Social Science'].includes(subject)) return; list.forEach(([ch, t]) => { const s = sim(title, t); if (s > bs){ bs = s; best = {cls:c, subject:ps, ch}; } }); });
+  return bs >= .75 ? best : null;
+}
+function qrFor(c, title, subject){
+  c = +c; const direct = Object.entries(PLAN).find(([key, list]) => key.startsWith(c + '|') && (!subject || key.endsWith('|' + subject)) && list.some(([ch, t]) => t === title));
+  if (direct){ const ch = direct[1].find(([, t]) => t === title)[0]; const k = linkByRP[c + '|' + direct[0].split('|')[1] + '|' + ch]; if (k) return k; }
+  let best = null, bs = 0; CAT.qr.forEach(x => { if (x[1] !== c) return; const s = sim(title, x[4]); if (s > bs){ bs = s; best = x[0]; } });
+  return bs >= .75 ? best : null;
+}
+
+/* ---------- frames ---------- */
+function frame(sp){
+  if (frames[sp]) return frames[sp];
+  const pane = $('#p-' + sp);
+  pane.innerHTML = `<div class="loading"><div class="spin"><span class="lg-tile big"><img src="brand/raiplus-logo.png" alt=""></span>Loading ${esc(SPACES[sp].name)}…</div></div><iframe title="${esc(SPACES[sp].name)}" allow="fullscreen; clipboard-write; autoplay" src="${SPACES[sp].src(cls)}"></iframe>`;
+  const f = $('iframe', pane); f.addEventListener('load', () => $('.loading', pane).classList.add('done'));
+  frames[sp] = {f, cls}; return frames[sp];
+}
+const win = sp => { try { return frames[sp] && frames[sp].f.contentWindow; } catch(e){ return null; } };
+function when(test, fn, ms = 20000){ const t0 = Date.now(); (function tick(){ let ok = false; try { ok = test(); } catch(e){} if (ok){ try { fn(); } catch(e){ console.error(e); } } else if (Date.now() - t0 < ms) setTimeout(tick, 150); })(); }
+function syncClass(){
+  const w = win('qr'); if (w && frames.qr.cls !== cls){ frames.qr.cls = cls; when(() => w.VISQuickRevision, () => w.VISQuickRevision.home(cls)); }
+  const r = win('rp'); if (r && frames.rp.cls !== cls && cls >= 6){ frames.rp.cls = cls; when(() => r.rpSetClass, () => r.rpSetClass(cls)); }
+}
+
+/* ---------- render ---------- */
+function setHH(){ document.documentElement.style.setProperty('--hh', $('#hd').offsetHeight + 'px'); }
+function renderNav(){
+  $('#cls').innerHTML = VISIBLE_CLASSES.map(c => `<button class="${c === cls ? 'on' : ''}" data-c="${c}">${clsName(c)}</button>`).join('');
+  $('#tabs').innerHTML = Object.entries(SPACES).map(([k, v]) => `<button class="tab ${k === space ? 'on' : ''}" data-s="${k}" ${v.has && !v.has(cls) ? 'hidden' : ''}>${v.icon} ${v.name}${v.tag ? ` <small>${v.tag}</small>` : ''}</button>`).join('');
+  $$('#cls button').forEach(b => b.onclick = () => setClass(+b.dataset.c));
+  $$('#tabs .tab').forEach(b => b.onclick = () => show(b.dataset.s));
+  const on = $('#cls .on'); if (on) on.scrollIntoView({inline:'center', block:'nearest'});
+  setHH();
+}
+function setClass(c){
+  if (LOCKED_CLS != null && c !== LOCKED_CLS) return;
+  cls = c; try { localStorage.setItem('tca-cls', c); } catch(e){}
+  if (SPACES[space].has && !SPACES[space].has(cls)) space = 'home';
+  renderNav(); if (space === 'home') renderHome(); syncClass(); show(space);
+}
+function show(sp, keep){
+  if (SPACES[sp].has && !SPACES[sp].has(cls)) sp = 'home';
+  space = sp; $$('.pane').forEach(p => p.hidden = p.id !== 'p-' + sp);
+  $$('#tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.s === sp));
+  if (sp === 'home') renderHome(); else { frame(sp); syncClass(); }
+  try { const next = new URLSearchParams(location.search); next.set('c', String(cls)); next.set('s', sp); history.replaceState(null, '', '?' + next.toString()); } catch(e){}
+  notifyParent();
+}
+function renderHome(){
+  const qrc = CAT.qr.filter(x => x[1] === cls), games = qrc.reduce((a, x) => a + x[5], 0);
+  const rps = Object.entries(PLAN).filter(([k]) => +k.split('|')[0] === cls), rpch = rps.reduce((a, [, l]) => a + l.length, 0);
+  const qsubs = [...new Set(qrc.map(x => x[2]))], rsubs = rps.map(([k]) => k.split('|')[1]);
+  const linked = qrc.filter(x => linkByQR[x[0]]).length;
+  const mods = [
+    {k:'rp', a:'#142B46', ic:'📘', tag:'Rai Plus', h:'Chapter lessons', p:'The full HBSE 2026-27 syllabus with interactive lessons: learn concept by concept, visuals and 3D models, virtual labs, flashcards, five-level tests and revision tools.', li:[`${rpch} syllabus chapters · ${rps.length} subjects`, 'Read · Watch · See · Do · Remember · Check', 'Teacher controls & syllabus monitor'], subs:rsubs, on:cls >= 6, off:'Lessons are available for Classes 6–12.'},
+    {k:'qr', a:'#C9A227', ic:'🎮', tag:'Quick Revise', h:'Games & Labs', p:'Picture-based drag-and-drop games and a hands-on lab for every chapter, with printable worksheets, exam planner, badges and progress reports.', li:[`${qrc.length} chapters · ${games} games`, 'Simulations, machines & memory games', 'Worksheets, planner, teacher dashboard'], subs:qsubs, on:true},
+    {k:'hub', a:'#B45309', ic:'📝', tag:'Class 10 Hub', h:'Board revision wall', p:'One-page revision notes and animated storyboards for every Class 10 board chapter, with a revised-chapters tracker.', li:['English, History, Geography, Pol. Sci., Economics & more', 'Animated storyboards per chapter', 'Tick off chapters as you revise'], subs:[], on:cls === 10, off:'The board revision wall is for Class 10.'}
+  ];
+  const list = qrc.map(x => ({k:x[0], s:x[2], n:x[3], t:x[4], g:x[5], rp:!!linkByQR[x[0]]}));
+  $('#p-home').innerHTML = `<div class="ov">
+    <section class="hero"><div><h1>${esc(clsName(cls))} — <i>learn it, see it, play it</i></h1>
+      <p>Everything for ${esc(clsName(cls))} in one place: full lessons from Rai Plus, games and labs from Quick Revise${cls === 10 ? ', and the Class 10 board revision wall' : ''}. Matching chapters are linked, so you can jump from a lesson to its games and back.</p>
+      <div class="path"><span>📖 Read</span><i>›</i><span>👀 Watch</span><i>›</i><span>🔍 See</span><i>›</i><span>🧪 Do</span><i>›</i><span>🧠 Remember</span><i>›</i><span>🎮 Play</span></div></div>
+      <div class="kpi"><div><b>${cls >= 6 ? rpch : '—'}</b><small>lesson chapters</small></div><div><b>${qrc.length}</b><small>game chapters</small></div><div><b>${games}</b><small>picture games</small></div><div><b>${cls >= 6 ? linked : '—'}</b><small>chapters linked both ways</small></div></div></section>
+    <div class="mods">${mods.map(m => `<button class="mod ${m.on ? '' : 'off'}" data-go="${m.k}" style="--a:${m.a}" ${m.on ? '' : 'disabled'}><span class="ic">${m.ic}</span><h3><small>${m.tag}</small>${m.h}</h3><p>${m.on ? m.p : m.off}</p>${m.on ? `<ul>${m.li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${m.subs.length ? `<div class="subs">${m.subs.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}` : ''}<span class="go">${m.on ? 'Open ›' : 'Not for this class'}</span></button>`).join('')}</div>
+    <h2 class="sec-h">All ${esc(clsName(cls))} chapters</h2>
+    <div class="filter"><input id="f-q" placeholder="🔍 Find a chapter…"><select id="f-s"><option value="">All subjects</option>${qsubs.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
+    <div class="chs" id="chs"></div>
+    <p class="foot"><b>The Counsellor AI · Learning</b> — Rai Plus × Quick Revise<br>© ${new Date().getFullYear()} The Counsellor AI · <a href="https://www.thecounsellorai.com" target="_blank" rel="noopener">thecounsellorai.com</a> · ${esc(SCHOOL_NAME)}</p>
+  </div>`;
+  $$('.mod[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  const draw = () => { const q = ($('#f-q').value || '').toLowerCase(), s = $('#f-s').value; const L = list.filter(x => (!s || x.s === s) && (!q || x.t.toLowerCase().includes(q)));
+    $('#chs').innerHTML = L.length ? L.map(x => `<div class="ch" style="--a:${colOf(x.s)}"><b>${esc(x.t)}</b><small>${esc(x.s)}${x.n != null ? ' · Ch ' + esc(x.n) : ''} · ${x.g} games</small><div class="acts">${x.rp ? `<button data-rp="${esc(x.k)}">📘 Lesson</button>` : ''}<button class="g" data-lab="${esc(x.k)}">🔬 Lab</button><button data-play="${esc(x.k)}">🎮 Games</button></div></div>`).join('') : '<p class="empty">No chapter matches.</p>';
+    $$('[data-lab]').forEach(b => b.onclick = () => TCA.go('qr', {lab:b.dataset.lab}));
+    $$('[data-play]').forEach(b => b.onclick = () => TCA.go('qr', {chapter:b.dataset.play}));
+    $$('[data-rp]').forEach(b => b.onclick = () => { const r = linkByQR[b.dataset.rp]; TCA.go('rp', r); }); };
+  $('#f-q').oninput = draw; $('#f-s').onchange = draw; draw();
+}
+
+/* ---------- public bridge used by the modules ---------- */
+window.TCA = {
+  brand:'The Counsellor AI · Learning', rpFor, qrFor,
+  go(sp, o){
+    o = o || {};
+    if (sp === 'qr'){
+      const key = o.lab || o.chapter; const x = key && qrByKey[key]; if (x && x[1] !== cls){ cls = x[1]; renderNav(); }
+      show('qr'); const w = win('qr'); frames.qr.cls = cls;
+      when(() => w.VISQuickRevision && w.LAB, () => { if (o.lab) w.LAB.open(o.lab); else if (o.chapter){ const c = w.VISQuickRevision.chapters.find(z => z.key === o.chapter); w.VISQuickRevision.home(c.cls, c.subject, c.key); } else w.VISQuickRevision.home(cls); });
+    } else if (sp === 'rp'){
+      let t = o; if (o.title && o.ch == null) t = rpFor(o.cls, o.title, o.subject); if (!t) return show('rp');
+      if (+t.cls !== cls){ cls = +t.cls; renderNav(); }
+      show('rp'); const w = win('rp'); frames.rp.cls = cls;
+      when(() => w.rpOpenFor && w.RP && w.document.querySelector('#portal .hrow2, #player:not([hidden])'), () => w.rpOpenFor(String(t.cls), t.subject, String(t.ch)), 40000);
+    } else show(sp);
+  }
+};
+
+renderNav(); show(space);
+window.addEventListener('resize', setHH);
+})();
+</script>
+</body>
+</html>

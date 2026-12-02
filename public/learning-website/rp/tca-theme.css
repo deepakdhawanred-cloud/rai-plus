@@ -1,0 +1,12 @@
+/* Rai Plus in The Counsellor AI colours (navy + gold). Loaded after ui/fun.css. */
+:root{color-scheme:light;--bg:#F7F5EF;--card:#fff;--ink:#142B46;--mute:#5B6B80;--line:#E4DFD2;
+  --y:#C9A227;--y2:#FBF3DC;--v:#23466F;--v2:#E8EDF4}
+:root:not([style*="--c"]){--c:#142B46}
+body{background-image:radial-gradient(circle at 8% 0%,rgba(201,162,39,.16) 0,transparent 42%),radial-gradient(circle at 100% 28%,rgba(20,43,70,.08) 0,transparent 36%)}
+.brand::before{content:"R+";background:linear-gradient(145deg,#F3D98B,#C9A227 55%,#9C7A12)!important;color:#142B46!important}
+.brand{color:#142B46}
+body.tca-embed .top .brand,body.tca-embed .top .school{display:none}
+body.tca-embed .ftabs[aria-label="Class"]{display:none}
+body.tca-embed .top{padding-top:8px}
+.tca-qr{font-weight:800;color:#9C7A12!important}
+tr.tca-hit td{background:#FBF3DC;transition:background 1s}

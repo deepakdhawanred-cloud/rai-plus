@@ -1594,10 +1594,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
   })();
 
   return (
-    <div className="min-h-screen bg-[#F6F8FB] flex">
-      {/* Desktop Sidebar (Collapsible 256px <-> 68px Rail) — Midnight Navy Authority Surface */}
+    <div className="min-h-screen bg-[#FAF8F4] flex">
+      {/* Desktop Sidebar (Collapsible 256px <-> 68px Rail) — Royal Midnight Navy Authority Surface */}
       <aside
-        className={`hidden lg:flex shrink-0 flex-col border-r border-[#0D1E33] bg-[#142B46] text-[#F1F5F9] print:hidden transition-[width] duration-200 ${
+        className={`hidden lg:flex shrink-0 flex-col border-r border-[#0B192B] bg-gradient-to-b from-[#0E2036] via-[#142B46] to-[#0D1D31] text-[#F1F5F9] print:hidden transition-[width] duration-200 ${
           sidebarCompact ? 'w-[68px]' : 'w-64'
         }`}
       >
@@ -1758,12 +1758,12 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleNavSection(section)}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-[#A9C5D8]/85 hover:text-[#F3E6D8] transition-colors"
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#D6B66D]/85 hover:text-[#F3D892] transition-colors"
                     >
                       <span className="truncate">{displayLabel}</span>
                       <span className="inline-flex items-center gap-1 shrink-0">
                         {isCollapsed && (
-                          <span className="font-mono text-[10px] text-[#A9C5D8]/60 tabular-nums">
+                          <span className="font-mono text-[10px] text-[#A9C5D8]/70 tabular-nums">
                             {items.length}
                           </span>
                         )}
@@ -1792,14 +1792,14 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                             title={sidebarCompact ? item.label : undefined}
                             aria-current={active && !isTodayOneGoActive ? 'page' : undefined}
                             onClick={() => handleNavigateTab(item.id)}
-                            className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
+                            className={`w-full flex items-center rounded-xl text-[13px] font-medium transition-all whitespace-nowrap ${
                               sidebarCompact
                                 ? 'justify-center p-2.5'
                                 : 'gap-2.5 px-3 py-2'
                             } ${
                               active && !isTodayOneGoActive
-                                ? 'bg-[#D6B66D] text-[#0D1E33] font-semibold'
-                                : 'text-slate-200 hover:bg-[#1E3B5C] hover:text-white'
+                                ? 'bg-[#D6B66D] text-[#0D1E33] font-bold shadow-sm'
+                                : 'text-slate-200 hover:bg-white/10 hover:text-white'
                             }`}
                           >
                             <Icon className="h-4 w-4 shrink-0" />
@@ -1907,8 +1907,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Workspace Header — Contextual Breadcrumb + Quick Actions */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 print:hidden">
+        {/* Top Workspace Header — Royal Ivory Breadcrumb + Quick Actions */}
+        <header className="sticky top-0 z-30 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  /* Official Rai Plus Modern Executive Palette */
+  /* Official Rai Plus Modern Executive Palette (Warm Ivory-Alabaster · Midnight Navy · Metallic Gold) */
   --color-rai-navy: #142B46;
   --color-rai-navy-dark: #0D1E33;
   --color-rai-navy-light: #1E3A5F;
-  --color-rai-ivory: #F8FAFC;
-  --color-rai-ivory-soft: #F4F6FA;
-  --color-rai-ivory-border: #E2E8F0;
+  --color-rai-ivory: #FAF8F4;
+  --color-rai-ivory-soft: #FAF5EC;
+  --color-rai-ivory-border: #E6DAC3;
   --color-rai-gold: #D6B66D;
   --color-rai-gold-hover: #C29E4F;
   --color-rai-gold-deep: #8A6820;
@@ -92,8 +92,8 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #F6F8FB;
-    color: #0F172A;
+    background-color: #FAF8F4;
+    color: #142B46;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }

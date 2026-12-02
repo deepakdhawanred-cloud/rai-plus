@@ -637,11 +637,11 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
     ];
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900">
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <div className="min-h-screen bg-[#FAF8F4] text-[#142B46]">
+        <header className="sticky top-0 z-40 border-b border-[#E6DAC3] bg-white/95 backdrop-blur-md">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <img src={RAI_PLUS_LOGO_URL} alt="Rai Plus Student Hub" className="h-8 w-8 rounded-lg border border-[#D6B66D]/70 object-cover" />
+              <img src={RAI_PLUS_LOGO_URL} alt="Rai Plus Student Hub" className="h-8 w-8 rounded-lg border border-[#D6B66D]/80 object-cover bg-[#F3E6D8]" />
               <div>
                 <p className="font-display text-sm font-extrabold text-[#142B46] leading-none">
                   RAI PLUS <span className="text-[#937024]">STUDENT HUB</span>
@@ -652,13 +652,13 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => onNavigatePath('/counselling')} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+              <button type="button" onClick={() => onNavigatePath('/counselling')} className="rounded-xl border border-[#E6DAC3] bg-[#FAF5EC] px-3 py-1.5 text-xs font-bold text-[#142B46] hover:bg-[#F3E8D2]">
                 Personal Counselling
               </button>
-              <button type="button" onClick={() => onNavigatePath('/study-planner')} className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-900">
+              <button type="button" onClick={() => onNavigatePath('/study-planner')} className="rounded-xl border border-[#142B46]/20 bg-[#142B46] px-3 py-1.5 text-xs font-bold text-[#F3D892] hover:bg-[#1E3B5C]">
                 Full StudyIQ
               </button>
-              <button type="button" onClick={onLogout || onBackHome} className="inline-flex items-center gap-1 rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-800">
+              <button type="button" onClick={onLogout || onBackHome} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-100">
                 <LogOut className="h-3.5 w-3.5" /> Sign Out
               </button>
             </div>
@@ -666,39 +666,43 @@ export const StudentHubWorkspace: React.FC<StudentHubWorkspaceProps> = ({
         </header>
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left 11-Section Sidebar */}
+          {/* Left Royal Midnight Navy 11-Section Sidebar (Reference Image 06) */}
           <aside className="lg:col-span-3 space-y-3">
-            <div className="rounded-2xl bg-[#142B46] text-white p-4 space-y-1.5">
-              <span className="inline-block rounded-full bg-[#D6B66D]/25 px-2.5 py-0.5 text-[10px] font-extrabold text-[#F3D892]">
-                {hubData?.profile.isMinor ? 'Independent Minor · Guardian Consent' : 'Independent Adult Account'}
-              </span>
-              <h2 className="font-display text-base font-extrabold">{currentUser.name}</h2>
-              <p className="text-[11px] text-slate-300">{hubData?.profile.classOrEducationLevel}</p>
-              <div className="pt-2 flex items-center justify-between text-xs border-t border-white/15">
-                <span>Level {hubData?.achievements.level ?? 1}</span>
-                <span className="font-mono font-bold text-[#F3D892]">{hubData?.achievements.totalPoints ?? 0} pts</span>
+            <div className="rounded-3xl bg-gradient-to-b from-[#0E2036] via-[#142B46] to-[#0D1D31] text-white p-4 shadow-lg shadow-[#142B46]/15 border border-[#244369] space-y-4">
+              <div className="rounded-2xl bg-white/8 border border-white/12 p-3.5 space-y-1.5">
+                <span className="inline-block rounded-full bg-[#D6B66D]/25 px-2.5 py-0.5 text-[10px] font-extrabold text-[#F3D892]">
+                  {hubData?.profile.isMinor ? 'Independent Minor · Guardian Consent' : 'Independent Adult Account'}
+                </span>
+                <h2 className="font-display text-base font-extrabold">{currentUser.name}</h2>
+                <p className="text-[11px] text-slate-300">{hubData?.profile.classOrEducationLevel}</p>
+                <div className="pt-2 flex items-center justify-between text-xs border-t border-white/15">
+                  <span>Level {hubData?.achievements.level ?? 1}</span>
+                  <span className="font-mono font-bold text-[#F3D892]">{hubData?.achievements.totalPoints ?? 0} pts</span>
+                </div>
               </div>
-            </div>
 
-            <nav className="hidden lg:block rounded-2xl border border-slate-200 bg-white p-2 space-y-1">
-              {navTabs.map((t) => {
-                const Icon = t.icon;
-                const active = dashTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setDashTab(t.id)}
-                    className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
-                      active ? 'bg-[#142B46] text-white' : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+              <nav className="hidden lg:block space-y-1">
+                {navTabs.map((t) => {
+                  const Icon = t.icon;
+                  const active = dashTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDashTab(t.id)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+                        active
+                          ? 'bg-[#D6B66D] text-[#0D1E33] shadow-sm'
+                          : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
 
             {/* Compact Mobile Horizontal Tab Rail so the 7-Day Free Trial Dashboard stays right at the top on phones */}
             <nav

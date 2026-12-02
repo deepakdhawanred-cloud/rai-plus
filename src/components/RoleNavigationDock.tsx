@@ -20,7 +20,7 @@ export const RoleNavigationDock: React.FC<RoleNavigationDockProps> = ({
   return (
     <div
       data-testid="role-quick-navigation-dock"
-      className="hidden md:block border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8 print:hidden"
+      className="hidden md:block border-b border-[#E6DAC3] bg-[#FAF8F4]/90 backdrop-blur-xs px-4 sm:px-6 lg:px-8 print:hidden"
     >
       <nav
         aria-label="Daily quick navigation"
@@ -41,10 +41,10 @@ export const RoleNavigationDock: React.FC<RoleNavigationDockProps> = ({
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelect(item)}
-              className={`relative inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+              className={`relative inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 border-b-2 ${
                 isActive
-                  ? 'border-[#142B46] text-[#142B46]'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                  ? 'border-[#D6B66D] text-[#142B46]'
+                  : 'border-transparent text-slate-500 hover:text-[#142B46] hover:border-[#E6DAC3]'
               }`}
             >
               <span>{item.label}</span>

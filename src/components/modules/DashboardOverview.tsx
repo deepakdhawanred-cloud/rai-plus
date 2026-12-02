@@ -312,14 +312,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   return (
     <div className="space-y-6">
       {/* Focused Role-Specific Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E6DAC3] pb-5">
         <div>
-          <p className="text-xs font-semibold text-amber-700">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#937024]">
             {isStudent
               ? `${activeSchool.name} · Session ${activeSchool.session}`
               : `${activeSchool.name} · ${activeSchool.board} · Session ${activeSchool.session}`}
           </p>
-          <h1 className="font-display text-2xl font-bold text-slate-900 mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#142B46] mt-1">
             {isStudent
               ? `Welcome back, ${user.name.split(' ')[0]}`
               : isTeacher
@@ -464,6 +464,81 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Executive Dark-Navy Live Command Ribbon (Principal / Admin / Coordinator) */}
+      {canApprove && (
+        <section
+          aria-label="Executive live campus command metrics"
+          data-testid="executive-live-command-strip"
+          className="rounded-2xl border border-[#244369] bg-gradient-to-r from-[#0B192B] via-[#142B46] to-[#1A3555] p-5 sm:p-6 text-white shadow-lg shadow-[#142B46]/15"
+        >
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x lg:divide-white/15">
+            <button
+              type="button"
+              onClick={() => onNavigate('attendance_heatmap')}
+              className="text-left lg:px-5 first:lg:pl-2 hover:opacity-90 transition-opacity"
+            >
+              <p className="font-mono text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+                {todayAttendance.presentRatePct}%
+              </p>
+              <p className="text-xs font-semibold text-slate-300 mt-0.5">
+                Today&apos;s Attendance
+              </p>
+              <p className="text-[11px] text-emerald-300 mt-0.5 font-mono">
+                {todayAttendance.presentCount} present · {todayAttendance.absentCount} absent
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('finance')}
+              className="text-left lg:px-5 hover:opacity-90 transition-opacity"
+            >
+              <p className="font-mono text-2xl sm:text-3xl font-extrabold text-[#F3D892] tabular-nums">
+                ₹{(pendingFeeInr / 100000).toFixed(1)}L
+              </p>
+              <p className="text-xs font-semibold text-slate-300 mt-0.5">
+                Pending Fee Ledger
+              </p>
+              <p className="text-[11px] text-slate-300 mt-0.5 font-mono">
+                {currentMonthDefaultersCount} accounts due · {activeFeeMonth}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('control_room')}
+              className="text-left lg:px-5 hover:opacity-90 transition-opacity"
+            >
+              <p className="font-mono text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+                {students.length.toLocaleString()}
+              </p>
+              <p className="text-xs font-semibold text-slate-300 mt-0.5">
+                Active Campus Students
+              </p>
+              <p className="text-[11px] text-sky-300 mt-0.5 font-mono">
+                {teacherClassCount} classes · Live Control Room →
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('alerts')}
+              className="text-left lg:px-5 hover:opacity-90 transition-opacity"
+            >
+              <p className="font-mono text-2xl sm:text-3xl font-extrabold text-[#F3D892] tabular-nums">
+                {pendingApprovals.length + pendingLeavesCount + unpublishedCoversCount}
+              </p>
+              <p className="text-xs font-semibold text-slate-300 mt-0.5">
+                Pending Leadership Actions
+              </p>
+              <p className="text-[11px] text-amber-200 mt-0.5 font-mono">
+                {pendingApprovals.length} reports · {pendingLeavesCount} leaves · {unpublishedCoversCount} covers
+              </p>
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Role-Optimized Daily To-Do List */}
       <RoleTodoOptimizerPanel data={data} onNavigate={onNavigate} />

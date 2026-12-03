@@ -116,22 +116,40 @@ export function useReadingMicrophone(): UseReadingMicrophoneReturn {
   const lastCompletedSilenceRef = useRef<number>(0);
   const wasSpeakingRef = useRef(false);
 
-  // Sync passive permission status if Permissions API supports 'microphone'
+  // Sync live permission status if Permissions API supports 'microphone'
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
     let cancelled = false;
+    let permStatus: PermissionStatus | null = null;
+    const syncState = (st: PermissionState) => {
+      if (cancelled) return;
+      if (st === 'granted') {
+        setPermissionState('granted');
+        setNotice((prev) =>
+          prev && prev.toLowerCase().includes('denied')
+            ? 'Microphone permission allowed — click Test Mic or Start Live Mic Read.'
+            : prev,
+        );
+      } else if (st === 'denied') {
+        setPermissionState('denied');
+      } else {
+        setPermissionState('idle');
+      }
+    };
     navigator.permissions
       .query({ name: 'microphone' as PermissionName })
       .then((status) => {
         if (cancelled) return;
-        if (status.state === 'granted') setPermissionState('granted');
-        else if (status.state === 'denied') setPermissionState('denied');
+        permStatus = status;
+        syncState(status.state);
+        status.onchange = () => syncState(status.state);
       })
       .catch(() => {
         // Browsers like Safari/Firefox omit 'microphone' from permissions.query
       });
     return () => {
       cancelled = true;
+      if (permStatus) permStatus.onchange = null;
     };
   }, []);
 

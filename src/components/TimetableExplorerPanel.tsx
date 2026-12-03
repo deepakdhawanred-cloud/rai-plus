@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   VIS_CLASS_ORDER,
+  VIS_CLASS_ROOMS,
   VIS_CLASS_TEACHERS,
   VIS_DAYS,
   VIS_FACULTY_USERS,
@@ -360,6 +361,7 @@ export const TimetableExplorerPanel: React.FC<TimetableExplorerPanelProps> = ({
                   {availableClasses.map((cls) => (
                     <option key={cls} value={cls}>
                       Class {cls}
+                      {VIS_CLASS_ROOMS[cls] ? ` · ${VIS_CLASS_ROOMS[cls]}` : ''}
                       {VIS_CLASS_TEACHERS[cls] ? ` (CT: ${VIS_CLASS_TEACHERS[cls]})` : ''}
                     </option>
                   ))}
@@ -917,6 +919,14 @@ function renderPeriodCell(params: {
                 )}
               </div>
               <p className="text-[11px] text-slate-600 leading-tight">{s.teacherName}</p>
+              {s.room && (
+                <p
+                  data-testid="timetable-slot-room"
+                  className="inline-block rounded bg-blue-50 border border-blue-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-blue-900 leading-tight"
+                >
+                  {s.room}
+                </p>
+              )}
               {s.substitutionTeacher && (
                 <p className="text-[10px] font-semibold text-amber-800 bg-amber-100/80 rounded px-1 py-0.5">
                   Sub: {s.substitutionTeacher}

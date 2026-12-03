@@ -63,6 +63,33 @@ export const VIS_CLASS_TEACHERS: Record<string, string> = {
   '12-Commerce': 'Deepa',
 };
 
+/**
+ * Dedicated home classroom allocation for all 18 Virat International School classes.
+ * Ground Floor (G-01..G-08): Pre-Primary & Primary Wing
+ * First Floor (F-101..F-105): Middle & Secondary Wing
+ * Second Floor (S-201..S-205): Senior Secondary Wing
+ */
+export const VIS_CLASS_ROOMS: Record<string, string> = {
+  LKG: 'Room G-01 (LKG)',
+  UKG: 'Room G-02 (UKG)',
+  '1-A': 'Room G-03 (1-A)',
+  '2-A': 'Room G-04 (2-A)',
+  '3-A': 'Room G-05 (3-A)',
+  '3-B': 'Room G-06 (3-B)',
+  '4-A': 'Room G-07 (4-A)',
+  '5-A': 'Room G-08 (5-A)',
+  '6-A': 'Room F-101 (6-A)',
+  '7-A': 'Room F-102 (7-A)',
+  '8-A': 'Room F-103 (8-A)',
+  '9-A': 'Room F-104 (9-A)',
+  '10-A': 'Room F-105 (10-A)',
+  '11-Arts': 'Room S-201 (11-Arts)',
+  '11-Commerce': 'Room S-202 (11-Commerce)',
+  '11-Science': 'Room S-203 (11-Science)',
+  '12-Arts': 'Room S-204 (12-Arts)',
+  '12-Commerce': 'Room S-205 (12-Commerce)',
+};
+
 export const VIS_FACULTY_USERS: UserAccount[] = [
   {
     id: 'usr-vis-t-pooja',
@@ -1132,6 +1159,141 @@ const RAW_TIMETABLE_GRIDS: Record<string, Record<string, CellDef[]>> = {
   },
 };
 
+const MWF_DAYS = new Set(['Monday', 'Wednesday', 'Friday']);
+
+/**
+ * Optimizes combined/co-taught VIS periods by assigning each split group to a
+ * separate dedicated room with a single lead teacher, eliminating co-teacher
+ * ambiguity and room clashes across all 18 classes.
+ */
+function resolveOptimizedVisSlot(params: {
+  classSection: string;
+  day: string;
+  period: number;
+  subject: string;
+  teacherName: string;
+}): { subject: string; teacherName: string; room: string } {
+  const { classSection, day, subject, teacherName } = params;
+  const homeRoom = VIS_CLASS_ROOMS[classSection] || `Room ${classSection}`;
+  const isMwf = MWF_DAYS.has(day);
+
+  // 1. Class 11 Combined Maths (Yatish, Pooja Dhillon) -> Split into separate rooms per stream
+  if (subject === 'Mathematics' && teacherName === 'Yatish, Pooja Dhillon') {
+    if (classSection === '11-Science') {
+      return {
+        subject: 'Mathematics (Core)',
+        teacherName: 'Yatish',
+        room: 'Room S-203 (11-Science)',
+      };
+    }
+    if (classSection === '11-Commerce') {
+      return {
+        subject: 'Mathematics (Applied)',
+        teacherName: 'Pooja Dhillon',
+        room: 'Room S-202 (11-Commerce)',
+      };
+    }
+    return {
+      subject: 'Mathematics (Elective)',
+      teacherName: 'Pooja Dhillon',
+      room: 'Maths Seminar Room S-206',
+    };
+  }
+
+  // 2. Primary Sainik Batch (Rekha, Jagriti, Monika) -> Split by class into separate rooms
+  if (subject === 'Sainik' && teacherName === 'Rekha, Jagriti, Monika') {
+    if (classSection === '3-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Monika', room: 'Room G-05 (3-A)' };
+    }
+    if (classSection === '3-B') {
+      return { subject: 'Sainik Batch', teacherName: 'Monika', room: 'Sainik Studio G-09 (3-B)' };
+    }
+    if (classSection === '4-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Jagriti', room: 'Room G-07 (4-A)' };
+    }
+    return { subject: 'Sainik Batch', teacherName: 'Rekha', room: 'Room G-08 (5-A)' };
+  }
+
+  // 3. Primary & Middle Sainik Batch (Neelam, Jagriti) -> Split into dedicated rooms per class
+  if (subject === 'Sainik' && teacherName === 'Neelam, Jagriti') {
+    if (classSection === '3-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Jagriti', room: 'Room G-05 (3-A)' };
+    }
+    if (classSection === '3-B') {
+      return { subject: 'Sainik Batch', teacherName: 'Jagriti', room: 'Room G-06 (3-B)' };
+    }
+    if (classSection === '4-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Neelam', room: 'Room G-07 (4-A)' };
+    }
+    if (classSection === '5-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Neelam', room: 'Room G-08 (5-A)' };
+    }
+    if (classSection === '6-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Jagriti', room: 'Room F-101 (6-A)' };
+    }
+    if (classSection === '7-A') {
+      return { subject: 'Sainik Batch', teacherName: 'Neelam', room: 'Room F-102 (7-A)' };
+    }
+    return { subject: 'Sainik Batch', teacherName: 'Neelam', room: 'Sainik Seminar Room F-107' };
+  }
+
+  // 4. Class 12-Arts Political Science (Radha, Tamana Panchal) -> Separate rooms by paper/day
+  if (subject === 'Political Science' && teacherName === 'Radha, Tamana Panchal') {
+    return isMwf
+      ? { subject: 'Political Science (Paper A)', teacherName: 'Tamana Panchal', room: homeRoom }
+      : {
+          subject: 'Political Science (Paper B)',
+          teacherName: 'Radha',
+          room: 'Humanities Seminar S-207',
+        };
+  }
+
+  // 5. Class 9-A English (Neelam, Jagriti) -> Separate Literature Room & Language Lab
+  if (subject === 'English' && teacherName === 'Neelam, Jagriti') {
+    return isMwf
+      ? { subject: 'English (Literature)', teacherName: 'Neelam', room: homeRoom }
+      : { subject: 'English (Grammar Lab)', teacherName: 'Jagriti', room: 'Language Lab F-108' };
+  }
+
+  // 6. Class 9-A CBSE Hindi (Nirmala, Renu) -> Separate Home Room & CBSE Resource Room
+  if (subject === 'CBSE' && teacherName === 'Nirmala, Renu') {
+    return isMwf
+      ? { subject: 'CBSE Foundation (Batch A)', teacherName: 'Nirmala', room: homeRoom }
+      : {
+          subject: 'CBSE Foundation (Batch B)',
+          teacherName: 'Renu',
+          room: 'CBSE Resource Room F-109',
+        };
+  }
+
+  // 7. Specialized Campus Labs & Activity Spaces (separate rooms for simultaneous sections)
+  if (subject === 'Computer') {
+    return {
+      subject,
+      teacherName,
+      room: classSection === '3-B' ? 'Computer Lab B (F-107)' : 'Computer Lab A (F-106)',
+    };
+  }
+  if (subject === 'Physics' && classSection === '11-Science') {
+    return { subject, teacherName, room: 'Physics Lab (S-210)' };
+  }
+  if (subject === 'Chemistry' && classSection === '11-Science') {
+    return { subject, teacherName, room: 'Chemistry Lab (S-211)' };
+  }
+  if (subject === 'Biology' && classSection === '11-Science') {
+    return { subject, teacherName, room: 'Biology Lab (S-212)' };
+  }
+  if (subject === 'Physical Education') {
+    return {
+      subject,
+      teacherName,
+      room: classSection === '12-Arts' ? 'Indoor Sports Hall' : 'Sports Ground & Court',
+    };
+  }
+
+  return { subject, teacherName, room: homeRoom };
+}
+
 export function buildVisNovember2026Timetable(): TimetableSlot[] {
   const slots: TimetableSlot[] = [];
   for (const classSection of VIS_CLASS_ORDER) {
@@ -1143,7 +1305,14 @@ export function buildVisNovember2026Timetable(): TimetableSlot[] {
         const cell = cells[i];
         if (!cell) continue;
         const period = i + 1;
-        const [subject, teacherName] = cell;
+        const [rawSubject, rawTeacherName] = cell;
+        const optimized = resolveOptimizedVisSlot({
+          classSection,
+          day,
+          period,
+          subject: rawSubject,
+          teacherName: rawTeacherName,
+        });
         const slug = `${classSection}-${day.slice(0, 3)}-p${period}`
           .toLowerCase()
           .replace(/[^a-z0-9-]+/g, '-');
@@ -1154,8 +1323,9 @@ export function buildVisNovember2026Timetable(): TimetableSlot[] {
           period,
           timeRange: TIME_BY_PERIOD[period] || '09:05–09:40',
           classSection,
-          subject,
-          teacherName,
+          subject: optimized.subject,
+          teacherName: optimized.teacherName,
+          room: optimized.room,
         });
       }
     }

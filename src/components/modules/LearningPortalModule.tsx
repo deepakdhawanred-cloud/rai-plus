@@ -370,7 +370,7 @@ export const LearningPortalModule: React.FC<LearningPortalModuleProps> = ({
           data-testid="learning-website-iframe"
           title="The Counsellor AI · Class Learning Portal"
           className="flex-1 w-full border-0 block bg-[#FBF8F1]"
-          allow="fullscreen; clipboard-write; autoplay"
+          allow="microphone; fullscreen; clipboard-write; autoplay"
         />
       </div>
 

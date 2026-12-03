@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { apiRequest } from '../utils/api';
 import { useReadingMicrophone } from '../hooks/useReadingMicrophone';
+import { MicrophonePermissionHelper } from './MicrophonePermissionHelper';
 import { evaluateNewPersonalBestStatus } from '../utils/personalBestEngine';
 import {
   CLASS_READING_TIERS,
@@ -652,6 +653,11 @@ export const ReadingTestArena: React.FC<ReadingTestArenaProps> = ({
                 )}
               </div>
             )}
+
+            <MicrophonePermissionHelper
+              permissionState={mic.permissionState}
+              onRetryMic={() => void mic.testMicrophone(tierMeta.pauseThresholdMs)}
+            />
 
             {/* Passage Words Interactive Canvas */}
             <div

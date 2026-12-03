@@ -26,6 +26,7 @@ import {
   KeyRound,
   Keyboard,
   LayoutDashboard,
+  LayoutGrid,
   Lightbulb,
   LogOut,
   Menu,
@@ -163,6 +164,11 @@ const StudentDocsAndOnboardingModule = lazy(() =>
 const ClassSeatingPlanModule = lazy(() =>
   import('./modules/ClassSeatingPlanModule').then((m) => ({
     default: m.ClassSeatingPlanModule,
+  })),
+);
+const ClassManagementModule = lazy(() =>
+  import('./modules/ClassManagementModule').then((m) => ({
+    default: m.ClassManagementModule,
   })),
 );
 const BoardPreboardPlannerModule = lazy(() =>
@@ -429,6 +435,13 @@ const NAV_ITEMS: Array<{
     section: 'Daily Desk',
     icon: Target,
     roles: ['school_admin', 'principal', 'coordinator', 'teacher', 'student', 'parent'],
+  },
+  {
+    id: 'class_management',
+    label: 'Class Management',
+    section: 'Daily Desk',
+    icon: LayoutGrid,
+    roles: ['school_admin', 'principal', 'coordinator', 'teacher'],
   },
   {
     id: 'seating_plan',
@@ -2291,6 +2304,15 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   onRefresh={onRefresh}
                   initialSubTab={activeTab === 'events' ? 'school_events' : 'calendar'}
                   initialSubTabNonce={activeTab === 'events' ? 1 : 0}
+                />
+              )}
+              {activeTab === 'class_management' && (
+                <ClassManagementModule
+                  data={data}
+                  token={token}
+                  onRefresh={onRefresh}
+                  onNavigateTab={commitTabChange}
+                  onOpenStudent={openStudentProfile}
                 />
               )}
               {activeTab === 'seating_plan' && (

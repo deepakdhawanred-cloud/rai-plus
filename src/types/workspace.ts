@@ -240,6 +240,7 @@ export type WorkspaceTab =
   | 'assessments'
   | 'academic_resources'
   | 'academics'
+  | 'class_management'
   | 'seating_plan'
   | 'board_preboard_plan'
   | 'admissions'

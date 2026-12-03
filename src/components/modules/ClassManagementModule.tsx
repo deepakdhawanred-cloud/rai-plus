@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -16,11 +16,18 @@ import {
   LayoutGrid,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   UserCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
-import type { StudentRecord, StudentTransferType, TimetableSlot } from '../../types';
+import type {
+  StudentRecord,
+  StudentTransferApprovalRequest,
+  StudentTransferType,
+  TimetableSlot,
+} from '../../types';
 import type { WorkspaceData, WorkspaceTab } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
 import { StudentTransferModal } from '../StudentTransferModal';
@@ -60,7 +67,8 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
   onNavigateTab,
   onOpenStudent,
 }) => {
-  const canManageTransfers = ['super_admin', 'school_admin', 'principal', 'coordinator'].includes(
+  const isTopManagement = ['super_admin', 'school_admin', 'principal'].includes(data.user.role);
+  const canManageTransfers = ['super_admin', 'school_admin', 'principal', 'coordinator', 'teacher'].includes(
     data.user.role,
   );
 
@@ -70,6 +78,36 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
   const [classSearch, setClassSearch] = useState('');
   const [rosterSearch, setRosterSearch] = useState('');
   const [activeSubTab, setActiveSubTab] = useState<ClassSubTab>('roster');
+
+  // Direct Add Student into Any Class state
+  const [showAddStudentForm, setShowAddStudentForm] = useState(false);
+  const [qaName, setQaName] = useState('');
+  const [qaRollNo, setQaRollNo] = useState('');
+  const [qaGuardianName, setQaGuardianName] = useState('');
+  const [qaGuardianPhone, setQaGuardianPhone] = useState('');
+  const [qaAnnualFee, setQaAnnualFee] = useState(36000);
+  const [qaBusy, setQaBusy] = useState(false);
+
+  // Pending Top-Management Shift Approvals
+  const [pendingRequests, setPendingRequests] = useState<StudentTransferApprovalRequest[]>([]);
+  const [approvingKey, setApprovingKey] = useState<string | null>(null);
+
+  const loadPendingRequests = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ requests: StudentTransferApprovalRequest[] }>(
+        '/api/student-transfers/pending',
+        { method: 'GET' },
+        token,
+      );
+      setPendingRequests(res.requests || []);
+    } catch {
+      // Ignore if role cannot access
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadPendingRequests();
+  }, [loadPendingRequests]);
 
   // Single student transfer modal
   const [transferStudent, setTransferStudent] = useState<StudentRecord | null>(null);
@@ -295,42 +333,145 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
     );
   }
 
+  async function handleQuickAddStudent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!qaName.trim() || !activeClass) return;
+    setQaBusy(true);
+    setFeedback(null);
+    try {
+      await apiRequest(
+        '/api/students/quick-add',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: qaName.trim(),
+            classSection: activeClass,
+            rollNo: qaRollNo.trim() || undefined,
+            guardianName: qaGuardianName.trim() || 'Parent / Guardian',
+            guardianPhone: qaGuardianPhone.trim() || '+91-9800000000',
+            totalFeeAnnualInr: qaAnnualFee,
+          }),
+        },
+        token,
+      );
+      setQaName('');
+      setQaRollNo('');
+      setQaGuardianName('');
+      setQaGuardianPhone('');
+      setShowAddStudentForm(false);
+      await onRefresh();
+      setFeedback({
+        type: 'ok',
+        text: `Added student "${qaName.trim()}" directly into Class ${activeClass}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Failed to add student.',
+      });
+    } finally {
+      setQaBusy(false);
+    }
+  }
+
   async function handleBulkTransfer() {
     if (selectedStudentIds.length === 0 || !bulkTargetClass.trim()) return;
     setBulkBusy(true);
     setFeedback(null);
-    let okCount = 0;
-    let failCount = 0;
-    for (const sid of selectedStudentIds) {
-      try {
-        await apiRequest(
-          `/api/students/${encodeURIComponent(sid)}/transfer`,
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              transferType: bulkType,
-              targetClassSection: bulkTargetClass.trim(),
-              reason: `Bulk ${bulkType.replace('_', ' ')} via Class Management hub`,
-            }),
-          },
-          token,
-        );
-        okCount += 1;
-      } catch {
-        failCount += 1;
-      }
+    try {
+      const res = await apiRequest<{
+        pendingApproval: boolean;
+        executedCount?: number;
+        queuedCount?: number;
+      }>(
+        '/api/student-transfers/request-batch',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            studentIds: selectedStudentIds,
+            transferType: bulkType,
+            targetClassSection: bulkTargetClass.trim(),
+            reason: `Class Management batch ${bulkType.replace(/_/g, ' ')}`,
+            executeImmediatelyIfTopMgmt: isTopManagement,
+          }),
+        },
+        token,
+      );
+      setSelectedStudentIds([]);
+      await Promise.all([onRefresh(), loadPendingRequests()]);
+      setFeedback({
+        type: 'ok',
+        text: res.pendingApproval
+          ? `Submitted ${res.queuedCount || 0} student(s) for Top-Management approval (Class ${activeClass} → ${bulkTargetClass.trim()}). Top Management can approve the whole class in one click.`
+          : `Top Management approved & moved ${res.executedCount || 0} student(s) to Class ${bulkTargetClass.trim()}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Bulk shift failed.',
+      });
+    } finally {
+      setBulkBusy(false);
     }
-    setBulkBusy(false);
-    setSelectedStudentIds([]);
-    await onRefresh();
-    setFeedback({
-      type: failCount === 0 ? 'ok' : 'err',
-      text:
-        failCount === 0
-          ? `Successfully moved ${okCount} student(s) to Class ${bulkTargetClass.trim()}.`
-          : `Moved ${okCount} student(s); ${failCount} failed.`,
-    });
   }
+
+  async function handleApprovePending(params: { fromClassSection?: string; requestId?: string }) {
+    const key = params.requestId || params.fromClassSection || 'ALL';
+    setApprovingKey(key);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ approvedCount: number }>(
+        '/api/student-transfers/approve-class',
+        {
+          method: 'POST',
+          body: JSON.stringify(params),
+        },
+        token,
+      );
+      await Promise.all([onRefresh(), loadPendingRequests()]);
+      setFeedback({
+        type: 'ok',
+        text: `Approved & completed ${res.approvedCount} student shift(s) in one click.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Approval failed.',
+      });
+    } finally {
+      setApprovingKey(null);
+    }
+  }
+
+  async function handleRejectPending(params: { fromClassSection?: string; requestId?: string }) {
+    try {
+      await apiRequest(
+        '/api/student-transfers/reject',
+        {
+          method: 'POST',
+          body: JSON.stringify(params),
+        },
+        token,
+      );
+      await loadPendingRequests();
+      setFeedback({ type: 'ok', text: 'Shift request rejected.' });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Rejection failed.',
+      });
+    }
+  }
+
+  const pendingByClass = useMemo(() => {
+    const map = new Map<string, StudentTransferApprovalRequest[]>();
+    for (const r of pendingRequests) {
+      const arr = map.get(r.fromClassSection) || [];
+      arr.push(r);
+      map.set(r.fromClassSection, arr);
+    }
+    return Array.from(map.entries());
+  }, [pendingRequests]);
 
   return (
     <div className="space-y-5" data-testid="class-management-module">
@@ -634,8 +775,156 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
           {/* SUB-TAB 1: ROSTER & STUDENT SHIFTS / BULK PROMOTION */}
           {activeSubTab === 'roster' && (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+              {/* Top-Management Pending Shift Approvals (One-Click Whole-Class Approval) */}
+              {pendingRequests.length > 0 && (
+                <div
+                  className="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 space-y-2.5"
+                  data-testid="pending-shift-approvals-panel"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
+                      <ShieldCheck className="h-4 w-4 text-amber-700" />
+                      <span>
+                        Pending Class Shift Approvals ({pendingRequests.length} Student
+                        {pendingRequests.length > 1 ? 's' : ''}) — Requires Top Management Permission
+                      </span>
+                    </div>
+                    {isTopManagement && (
+                      <button
+                        type="button"
+                        data-testid="approve-all-shifts-btn"
+                        disabled={approvingKey !== null}
+                        onClick={() => void handleApprovePending({})}
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        Approve All ({pendingRequests.length}) at Once
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {pendingByClass.map(([fromCls, items]) => (
+                      <div
+                        key={fromCls}
+                        className="rounded-lg border border-amber-200 bg-white p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            Class {fromCls} → {items[0]?.toClassSection}{' '}
+                            <span className="text-indigo-700">({items.length} student{items.length > 1 ? 's' : ''})</span>
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Requested by {items[0]?.requestedBy} ·{' '}
+                            {items.slice(0, 4).map((i) => i.studentName).join(', ')}
+                            {items.length > 4 ? ` +${items.length - 4} more` : ''}
+                          </p>
+                        </div>
+                        {isTopManagement ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid={`approve-whole-class-${fromCls}`}
+                              disabled={approvingKey !== null}
+                              onClick={() => void handleApprovePending({ fromClassSection: fromCls })}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              Approve Whole Class ({items.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleRejectPending({ fromClassSection: fromCls })}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            Awaiting Principal / School Admin Approval
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Direct Add Student into Selected Class Form */}
+              {showAddStudentForm && (
+                <form
+                  onSubmit={handleQuickAddStudent}
+                  data-testid="direct-add-student-form"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="font-bold text-emerald-950 flex items-center gap-1.5">
+                      <UserPlus className="h-4 w-4" />
+                      Add New Student Directly into Class {activeClass}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddStudentForm(false)}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={qaName}
+                      onChange={(e) => setQaName(e.target.value)}
+                      placeholder="Student full name *"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={qaRollNo}
+                      onChange={(e) => setQaRollNo(e.target.value)}
+                      placeholder="Roll No (auto if blank)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={qaGuardianName}
+                      onChange={(e) => setQaGuardianName(e.target.value)}
+                      placeholder="Father / Guardian name"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={qaGuardianPhone}
+                      onChange={(e) => setQaGuardianPhone(e.target.value)}
+                      placeholder="Parent mobile"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={qaAnnualFee}
+                      onChange={(e) => setQaAnnualFee(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="Annual fee (₹)"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={qaBusy}
+                      data-testid="direct-add-student-submit"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {qaBusy ? 'Enrolling...' : `Enroll into Class ${activeClass}`}
+                    </button>
+                  </div>
+                </form>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="relative flex-1 min-w-[220px]">
+                <div className="relative flex-1 min-w-[200px]">
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="search"
@@ -645,47 +934,76 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
                     className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs"
                   />
                 </div>
-                {canManageTransfers && selectedStudentIds.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs">
-                    <span className="font-bold text-indigo-900">
-                      {selectedStudentIds.length} Selected
-                    </span>
-                    <select
-                      value={bulkType}
-                      onChange={(e) => setBulkType(e.target.value as StudentTransferType)}
-                      className="rounded border border-indigo-300 bg-white px-2 py-1 text-[11px] font-semibold"
-                    >
-                      <option value="section_shift">Shift Section</option>
-                      <option value="promotion">Promote Class</option>
-                      <option value="bridge_class">Move to Bridge Class</option>
-                    </select>
-                    <input
-                      type="text"
-                      list="class-mgmt-target-classes"
-                      value={bulkTargetClass}
-                      onChange={(e) => setBulkTargetClass(e.target.value)}
-                      placeholder="Target class (e.g. 10-B)"
-                      className="w-36 rounded border border-indigo-300 bg-white px-2 py-1 text-[11px] font-semibold"
-                    />
-                    <datalist id="class-mgmt-target-classes">
-                      {allClasses.map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                      <option value="Bridge Class (Foundational · Cl. 1–5)" />
-                      <option value="Bridge Class (Middle · Cl. 6–8)" />
-                      <option value="Bridge Class (Secondary · Cl. 9–10)" />
-                    </datalist>
-                    <button
-                      type="button"
-                      disabled={bulkBusy || !bulkTargetClass.trim()}
-                      onClick={() => void handleBulkTransfer()}
-                      className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                      {bulkBusy ? 'Moving...' : 'Apply Bulk Move'}
-                    </button>
-                  </div>
+                <button
+                  type="button"
+                  data-testid="open-direct-add-student-btn"
+                  onClick={() => setShowAddStudentForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  + Add Student to Class {activeClass}
+                </button>
+                {canManageTransfers && classStudents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedStudentIds((prev) =>
+                        prev.length === classStudents.length ? [] : classStudents.map((s) => s.id),
+                      )
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {selectedStudentIds.length === classStudents.length
+                      ? 'Clear Selection'
+                      : `Select Whole Class (${classStudents.length})`}
+                  </button>
                 )}
               </div>
+
+              {canManageTransfers && selectedStudentIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs">
+                  <span className="font-bold text-indigo-900">
+                    {selectedStudentIds.length} Selected
+                  </span>
+                  <select
+                    value={bulkType}
+                    onChange={(e) => setBulkType(e.target.value as StudentTransferType)}
+                    className="rounded border border-indigo-300 bg-white px-2 py-1 text-[11px] font-semibold"
+                  >
+                    <option value="section_shift">Shift Section</option>
+                    <option value="promote_next_class">Promote Class</option>
+                    <option value="bridge_class">Move to Bridge Class</option>
+                  </select>
+                  <input
+                    type="text"
+                    list="class-mgmt-target-classes"
+                    value={bulkTargetClass}
+                    onChange={(e) => setBulkTargetClass(e.target.value)}
+                    placeholder="Target class (e.g. 10-B)"
+                    className="w-40 rounded border border-indigo-300 bg-white px-2 py-1 text-[11px] font-semibold"
+                  />
+                  <datalist id="class-mgmt-target-classes">
+                    {allClasses.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                    <option value="Bridge Class (Foundational · Cl. 1–5)" />
+                    <option value="Bridge Class (Middle · Cl. 6–8)" />
+                    <option value="Bridge Class (Secondary · Cl. 9–10)" />
+                  </datalist>
+                  <button
+                    type="button"
+                    disabled={bulkBusy || !bulkTargetClass.trim()}
+                    onClick={() => void handleBulkTransfer()}
+                    className="rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {bulkBusy
+                      ? 'Submitting...'
+                      : isTopManagement
+                        ? 'Approve & Move Whole Batch'
+                        : 'Request Top-Management Approval'}
+                  </button>
+                </div>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -1169,11 +1487,13 @@ export const ClassManagementModule: React.FC<ClassManagementModuleProps> = ({
           existingClasses={allClasses}
           token={token}
           onTransferred={async () => {
-            await onRefresh();
+            await Promise.all([onRefresh(), loadPendingRequests()]);
             setTransferStudent(null);
             setFeedback({
               type: 'ok',
-              text: `Updated class assignment for ${transferStudent.name}.`,
+              text: isTopManagement
+                ? `Approved & updated class assignment for ${transferStudent.name}.`
+                : `Submitted class shift request for ${transferStudent.name} — awaiting Top Management approval.`,
             });
           }}
         />

@@ -587,6 +587,157 @@ export function ensureEventsAndPlansInitialized(db: DatabaseState, schoolId: str
     );
   }
 
+  // Ensure Virat International School's flagship 13 Dec 2026 Mega PTM with complete optimized checklist
+  if (
+    schoolId === 'school-vis-jjr' &&
+    !db.schoolEvents.some((e) => e.id === 'evt-vis-ptm-2026-12-13')
+  ) {
+    const ptmEvent: SchoolEvent = {
+      id: 'evt-vis-ptm-2026-12-13',
+      schoolId,
+      title: 'Mega Parent-Teacher Meeting (PTM) — Virat International School',
+      category: 'Parent-School',
+      eventDate: '2026-12-13',
+      timeSlot: '09:00 AM – 01:30 PM (Staggered Roll Slots)',
+      venue: 'All Classrooms (Ground, 1st & 2nd Floor) + Main Courtyard Hospitality & Fee Desk',
+      targetClasses: ['All Classes (Nursery to Class 12)'],
+      description:
+        'Comprehensive Term & Pre-Board PTM for Virat International School on 13 Dec 2026. Staggered parent slots: Roll 1–15 (09:00–10:30 AM), Roll 16–30 (10:30 AM–12:00 PM), Roll 31+ (12:00–01:30 PM). Covers report cards, notebook audits, attendance < 80% counselling, board pre-board readiness, and Expected Fee Commitments.',
+      dedicatedCoordinatorId: coordId,
+      dedicatedCoordinatorName: coordName,
+      assignedTeachers: [
+        {
+          teacherUserId: coordId,
+          teacherName: coordName,
+          responsibility: 'Overall PTM Command, Floor Supervision & Principal Escalation Desk',
+        },
+        {
+          teacherUserId: t1?.id,
+          teacherName: t1?.name || 'All Class & Mother Teachers',
+          responsibility: 'Report Card Handover, Notebook Audit Review, Remedial Plans & Parent Sign-In',
+        },
+        {
+          teacherUserId: t2?.id,
+          teacherName: t2?.name || 'Accounts & Front-Office Desk',
+          responsibility: 'Fee Dues Verification, Expected Fee Commitment Entries, UPI/POS Receipts & Gate Pass',
+        },
+      ],
+      registrationDeadline: '2026-12-11',
+      maxParticipants: 900,
+      status: 'In Preparation',
+      readinessPct: 14,
+      progressSummary:
+        'Staggered time-slot circular sent & Principal report-card approval underway. Full 14-point Academic, Fee Desk, Campus Logistics & Post-PTM checklist active for 13 Dec.',
+      milestones: [
+        {
+          id: 'ms-vis-ptm-1',
+          title: '[Communication] Send WhatsApp & SMS PTM Circular with staggered roll-number slots (9:00 / 10:30 / 12:00)',
+          dueDate: '2026-12-06',
+          ownerName: coordName,
+          completed: true,
+          completedAt: '2026-12-03',
+        },
+        {
+          id: 'ms-vis-ptm-2',
+          title: '[Academics] Finalize UT / Term marks entry & complete Principal approval on all Report Cards',
+          dueDate: '2026-12-09',
+          ownerName: t1?.name || 'Exam Cell & Class Teachers',
+          completed: true,
+          completedAt: '2026-12-03',
+        },
+        {
+          id: 'ms-vis-ptm-3',
+          title: '[Academics] Print & folderize Report Cards, checked answer sheets & Notebook Check summaries per class',
+          dueDate: '2026-12-11',
+          ownerName: t1?.name || 'All Class & Mother Teachers',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-4',
+          title: '[Attendance & Care] Prepare < 80% attendance alert list & Remedial / Bridge Class counselling notes',
+          dueDate: '2026-12-11',
+          ownerName: coordName,
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-5',
+          title: '[Board Classes 10 & 12] Prepare Pre-Board performance trackers & subject-wise revision plans for parents',
+          dueDate: '2026-12-11',
+          ownerName: t1?.name || 'Senior Secondary Wing Lead',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-6',
+          title: '[Fee & Accounts] Print class-wise fee dues sheet & open Expected Fees & Commitments entry desk',
+          dueDate: '2026-12-11',
+          ownerName: 'Accounts & Fee Desk',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-7',
+          title: '[Fee & Accounts] Test UPI QR standees, POS card machine, thermal receipt printer & sibling concession register',
+          dueDate: '2026-12-12',
+          ownerName: 'Accounts & Fee Desk',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-8',
+          title: '[Campus & Rooms] Clean all 18 classrooms, arrange parent seating chairs & place Room + Teacher door signage',
+          dueDate: '2026-12-12',
+          ownerName: 'Estate & Housekeeping Lead',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-9',
+          title: '[Gate & Parking] Brief security & volunteers on parent parking zones, Gate Pass entry & directional arrows',
+          dueDate: '2026-12-12',
+          ownerName: 'Campus Operations & Security',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-10',
+          title: '[Hospitality & Tech] Set up parent waiting lounge, drinking water/tea counter, PA mic & QR feedback standees',
+          dueDate: '2026-12-12',
+          ownerName: t2?.name || 'Hospitality & IT Desk',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-11',
+          title: '[PTM Day — 13 Dec] Place Parent Attendance Sign-In Sheet & Feedback Form in every classroom by 08:30 AM',
+          dueDate: '2026-12-13',
+          ownerName: 'All Class & Mother Teachers',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-12',
+          title: '[PTM Day — 13 Dec] Log all parent fee date promises directly into Expected Fees & Commitments (Calendar Sync)',
+          dueDate: '2026-12-13',
+          ownerName: 'Accounts & Class Teachers',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-13',
+          title: '[Post-PTM] Call absentee parents & record follow-up dates / home-visit flags by 04:00 PM',
+          dueDate: '2026-12-13',
+          ownerName: 'All Class & Mother Teachers',
+          completed: false,
+        },
+        {
+          id: 'ms-vis-ptm-14',
+          title: '[Post-PTM] Submit consolidated PTM Attendance %, Feedback Summary & Action Tracker to Principal',
+          dueDate: '2026-12-14',
+          ownerName: coordName,
+          completed: false,
+        },
+      ],
+      createdBy: coordName,
+      createdAt: '2026-12-03',
+      updatedAt: '2026-12-03',
+    };
+    db.schoolEvents.unshift(ptmEvent);
+    mutated = true;
+  }
+
   // Ensure every student in this school has an individual achievable Yearly Plan
   const schoolStudents = db.students.filter((s) => s.schoolId === schoolId);
   const existingPlanStudentIds = new Set(

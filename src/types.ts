@@ -513,6 +513,26 @@ export interface StudentTransferRecord {
   transferredAt: string;
 }
 
+export interface StudentTransferApprovalRequest {
+  id: string;
+  batchId?: string;
+  schoolId: string;
+  studentId: string;
+  studentName: string;
+  transferType: StudentTransferType;
+  fromClassSection: string;
+  toClassSection: string;
+  newRollNo?: string;
+  stream?: string;
+  reason?: string;
+  status: 'Pending Approval' | 'Approved' | 'Rejected';
+  requestedBy: string;
+  requestedByRole: UserRole;
+  requestedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+}
+
 export interface StudentRecord {
   id: string;
   schoolId: string;

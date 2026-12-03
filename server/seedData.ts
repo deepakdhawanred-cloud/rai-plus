@@ -253,6 +253,7 @@ export interface DatabaseState {
   // Multi-Tenant Onboarded School Dedicated Websites (CMS overrides per schoolId)
   schoolWebsitesBySchool?: Record<string, import('../src/types/schoolWebsite').SchoolWebsiteProfile>;
   websiteBuilderConfigs?: Record<string, import('../src/types/websiteBuilder').WebsiteCustomizationConfig>;
+  studentTransferRequests?: import('../src/types').StudentTransferApprovalRequest[];
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

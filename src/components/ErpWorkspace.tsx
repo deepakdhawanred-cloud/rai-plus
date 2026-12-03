@@ -434,7 +434,7 @@ const NAV_ITEMS: Array<{
     label: '10th & 12th Pre-Boards',
     section: 'Daily Desk',
     icon: Target,
-    roles: ['school_admin', 'principal', 'coordinator', 'teacher', 'student', 'parent'],
+    roles: ['school_admin', 'principal', 'coordinator', 'teacher', 'student'],
   },
   {
     id: 'class_management',
@@ -1008,6 +1008,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
     }
     if (item.id === 'website_studio') {
       return ['school_admin', 'principal'].includes(data.user.role);
+    }
+    if (item.id === 'board_preboard_plan' && data.user.role === 'student') {
+      const hasBoardClass = (data.students || []).some((s) => /^(10|12)\b/i.test(s.classSection.trim()));
+      if (!hasBoardClass) return false;
     }
     if (item.id === 'academics') {
       return (

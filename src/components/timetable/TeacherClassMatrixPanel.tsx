@@ -22,9 +22,14 @@ export interface TeacherClassMatrixRow {
   classSection: string;
   subject: string;
   room: string;
-  cadence: 'weekly' | 'daily';
-  periodsCount: number; // per week if weekly, per day if daily
-  periodFormat: 'single' | 'double';
+  /** Minimum guaranteed periods per day (Mon–Sat). e.g. 1 with weeklyPeriods=8 => 1/day + 2 days get 2P */
+  dailyPeriods: number;
+  /** Total periods per week across Mon–Sat. Always >= dailyPeriods * 6 and === singlePeriods + doublePeriods * 2 */
+  weeklyPeriods: number;
+  /** Number of standalone single periods per week */
+  singlePeriods: number;
+  /** Number of consecutive double-period blocks per week (each block consumes 2 periods) */
+  doublePeriods: number;
 }
 
 interface TeacherClassMatrixPanelProps {
@@ -42,45 +47,117 @@ interface TeacherClassMatrixPanelProps {
 const TEACHING_DAYS_COUNT = 6; // Mon–Sat
 const STANDARD_MAX_WEEKLY = 36;
 
+/** Compute a human-readable daily distribution hint, e.g. "1/day + 2 days × 2P" */
+function describeDailyDistribution(row: Pick<TeacherClassMatrixRow, 'dailyPeriods' | 'weeklyPeriods'>): string {
+  const wk = Math.max(1, row.weeklyPeriods);
+  const baseDaily = Math.floor(wk / TEACHING_DAYS_COUNT);
+  const extraDays = wk % TEACHING_DAYS_COUNT;
+  if (baseDaily === 0) {
+    return `${wk} day${wk > 1 ? 's' : ''} × 1P`;
+  }
+  if (extraDays === 0) {
+    return `${baseDaily}/day (all 6 days)`;
+  }
+  return `${baseDaily}/day + ${extraDays} day${extraDays > 1 ? 's' : ''} × ${baseDaily + 1}P`;
+}
+
+function normalizeRowValues(
+  row: TeacherClassMatrixRow,
+  changed: 'daily' | 'weekly' | 'single' | 'double',
+  rawVal: number,
+): TeacherClassMatrixRow {
+  const val = Math.max(0, Math.min(48, Math.floor(Number.isFinite(rawVal) ? rawVal : 0)));
+
+  if (changed === 'daily') {
+    const dailyPeriods = Math.min(6, val);
+    const minWeekly = Math.max(1, dailyPeriods * TEACHING_DAYS_COUNT);
+    const weeklyPeriods = Math.max(row.weeklyPeriods, minWeekly);
+    const doublePeriods = Math.min(row.doublePeriods, Math.floor(weeklyPeriods / 2));
+    const singlePeriods = weeklyPeriods - doublePeriods * 2;
+    return { ...row, dailyPeriods, weeklyPeriods, singlePeriods, doublePeriods };
+  }
+
+  if (changed === 'weekly') {
+    const weeklyPeriods = Math.max(1, val);
+    const dailyPeriods = Math.min(row.dailyPeriods, Math.floor(weeklyPeriods / TEACHING_DAYS_COUNT));
+    const doublePeriods = Math.min(row.doublePeriods, Math.floor(weeklyPeriods / 2));
+    const singlePeriods = weeklyPeriods - doublePeriods * 2;
+    return { ...row, dailyPeriods, weeklyPeriods, singlePeriods, doublePeriods };
+  }
+
+  if (changed === 'double') {
+    const doublePeriods = Math.min(24, val);
+    const minWeeklyFromDoubles = doublePeriods * 2;
+    const weeklyPeriods = Math.max(1, Math.max(row.weeklyPeriods, minWeeklyFromDoubles));
+    const singlePeriods = weeklyPeriods - doublePeriods * 2;
+    const dailyPeriods = Math.min(row.dailyPeriods, Math.floor(weeklyPeriods / TEACHING_DAYS_COUNT));
+    return { ...row, dailyPeriods, weeklyPeriods, singlePeriods, doublePeriods };
+  }
+
+  // changed === 'single'
+  const singlePeriods = val;
+  const weeklyPeriods = Math.max(1, singlePeriods + row.doublePeriods * 2);
+  const adjustedSingle = weeklyPeriods - row.doublePeriods * 2;
+  const dailyPeriods = Math.min(row.dailyPeriods, Math.floor(weeklyPeriods / TEACHING_DAYS_COUNT));
+  return {
+    ...row,
+    dailyPeriods,
+    weeklyPeriods,
+    singlePeriods: adjustedSingle,
+    doublePeriods: row.doublePeriods,
+  };
+}
+
 function deriveInitialMatrixRows(slots: TimetableSlot[]): TeacherClassMatrixRow[] {
-  const grouped = new Map<string, { slot: TimetableSlot; count: number; hasConsecutive: boolean }>();
-  const byDayKey = new Map<string, number[]>();
+  const grouped = new Map<string, { slot: TimetableSlot; byDay: Map<string, number[]> }>();
 
   for (const s of slots) {
     const k = `${s.teacherName}||${s.classSection}||${s.subject}`;
-    const cur = grouped.get(k) || { slot: s, count: 0, hasConsecutive: false };
-    cur.count += 1;
-    grouped.set(k, cur);
-
-    const dk = `${k}||${s.day}`;
-    const arr = byDayKey.get(dk) || [];
+    const cur = grouped.get(k) || { slot: s, byDay: new Map<string, number[]>() };
+    const arr = cur.byDay.get(s.day) || [];
     arr.push(s.period);
-    byDayKey.set(dk, arr);
-  }
-
-  for (const [dk, periods] of byDayKey.entries()) {
-    const sorted = [...periods].sort((a, b) => a - b);
-    for (let i = 1; i < sorted.length; i += 1) {
-      if (sorted[i] === sorted[i - 1] + 1) {
-        const k = dk.split('||').slice(0, 3).join('||');
-        const entry = grouped.get(k);
-        if (entry) entry.hasConsecutive = true;
-      }
-    }
+    cur.byDay.set(s.day, arr);
+    grouped.set(k, cur);
   }
 
   return Array.from(grouped.entries())
     .map(([, v], idx) => {
-      const isDailyExact = v.count >= TEACHING_DAYS_COUNT && v.count % TEACHING_DAYS_COUNT === 0;
+      let totalPeriods = 0;
+      let doubleBlocks = 0;
+      let minPerDay = Number.POSITIVE_INFINITY;
+
+      for (const day of TIMETABLE_DAYS) {
+        const periods = [...(v.byDay.get(day) || [])].sort((a, b) => a - b);
+        totalPeriods += periods.length;
+        if (periods.length < minPerDay) minPerDay = periods.length;
+
+        // Greedily count non-overlapping consecutive pairs as double periods
+        let i = 0;
+        while (i < periods.length - 1) {
+          if (periods[i + 1] === periods[i] + 1) {
+            doubleBlocks += 1;
+            i += 2;
+          } else {
+            i += 1;
+          }
+        }
+      }
+
+      const weeklyPeriods = Math.max(1, totalPeriods);
+      const dailyPeriods =
+        minPerDay === Number.POSITIVE_INFINITY ? 0 : Math.min(minPerDay, Math.floor(weeklyPeriods / TEACHING_DAYS_COUNT));
+      const singlePeriods = Math.max(0, weeklyPeriods - doubleBlocks * 2);
+
       return {
         id: `mx-${idx + 1}`,
         teacherName: v.slot.teacherName,
         classSection: v.slot.classSection,
         subject: v.slot.subject,
         room: v.slot.room || `Room ${v.slot.classSection}`,
-        cadence: (isDailyExact ? 'daily' : 'weekly') as 'weekly' | 'daily',
-        periodsCount: isDailyExact ? v.count / TEACHING_DAYS_COUNT : v.count,
-        periodFormat: (v.hasConsecutive ? 'double' : 'single') as 'single' | 'double',
+        dailyPeriods,
+        weeklyPeriods,
+        singlePeriods,
+        doublePeriods: doubleBlocks,
       };
     })
     .sort(
@@ -91,8 +168,7 @@ function deriveInitialMatrixRows(slots: TimetableSlot[]): TeacherClassMatrixRow[
 }
 
 function effectiveWeeklyPeriods(row: TeacherClassMatrixRow): number {
-  const base = row.cadence === 'daily' ? row.periodsCount * TEACHING_DAYS_COUNT : row.periodsCount;
-  return Math.max(1, base);
+  return Math.max(1, row.weeklyPeriods);
 }
 
 export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = ({
@@ -107,14 +183,37 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
   const [teacherFilter, setTeacherFilter] = useState('ALL');
   const [optimizationNote, setOptimizationNote] = useState<string | null>(null);
 
-  // Quick-add row state
+  // Quick-add row state (supports both Daily + Weekly and Single + Double simultaneously)
   const [newTeacher, setNewTeacher] = useState(staffMembers[0]?.name || '');
   const [newClass, setNewClass] = useState('10-A');
   const [newSubject, setNewSubject] = useState('Mathematics');
   const [newRoom, setNewRoom] = useState('Room F-105 (10-A)');
-  const [newCadence, setNewCadence] = useState<'weekly' | 'daily'>('weekly');
-  const [newCount, setNewCount] = useState(6);
-  const [newFormat, setNewFormat] = useState<'single' | 'double'>('single');
+  const [newDaily, setNewDaily] = useState(1);
+  const [newWeekly, setNewWeekly] = useState(8);
+  const [newSingles, setNewSingles] = useState(4);
+  const [newDoubles, setNewDoubles] = useState(2);
+
+  function updateQuickAdd(changed: 'daily' | 'weekly' | 'single' | 'double', rawVal: number) {
+    const normalized = normalizeRowValues(
+      {
+        id: 'draft',
+        teacherName: newTeacher,
+        classSection: newClass,
+        subject: newSubject,
+        room: newRoom,
+        dailyPeriods: newDaily,
+        weeklyPeriods: newWeekly,
+        singlePeriods: newSingles,
+        doublePeriods: newDoubles,
+      },
+      changed,
+      rawVal,
+    );
+    setNewDaily(normalized.dailyPeriods);
+    setNewWeekly(normalized.weeklyPeriods);
+    setNewSingles(normalized.singlePeriods);
+    setNewDoubles(normalized.doublePeriods);
+  }
 
   const motherTeacherSet = useMemo(
     () =>
@@ -151,17 +250,25 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
   const liveWorkload = useMemo(() => {
     const byTeacher = new Map<
       string,
-      { weeklyPeriods: number; doubleRows: number; classes: Set<string>; isMotherTeacher: boolean }
+      {
+        weeklyPeriods: number;
+        singleCount: number;
+        doubleCount: number;
+        classes: Set<string>;
+        isMotherTeacher: boolean;
+      }
     >();
     for (const r of rows) {
       const cur = byTeacher.get(r.teacherName) || {
         weeklyPeriods: 0,
-        doubleRows: 0,
+        singleCount: 0,
+        doubleCount: 0,
         classes: new Set<string>(),
         isMotherTeacher: motherTeacherSet.has(r.teacherName.trim().toLowerCase()),
       };
       cur.weeklyPeriods += effectiveWeeklyPeriods(r);
-      if (r.periodFormat === 'double') cur.doubleRows += 1;
+      cur.singleCount += r.singlePeriods;
+      cur.doubleCount += r.doublePeriods;
       cur.classes.add(r.classSection);
       byTeacher.set(r.teacherName, cur);
     }
@@ -176,7 +283,8 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
           capacity: cap,
           freePeriods: Math.max(0, cap - used),
           pct,
-          doubleRows: info.doubleRows,
+          singleCount: info.singleCount,
+          doubleCount: info.doubleCount,
           classCount: info.classes.size,
           isMotherTeacher: info.isMotherTeacher,
           status: info.isMotherTeacher
@@ -200,20 +308,21 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
   function handleAddRow(e: React.FormEvent) {
     e.preventDefault();
     if (!newTeacher.trim() || !newClass.trim() || !newSubject.trim()) return;
-    setRows((prev) => [
-      {
-        id: `mx-${Date.now().toString(36)}`,
-        teacherName: newTeacher.trim(),
-        classSection: newClass.trim(),
-        subject: newSubject.trim(),
-        room: newRoom.trim() || `Room ${newClass.trim()}`,
-        cadence: newCadence,
-        periodsCount: Math.max(1, newCount),
-        periodFormat: newFormat,
-      },
-      ...prev,
-    ]);
-    setOptimizationNote(`Added ${newTeacher.trim()} → Class ${newClass.trim()} (${newSubject.trim()}).`);
+    const row: TeacherClassMatrixRow = {
+      id: `mx-${Date.now().toString(36)}`,
+      teacherName: newTeacher.trim(),
+      classSection: newClass.trim(),
+      subject: newSubject.trim(),
+      room: newRoom.trim() || `Room ${newClass.trim()}`,
+      dailyPeriods: newDaily,
+      weeklyPeriods: newWeekly,
+      singlePeriods: newSingles,
+      doublePeriods: newDoubles,
+    };
+    setRows((prev) => [row, ...prev]);
+    setOptimizationNote(
+      `Added ${row.teacherName} → Class ${row.classSection} (${row.subject}): ${row.dailyPeriods}/day, ${row.weeklyPeriods}/wk (${row.singlePeriods} Single + ${row.doublePeriods} Double).`,
+    );
   }
 
   function handleAutoOptimizeWorkload() {
@@ -233,11 +342,11 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
 
     for (const ov of overloaded) {
       let excess = (loadMap.get(ov.name) || 0) - STANDARD_MAX_WEEKLY;
-      for (const row of nextRows) {
+      for (let idx = 0; idx < nextRows.length; idx += 1) {
         if (excess <= 0) break;
+        const row = nextRows[idx];
         if (row.teacherName !== ov.name) continue;
         const wk = effectiveWeeklyPeriods(row);
-        // Try reassigning to an underloaded non-Mother-Teacher colleague first
         const candidate = underloaded.find(
           (u) => (loadMap.get(u.name) || 0) + wk <= STANDARD_MAX_WEEKLY,
         );
@@ -247,9 +356,10 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
           loadMap.set(candidate.name, (loadMap.get(candidate.name) || 0) + wk);
           excess -= wk;
           rebalancedCount += 1;
-        } else if (row.cadence === 'weekly' && row.periodsCount > 3) {
-          const trim = Math.min(excess, row.periodsCount - 3);
-          row.periodsCount -= trim;
+        } else if (row.weeklyPeriods > Math.max(3, row.dailyPeriods * TEACHING_DAYS_COUNT)) {
+          const minKeep = Math.max(3, row.dailyPeriods * TEACHING_DAYS_COUNT);
+          const trim = Math.min(excess, row.weeklyPeriods - minKeep);
+          nextRows[idx] = normalizeRowValues(row, 'weekly', row.weeklyPeriods - trim);
           loadMap.set(ov.name, (loadMap.get(ov.name) || 0) - trim);
           excess -= trim;
           rebalancedCount += 1;
@@ -260,8 +370,8 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
     setRows(nextRows);
     setOptimizationNote(
       rebalancedCount > 0
-        ? `Real-time optimizer rebalanced ${rebalancedCount} assignment(s) across faculty while keeping Mother Teachers locked to their full-day classes.`
-        : 'Overloaded teachers detected — add an additional teacher or reduce periods on high-load rows.',
+        ? `Real-time optimizer rebalanced ${rebalancedCount} assignment(s) across faculty while preserving daily minimums & Mother Teacher locks.`
+        : 'Overloaded teachers detected — add an additional teacher or reduce weekly periods on high-load rows.',
     );
   }
 
@@ -275,114 +385,137 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
     const availPeriods = periodNumbers.length > 0 ? periodNumbers : [1, 2, 3, 4, 5, 6, 7, 8];
     const orderedRows = [...rows].sort(
       (a, b) =>
-        (b.periodFormat === 'double' ? 1 : 0) - (a.periodFormat === 'double' ? 1 : 0) ||
-        effectiveWeeklyPeriods(b) - effectiveWeeklyPeriods(a),
+        b.doublePeriods - a.doublePeriods ||
+        b.dailyPeriods - a.dailyPeriods ||
+        b.weeklyPeriods - a.weeklyPeriods,
     );
 
     let seq = 1;
     for (const row of orderedRows) {
-      let remaining = effectiveWeeklyPeriods(row);
+      let remainingDoubles = row.doublePeriods;
+      let remainingSingles = row.singlePeriods;
       const dayLoad = new Map<string, number>();
 
-      // Place double consecutive periods first when periodFormat === 'double'
-      if (row.periodFormat === 'double') {
-        while (remaining >= 2) {
-          let didPlacePair = false;
-          const sortedDays = [...TIMETABLE_DAYS].sort(
-            (a, b) => (dayLoad.get(a) || 0) - (dayLoad.get(b) || 0),
-          );
-          for (const day of sortedDays) {
-            for (let i = 0; i < availPeriods.length - 1; i += 1) {
-              const p1 = availPeriods[i];
-              const p2 = availPeriods[i + 1];
-              if (p2 !== p1 + 1) continue;
-              const k1t = `${day}|${p1}|${row.teacherName.toLowerCase()}`;
-              const k2t = `${day}|${p2}|${row.teacherName.toLowerCase()}`;
-              const k1c = `${day}|${p1}|${row.classSection}`;
-              const k2c = `${day}|${p2}|${row.classSection}`;
-              const k1r = `${day}|${p1}|${row.room}`;
-              const k2r = `${day}|${p2}|${row.room}`;
-              if (
-                teacherBusy.has(k1t) ||
-                teacherBusy.has(k2t) ||
-                classBusy.has(k1c) ||
-                classBusy.has(k2c) ||
-                roomBusy.has(k1r) ||
-                roomBusy.has(k2r)
-              ) {
-                continue;
-              }
-              for (const p of [p1, p2]) {
-                teacherBusy.add(`${day}|${p}|${row.teacherName.toLowerCase()}`);
-                classBusy.add(`${day}|${p}|${row.classSection}`);
-                roomBusy.add(`${day}|${p}|${row.room}`);
-                placed.push({
-                  id: `tt-mx-${seq++}`,
-                  schoolId,
-                  day,
-                  period: p,
-                  timeRange: `P${p}`,
-                  classSection: row.classSection,
-                  subject: `${row.subject} (Double)`,
-                  teacherName: row.teacherName,
-                  room: row.room,
-                });
-              }
-              dayLoad.set(day, (dayLoad.get(day) || 0) + 2);
-              remaining -= 2;
-              didPlacePair = true;
-              break;
+      // Helper to place one single period on a specific day
+      const tryPlaceSingleOnDay = (day: (typeof TIMETABLE_DAYS)[number]): boolean => {
+        for (const p of availPeriods) {
+          const kt = `${day}|${p}|${row.teacherName.toLowerCase()}`;
+          const kc = `${day}|${p}|${row.classSection}`;
+          const kr = `${day}|${p}|${row.room}`;
+          if (teacherBusy.has(kt) || classBusy.has(kc) || roomBusy.has(kr)) continue;
+          teacherBusy.add(kt);
+          classBusy.add(kc);
+          roomBusy.add(kr);
+          placed.push({
+            id: `tt-mx-${seq++}`,
+            schoolId,
+            day,
+            period: p,
+            timeRange: `P${p}`,
+            classSection: row.classSection,
+            subject: row.subject,
+            teacherName: row.teacherName,
+            room: row.room,
+          });
+          dayLoad.set(day, (dayLoad.get(day) || 0) + 1);
+          return true;
+        }
+        return false;
+      };
+
+      // 1. Place exact count of consecutive DOUBLE blocks on distinct least-loaded days
+      while (remainingDoubles > 0) {
+        let didPlacePair = false;
+        const sortedDays = [...TIMETABLE_DAYS].sort(
+          (a, b) => (dayLoad.get(a) || 0) - (dayLoad.get(b) || 0),
+        );
+        for (const day of sortedDays) {
+          for (let i = 0; i < availPeriods.length - 1; i += 1) {
+            const p1 = availPeriods[i];
+            const p2 = availPeriods[i + 1];
+            if (p2 !== p1 + 1) continue;
+            const k1t = `${day}|${p1}|${row.teacherName.toLowerCase()}`;
+            const k2t = `${day}|${p2}|${row.teacherName.toLowerCase()}`;
+            const k1c = `${day}|${p1}|${row.classSection}`;
+            const k2c = `${day}|${p2}|${row.classSection}`;
+            const k1r = `${day}|${p1}|${row.room}`;
+            const k2r = `${day}|${p2}|${row.room}`;
+            if (
+              teacherBusy.has(k1t) ||
+              teacherBusy.has(k2t) ||
+              classBusy.has(k1c) ||
+              classBusy.has(k2c) ||
+              roomBusy.has(k1r) ||
+              roomBusy.has(k2r)
+            ) {
+              continue;
             }
-            if (didPlacePair) break;
+            for (const p of [p1, p2]) {
+              teacherBusy.add(`${day}|${p}|${row.teacherName.toLowerCase()}`);
+              classBusy.add(`${day}|${p}|${row.classSection}`);
+              roomBusy.add(`${day}|${p}|${row.room}`);
+              placed.push({
+                id: `tt-mx-${seq++}`,
+                schoolId,
+                day,
+                period: p,
+                timeRange: `P${p}`,
+                classSection: row.classSection,
+                subject: `${row.subject} (Double)`,
+                teacherName: row.teacherName,
+                room: row.room,
+              });
+            }
+            dayLoad.set(day, (dayLoad.get(day) || 0) + 2);
+            remainingDoubles -= 1;
+            didPlacePair = true;
+            break;
           }
-          if (!didPlacePair) break;
+          if (didPlacePair) break;
+        }
+        if (!didPlacePair) break;
+      }
+
+      // If any double block couldn't fit consecutively, convert its 2 periods to singles as fallback
+      if (remainingDoubles > 0) {
+        remainingSingles += remainingDoubles * 2;
+        remainingDoubles = 0;
+      }
+
+      // 2. Guarantee daily minimum floor across Mon–Sat (e.g. Daily=1 ensures every day has >= 1P)
+      if (row.dailyPeriods > 0 && remainingSingles > 0) {
+        for (const day of TIMETABLE_DAYS) {
+          while ((dayLoad.get(day) || 0) < row.dailyPeriods && remainingSingles > 0) {
+            if (!tryPlaceSingleOnDay(day)) break;
+            remainingSingles -= 1;
+          }
         }
       }
 
-      // Place remaining single periods spread evenly across Mon–Sat
-      while (remaining > 0) {
+      // 3. Distribute remaining single periods evenly across least-loaded days (e.g. +2 extra days get 2P)
+      while (remainingSingles > 0) {
         let didPlace = false;
         const sortedDays = [...TIMETABLE_DAYS].sort(
           (a, b) => (dayLoad.get(a) || 0) - (dayLoad.get(b) || 0),
         );
         for (const day of sortedDays) {
-          for (const p of availPeriods) {
-            const kt = `${day}|${p}|${row.teacherName.toLowerCase()}`;
-            const kc = `${day}|${p}|${row.classSection}`;
-            const kr = `${day}|${p}|${row.room}`;
-            if (teacherBusy.has(kt) || classBusy.has(kc) || roomBusy.has(kr)) continue;
-            teacherBusy.add(kt);
-            classBusy.add(kc);
-            roomBusy.add(kr);
-            placed.push({
-              id: `tt-mx-${seq++}`,
-              schoolId,
-              day,
-              period: p,
-              timeRange: `P${p}`,
-              classSection: row.classSection,
-              subject: row.subject,
-              teacherName: row.teacherName,
-              room: row.room,
-            });
-            dayLoad.set(day, (dayLoad.get(day) || 0) + 1);
-            remaining -= 1;
+          if (tryPlaceSingleOnDay(day)) {
+            remainingSingles -= 1;
             didPlace = true;
             break;
           }
-          if (didPlace) break;
         }
         if (!didPlace) break;
       }
 
-      if (remaining > 0) {
+      if (remainingSingles > 0) {
         unscheduled.push({
           id: `unsched-mx-${row.id}`,
           classSection: row.classSection,
           subject: row.subject,
           teacherName: row.teacherName,
           room: row.room,
-          periodsRemaining: remaining,
+          periodsRemaining: remainingSingles,
           reason: 'No clash-free slot left in weekly grid',
         });
       }
@@ -391,7 +524,7 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
     onApplyGeneratedMatrix({
       nextSlots: placed,
       nextUnscheduled: unscheduled,
-      summary: `Generated ${placed.length} clash-free periods from Teacher–Class Matrix (${unscheduled.length} unscheduled).`,
+      summary: `Generated ${placed.length} clash-free periods honoring Daily + Weekly and Single + Double rules (${unscheduled.length} unscheduled).`,
     });
   }
 
@@ -405,7 +538,8 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
             Pre-Timetable Teacher–Class Period Matrix ({rows.length} Assignments · {totalDemandPeriods} Weekly Periods)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Configure every teacher’s class, subject, room, weekly/daily period count, and single/double block format with real-time workload optimization.
+            Set both <strong>Daily Min + Weekly Total</strong> (e.g. Daily 1 + Weekly 8 ⇒ 2 days get 2 periods) and exact{' '}
+            <strong>Single + Double Period</strong> counts with live workload optimization.
           </p>
         </div>
 
@@ -446,10 +580,17 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
             onSubmit={handleAddRow}
             className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2.5 text-xs"
           >
-            <p className="font-bold text-[#142B46] flex items-center gap-1.5">
-              <Plus className="h-3.5 w-3.5" />
-              Add Teacher–Class Period Requirement
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-[#142B46] flex items-center gap-1.5">
+                <Plus className="h-3.5 w-3.5" />
+                Add Teacher–Class Period Requirement
+              </p>
+              <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                Preview: {describeDailyDistribution({ dailyPeriods: newDaily, weeklyPeriods: newWeekly })} ·{' '}
+                {newSingles} Single + {newDoubles} Double = {newWeekly}P/wk
+              </span>
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <input
                 type="text"
@@ -489,35 +630,60 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={newCadence}
-                onChange={(e) => setNewCadence(e.target.value as 'weekly' | 'daily')}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
-              >
-                <option value="weekly">Weekly Periods</option>
-                <option value="daily">Daily Periods (×6 days)</option>
-              </select>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                value={newCount}
-                onChange={(e) => setNewCount(Math.max(1, Number(e.target.value) || 1))}
-                className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold"
-              />
-              <select
-                value={newFormat}
-                onChange={(e) => setNewFormat(e.target.value as 'single' | 'double')}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
-              >
-                <option value="single">Single Period</option>
-                <option value="double">Double Period (Consecutive)</option>
-              </select>
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+              <label className="block text-[10px] font-bold text-slate-600">
+                Daily Min (0–6)
+                <input
+                  type="number"
+                  min={0}
+                  max={6}
+                  data-testid="matrix-add-daily"
+                  value={newDaily}
+                  onChange={(e) => updateQuickAdd('daily', Number(e.target.value))}
+                  className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold text-slate-900"
+                />
+              </label>
+              <label className="block text-[10px] font-bold text-slate-600">
+                Weekly Total (P/wk)
+                <input
+                  type="number"
+                  min={1}
+                  max={48}
+                  data-testid="matrix-add-weekly"
+                  value={newWeekly}
+                  onChange={(e) => updateQuickAdd('weekly', Number(e.target.value))}
+                  className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold text-[#142B46]"
+                />
+              </label>
+              <label className="block text-[10px] font-bold text-slate-600">
+                Single Periods (×1)
+                <input
+                  type="number"
+                  min={0}
+                  max={48}
+                  data-testid="matrix-add-singles"
+                  value={newSingles}
+                  onChange={(e) => updateQuickAdd('single', Number(e.target.value))}
+                  className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold text-slate-800"
+                />
+              </label>
+              <label className="block text-[10px] font-bold text-indigo-700">
+                Double Blocks (×2)
+                <input
+                  type="number"
+                  min={0}
+                  max={24}
+                  data-testid="matrix-add-doubles"
+                  value={newDoubles}
+                  onChange={(e) => updateQuickAdd('double', Number(e.target.value))}
+                  className="mt-0.5 w-full rounded-lg border border-indigo-300 bg-indigo-50/70 px-2 py-1.5 text-xs font-mono font-bold text-indigo-900"
+                />
+              </label>
               <button
                 type="submit"
                 data-testid="matrix-add-row-btn"
-                className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#142B46] px-3 py-2 text-xs font-bold text-white hover:bg-[#1E3B5C]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Row
@@ -559,16 +725,17 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                   <th className="py-2.5 px-3 font-bold">Teacher</th>
                   <th className="py-2.5 px-2 font-bold">Class</th>
                   <th className="py-2.5 px-2 font-bold">Subject &amp; Room</th>
-                  <th className="py-2.5 px-2 font-bold">Weekly / Daily</th>
-                  <th className="py-2.5 px-2 font-bold">Periods</th>
-                  <th className="py-2.5 px-2 font-bold">Single / Double</th>
-                  <th className="py-2.5 px-2 font-bold text-right">Wk Total</th>
+                  <th className="py-2.5 px-2 font-bold">Daily Min</th>
+                  <th className="py-2.5 px-2 font-bold">Weekly Total</th>
+                  <th className="py-2.5 px-2 font-bold">Singles (×1)</th>
+                  <th className="py-2.5 px-2 font-bold text-indigo-700">Doubles (×2)</th>
+                  <th className="py-2.5 px-2 font-bold">Auto Split</th>
                   <th className="py-2.5 px-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredRows.map((row) => {
-                  const wkTotal = effectiveWeeklyPeriods(row);
+                  const splitLabel = describeDailyDistribution(row);
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60">
                       <td className="py-2 px-3">
@@ -596,7 +763,7 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                               ),
                             )
                           }
-                          className="w-20 rounded border border-slate-200 px-2 py-1 text-xs font-bold text-[#142B46]"
+                          className="w-16 rounded border border-slate-200 px-2 py-1 text-xs font-bold text-[#142B46]"
                         />
                       </td>
                       <td className="py-2 px-2 space-y-1">
@@ -610,7 +777,7 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                               ),
                             )
                           }
-                          className="w-36 rounded border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-800"
+                          className="w-32 rounded border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-800"
                         />
                         <input
                           type="text"
@@ -622,69 +789,98 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                               ),
                             )
                           }
-                          className="block w-36 rounded border border-slate-100 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-600"
+                          className="block w-32 rounded border border-slate-100 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-600"
                         />
                       </td>
                       <td className="py-2 px-2">
-                        <select
-                          value={row.cadence}
+                        <input
+                          type="number"
+                          min={0}
+                          max={6}
+                          aria-label={`Daily minimum periods for ${row.teacherName} ${row.classSection}`}
+                          value={row.dailyPeriods}
                           onChange={(e) =>
                             setRows((prev) =>
                               prev.map((r) =>
                                 r.id === row.id
-                                  ? { ...r, cadence: e.target.value as 'weekly' | 'daily' }
+                                  ? normalizeRowValues(r, 'daily', Number(e.target.value))
                                   : r,
                               ),
                             )
                           }
-                          className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold"
-                        >
-                          <option value="weekly">Weekly</option>
-                          <option value="daily">Daily</option>
-                        </select>
+                          className="w-12 rounded border border-slate-200 px-1.5 py-1 font-mono text-xs font-bold text-slate-800"
+                        />
                       </td>
                       <td className="py-2 px-2">
                         <input
                           type="number"
                           min={1}
-                          max={24}
-                          value={row.periodsCount}
+                          max={48}
+                          aria-label={`Weekly total periods for ${row.teacherName} ${row.classSection}`}
+                          value={row.weeklyPeriods}
                           onChange={(e) =>
                             setRows((prev) =>
                               prev.map((r) =>
                                 r.id === row.id
-                                  ? { ...r, periodsCount: Math.max(1, Number(e.target.value) || 1) }
+                                  ? normalizeRowValues(r, 'weekly', Number(e.target.value))
                                   : r,
                               ),
                             )
                           }
-                          className="w-14 rounded border border-slate-200 px-2 py-1 font-mono text-xs font-bold"
+                          className="w-14 rounded border border-[#142B46]/30 bg-slate-50 px-1.5 py-1 font-mono text-xs font-bold text-[#142B46]"
                         />
                       </td>
                       <td className="py-2 px-2">
-                        <select
-                          value={row.periodFormat}
+                        <input
+                          type="number"
+                          min={0}
+                          max={48}
+                          aria-label={`Single periods for ${row.teacherName} ${row.classSection}`}
+                          value={row.singlePeriods}
                           onChange={(e) =>
                             setRows((prev) =>
                               prev.map((r) =>
                                 r.id === row.id
-                                  ? { ...r, periodFormat: e.target.value as 'single' | 'double' }
+                                  ? normalizeRowValues(r, 'single', Number(e.target.value))
                                   : r,
                               ),
                             )
                           }
-                          className={`rounded border px-2 py-1 text-[11px] font-bold ${
-                            row.periodFormat === 'double'
-                              ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                              : 'border-slate-200 bg-white text-slate-700'
-                          }`}
-                        >
-                          <option value="single">Single</option>
-                          <option value="double">Double</option>
-                        </select>
+                          className="w-12 rounded border border-slate-200 px-1.5 py-1 font-mono text-xs font-bold text-slate-700"
+                        />
                       </td>
-                      <td className="py-2 px-2 text-right font-mono font-bold text-slate-800">
-                        {wkTotal}P
+                      <td className="py-2 px-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={24}
+                          aria-label={`Double blocks for ${row.teacherName} ${row.classSection}`}
+                          value={row.doublePeriods}
+                          onChange={(e) =>
+                            setRows((prev) =>
+                              prev.map((r) =>
+                                r.id === row.id
+                                  ? normalizeRowValues(r, 'double', Number(e.target.value))
+                                  : r,
+                              ),
+                            )
+                          }
+                          className={`w-12 rounded border px-1.5 py-1 font-mono text-xs font-bold ${
+                            row.doublePeriods > 0
+                              ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                              : 'border-slate-200 bg-white text-slate-600'
+                          }`}
+                        />
+                      </td>
+                      <td className="py-2 px-2">
+                        <div className="space-y-0.5">
+                          <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 whitespace-nowrap">
+                            {splitLabel}
+                          </span>
+                          <p className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
+                            {row.singlePeriods}S + {row.doublePeriods}D = {row.weeklyPeriods}P
+                          </p>
+                        </div>
                       </td>
                       <td className="py-2 px-2 text-right">
                         <button
@@ -767,11 +963,9 @@ export const TeacherClassMatrixPanel: React.FC<TeacherClassMatrixPanelProps> = (
                       ? 'Mother Teacher · Full-Day (0 Free)'
                       : `${w.classCount} classes · ${w.freePeriods} free/wk`}
                   </span>
-                  {w.doubleRows > 0 && (
-                    <span className="font-semibold text-indigo-700">
-                      {w.doubleRows} Double Block{w.doubleRows > 1 ? 's' : ''}
-                    </span>
-                  )}
+                  <span className="font-semibold text-indigo-700">
+                    {w.singleCount}S + {w.doubleCount}D
+                  </span>
                 </div>
               </div>
             ))}

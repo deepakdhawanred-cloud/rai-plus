@@ -1,3 +1,7 @@
+export type TeacherCadre = 'Mother Teacher' | 'PRT' | 'TGT' | 'PGT';
+
+export const TEACHER_CADRES: TeacherCadre[] = ['Mother Teacher', 'PRT', 'TGT', 'PGT'];
+
 export type UserRole =
   | 'super_admin'
   | 'school_admin'
@@ -209,6 +213,8 @@ export interface UserAccount {
   linkedStudentIds?: string[]; // for parent or student role
   subjectSpecialty?: string;
   classTeacherOf?: string;
+  /** Teaching cadre marker: Mother Teacher (allotted to class full-day, 0 free periods), PRT, TGT, or PGT */
+  teacherCadre?: TeacherCadre;
   professionalRegistrationNo?: string; // e.g., RCI CRR Number in India
   registrationCouncil?: string; // e.g., Rehabilitation Council of India (RCI)
   scopeOfPractice?: string;

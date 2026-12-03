@@ -118,6 +118,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
   const [newBranch, setNewBranch] = useState(data.activeSchool.branchName || data.activeSchool.city);
   const [newRole, setNewRole] = useState<UserRole>('teacher');
   const [newDesignation, setNewDesignation] = useState('');
+  const [newTeacherCadre, setNewTeacherCadre] = useState<string>('');
+  const [newClassTeacherOf, setNewClassTeacherOf] = useState('');
   const [newDepartment, setNewDepartment] = useState('Academics');
   const [newMobile, setNewMobile] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -136,6 +138,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
   const [editDepartment, setEditDepartment] = useState('');
   const [editMobile, setEditMobile] = useState('');
   const [editDesignation, setEditDesignation] = useState('');
+  const [editTeacherCadre, setEditTeacherCadre] = useState<string>('');
+  const [editClassTeacherOf, setEditClassTeacherOf] = useState('');
   const [editRole, setEditRole] = useState<UserRole>('teacher');
 
   // One-time Credential Card (shown after Create or Reset Password — never persisted in plaintext!)
@@ -245,6 +249,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
             branch: newBranch,
             role: newRole,
             designation: newDesignation || ROLE_LABELS[newRole] || newRole,
+            teacherCadre: newTeacherCadre || undefined,
+            classTeacherOf: newClassTeacherOf.trim() || undefined,
             department: newDepartment,
             mobile: newMobile,
             email: newEmail,
@@ -273,6 +279,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
       setNewUsername('');
       setNewPassword('');
       setNewDesignation('');
+      setNewTeacherCadre('');
+      setNewClassTeacherOf('');
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create user.');
@@ -378,6 +386,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
     setEditDepartment(target.department || '');
     setEditMobile(target.mobile || '');
     setEditDesignation(target.designation || '');
+    setEditTeacherCadre(target.teacherCadre || '');
+    setEditClassTeacherOf(target.classTeacherOf || '');
     setEditRole(target.role);
   }
 
@@ -399,6 +409,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
             department: editDepartment,
             mobile: editMobile,
             designation: editDesignation,
+            teacherCadre: editTeacherCadre,
+            classTeacherOf: editClassTeacherOf.trim(),
             role: editRole,
           }),
         },
@@ -796,10 +808,29 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
                           {u.username || '—'}
                         </td>
                         <td className="py-2.5 px-2.5 font-mono text-slate-700">{u.employeeId || '—'}</td>
-                        <td className="py-2.5 px-2.5">
+                        <td className="py-2.5 px-2.5 space-y-1">
                           <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-800">
                             {ROLE_LABELS[u.role] || u.role}
                           </span>
+                          {u.teacherCadre && (
+                            <span
+                              data-testid={`user-cadre-badge-${u.id}`}
+                              className={`block w-fit rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                                u.teacherCadre === 'Mother Teacher'
+                                  ? 'bg-rose-100 text-rose-900 border border-rose-200'
+                                  : u.teacherCadre === 'PRT'
+                                    ? 'bg-emerald-100 text-emerald-900'
+                                    : u.teacherCadre === 'TGT'
+                                      ? 'bg-blue-100 text-blue-900'
+                                      : 'bg-violet-100 text-violet-900'
+                              }`}
+                            >
+                              {u.teacherCadre}
+                              {u.teacherCadre === 'Mother Teacher' && u.classTeacherOf
+                                ? ` · ${u.classTeacherOf} (Full Day)`
+                                : ''}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 px-2.5 text-slate-600">{u.department || '—'}</td>
                         <td className="py-2.5 px-2.5 font-mono text-slate-600 whitespace-nowrap">{u.mobile || '—'}</td>
@@ -976,6 +1007,36 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
                 Designation
                 <input type="text" value={newDesignation} onChange={(e) => setNewDesignation(e.target.value)} placeholder="e.g. PGT Physics / Gate Officer" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
               </label>
+              {(newRole === 'teacher' || newRole === 'coordinator') && (
+                <>
+                  <label className="font-bold text-slate-700">
+                    Teacher Cadre Marker
+                    <select
+                      data-testid="create-teacher-cadre-select"
+                      value={newTeacherCadre}
+                      onChange={(e) => setNewTeacherCadre(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    >
+                      <option value="">None / General</option>
+                      <option value="Mother Teacher">Mother Teacher (Full-Day Class · 0 Free Periods)</option>
+                      <option value="PRT">PRT (Primary Teacher)</option>
+                      <option value="TGT">TGT (Trained Graduate Teacher)</option>
+                      <option value="PGT">PGT (Post Graduate Teacher)</option>
+                    </select>
+                  </label>
+                  <label className="font-bold text-slate-700">
+                    {newTeacherCadre === 'Mother Teacher' ? 'Allotted Full-Day Class *' : 'Class Teacher Of (Optional)'}
+                    <input
+                      type="text"
+                      required={newTeacherCadre === 'Mother Teacher'}
+                      value={newClassTeacherOf}
+                      onChange={(e) => setNewClassTeacherOf(e.target.value)}
+                      placeholder="e.g. LKG, UKG, 1-A, 2-A"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    />
+                  </label>
+                </>
+              )}
               <label className="font-bold text-slate-700">
                 Department
                 <input type="text" value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)} placeholder="e.g. Science / Transport / Accounts" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
@@ -1052,6 +1113,36 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
               <label className="font-bold text-slate-700">Department<input type="text" value={editDepartment} onChange={(e) => setEditDepartment(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
               <label className="font-bold text-slate-700">Branch<input type="text" value={editBranch} onChange={(e) => setEditBranch(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
               <label className="font-bold text-slate-700">Designation<input type="text" value={editDesignation} onChange={(e) => setEditDesignation(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+              {(editRole === 'teacher' || editRole === 'coordinator') && (
+                <>
+                  <label className="font-bold text-slate-700">
+                    Teacher Cadre Marker
+                    <select
+                      data-testid="edit-teacher-cadre-select"
+                      value={editTeacherCadre}
+                      onChange={(e) => setEditTeacherCadre(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    >
+                      <option value="">None / General</option>
+                      <option value="Mother Teacher">Mother Teacher (Full-Day Class · 0 Free Periods)</option>
+                      <option value="PRT">PRT (Primary Teacher)</option>
+                      <option value="TGT">TGT (Trained Graduate Teacher)</option>
+                      <option value="PGT">PGT (Post Graduate Teacher)</option>
+                    </select>
+                  </label>
+                  <label className="font-bold text-slate-700">
+                    {editTeacherCadre === 'Mother Teacher' ? 'Allotted Full-Day Class *' : 'Class Teacher Of (Optional)'}
+                    <input
+                      type="text"
+                      required={editTeacherCadre === 'Mother Teacher'}
+                      value={editClassTeacherOf}
+                      onChange={(e) => setEditClassTeacherOf(e.target.value)}
+                      placeholder="e.g. LKG, UKG, 1-A, 2-A"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    />
+                  </label>
+                </>
+              )}
               {permissions?.canReassignRoles && (
                 <label className="font-bold text-slate-700">
                   Role

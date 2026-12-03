@@ -1,4 +1,4 @@
-import type { TimetableSlot } from '../types';
+import type { TeacherCadre, TimetableSlot } from '../types';
 
 export type TimetableGridTool = 'select' | 'unschedule' | 'pin' | 'lock';
 export type TimetableGridPerspective = 'class' | 'teacher' | 'room';
@@ -26,6 +26,10 @@ export interface TimetableStaffMember {
   role: 'Owner' | 'Admin' | 'Member';
   status: StaffAccessStatus;
   includeInCover: boolean;
+  /** Teaching cadre marker: Mother Teacher (allotted full day, 0 free periods), PRT, TGT, PGT */
+  teacherCadre?: TeacherCadre;
+  /** Assigned class for Mother Teacher full-day allotment (e.g. LKG, UKG, 1-A, 2-A) */
+  motherTeacherClass?: string;
   workingHoursMode: 'Full Time' | 'Set Hours';
   customHoursNote?: string;
   timeOffPeriodsPerWeek: number;
@@ -129,6 +133,10 @@ export const TIMETABLE_DAYS = [
 ] as const;
 
 export const DEFAULT_STAFF_TYPES: TimetableStaffTypeRecord[] = [
+  { id: 'st-mother-teacher', name: 'Mother Teacher', shortCode: 'MT', teaches: true, supervisesAlone: true },
+  { id: 'st-prt', name: 'PRT (Primary Teacher)', shortCode: 'PRT', teaches: true, supervisesAlone: true },
+  { id: 'st-tgt', name: 'TGT (Trained Graduate)', shortCode: 'TGT', teaches: true, supervisesAlone: true },
+  { id: 'st-pgt', name: 'PGT (Post Graduate)', shortCode: 'PGT', teaches: true, supervisesAlone: true },
   { id: 'st-teacher', name: 'Teacher', shortCode: 'T', teaches: true, supervisesAlone: true },
   { id: 'st-lab', name: 'Lab Technician', shortCode: 'Lab', teaches: false, supervisesAlone: false },
   { id: 'st-support', name: 'Support Staff', shortCode: 'Sup', teaches: false, supervisesAlone: true },
@@ -178,8 +186,16 @@ export function computeTimetableWorkloadAnalysis(params: {
   }
 
   const staffTimeOffByLower = new Map<string, number>();
+  const motherTeachersByLower = new Set<string>();
   for (const sm of staffMembers) {
-    staffTimeOffByLower.set(sm.name.trim().toLowerCase(), sm.timeOffPeriodsPerWeek || 0);
+    const key = sm.name.trim().toLowerCase();
+    staffTimeOffByLower.set(key, sm.timeOffPeriodsPerWeek || 0);
+    if (sm.teacherCadre === 'Mother Teacher') {
+      motherTeachersByLower.add(key);
+      if (!teacherCounts.has(sm.name)) {
+        teacherCounts.set(sm.name, TOTAL_WEEKLY_SLOTS);
+      }
+    }
   }
 
   const buildItem = (
@@ -208,8 +224,12 @@ export function computeTimetableWorkloadAnalysis(params: {
 
   const teachers: WorkloadItem[] = Array.from(teacherCounts.entries())
     .map(([tName, used]) => {
-      const timeOff = staffTimeOffByLower.get(tName.trim().toLowerCase()) || 0;
-      return buildItem(tName, used, timeOff);
+      const lower = tName.trim().toLowerCase();
+      const timeOff = staffTimeOffByLower.get(lower) || 0;
+      const available = Math.max(6, TOTAL_WEEKLY_SLOTS - timeOff);
+      // Mother Teacher is allotted to her class for the whole day (0 free periods)
+      const effectiveUsed = motherTeachersByLower.has(lower) ? available : used;
+      return buildItem(tName, effectiveUsed, timeOff);
     })
     .sort((a, b) => b.utilizationPct - a.utilizationPct || b.usedPeriods - a.usedPeriods);
 

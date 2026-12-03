@@ -303,6 +303,14 @@ export function rankSubstituteCandidates(params: {
     const warnings: string[] = [];
     let hardBlocked = false;
 
+    // Mother Teacher is allotted to her class for the whole day (0 free periods)
+    if (profile?.teacherCadre === 'Mother Teacher') {
+      hardBlocked = true;
+      warnings.push(
+        `Mother Teacher${profile.motherTeacherClass ? ` (${profile.motherTeacherClass})` : ''} — allotted full day to assigned class (0 free periods)`,
+      );
+    }
+
     // Check explicit opt-out (canSubstitute === false)
     if (profile && !profile.canSubstitute) {
       hardBlocked = true;

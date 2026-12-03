@@ -176,6 +176,9 @@ export interface TeacherCapabilityProfile {
   schoolId: string;
   teacherName: string;
   teacherCode: string;
+  /** Mother Teacher is allotted full day to her class with 0 free periods */
+  teacherCadre?: import('../types').TeacherCadre;
+  motherTeacherClass?: string;
   canSubstitute: boolean;
   workingHoursLabel: string; // e.g. 'Full time', '09:05 - 12:50'
   availableFromPeriod: number; // 1..8

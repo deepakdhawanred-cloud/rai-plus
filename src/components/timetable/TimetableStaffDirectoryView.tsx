@@ -11,6 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { TEACHER_CADRES, type TeacherCadre } from '../../types';
 import {
   computeStaffTypeCounts,
   filterTimetableStaff,
@@ -242,7 +243,28 @@ export const TimetableStaffDirectoryView: React.FC<
                           {member.name.slice(0, 1)}
                         </span>
                         <div>
-                          <p className="font-semibold text-slate-900">{member.name}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-semibold text-slate-900">{member.name}</p>
+                            {member.teacherCadre && (
+                              <span
+                                data-testid={`staff-cadre-badge-${member.id}`}
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                  member.teacherCadre === 'Mother Teacher'
+                                    ? 'bg-rose-100 text-rose-900 border border-rose-200'
+                                    : member.teacherCadre === 'PRT'
+                                      ? 'bg-emerald-100 text-emerald-900'
+                                      : member.teacherCadre === 'TGT'
+                                        ? 'bg-blue-100 text-blue-900'
+                                        : 'bg-violet-100 text-violet-900'
+                                }`}
+                              >
+                                {member.teacherCadre}
+                                {member.teacherCadre === 'Mother Teacher' && member.motherTeacherClass
+                                  ? ` · ${member.motherTeacherClass}`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-slate-500">
                             {member.subtitle} · {member.email}
                           </p>
@@ -257,11 +279,19 @@ export const TimetableStaffDirectoryView: React.FC<
                         : 'None'}
                     </td>
                     <td className="py-3 px-4 text-slate-600">
-                      <span className="font-medium text-slate-800">
-                        {member.includeInCover ? 'Cover Eligible' : 'No Cover'}
-                      </span>
-                      <span className="text-slate-400"> · </span>
-                      <span>{member.workingHoursMode}</span>
+                      {member.teacherCadre === 'Mother Teacher' ? (
+                        <span className="inline-flex items-center rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-900">
+                          Whole-Day Allotted · 0 Free Periods
+                        </span>
+                      ) : (
+                        <>
+                          <span className="font-medium text-slate-800">
+                            {member.includeInCover ? 'Cover Eligible' : 'No Cover'}
+                          </span>
+                          <span className="text-slate-400"> · </span>
+                          <span>{member.workingHoursMode}</span>
+                        </>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -542,17 +572,126 @@ export const TimetableStaffDirectoryView: React.FC<
                   </div>
                 </div>
 
+                {/* Teacher Cadre Marker: Mother Teacher | PRT | TGT | PGT */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">
+                      Teacher Cadre Marker
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Mark as Mother Teacher (full-day class allotment, 0 free periods), PRT, TGT, or PGT
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingMember({
+                          ...editingMember,
+                          teacherCadre: undefined,
+                          motherTeacherClass: undefined,
+                        })
+                      }
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        !editingMember.teacherCadre
+                          ? 'border-slate-700 bg-slate-800 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      None
+                    </button>
+                    {TEACHER_CADRES.map((cadre: TeacherCadre) => {
+                      const active = editingMember.teacherCadre === cadre;
+                      const isMt = cadre === 'Mother Teacher';
+                      return (
+                        <button
+                          key={cadre}
+                          type="button"
+                          data-testid={`drawer-cadre-${cadre.toLowerCase().replace(/\s+/g, '-')}`}
+                          onClick={() => {
+                            const cadreTypeId =
+                              cadre === 'Mother Teacher'
+                                ? 'st-mother-teacher'
+                                : cadre === 'PRT'
+                                  ? 'st-prt'
+                                  : cadre === 'TGT'
+                                    ? 'st-tgt'
+                                    : 'st-pgt';
+                            const nextTypes = Array.from(
+                              new Set([
+                                ...editingMember.staffTypeIds.filter(
+                                  (id) =>
+                                    ![
+                                      'st-mother-teacher',
+                                      'st-prt',
+                                      'st-tgt',
+                                      'st-pgt',
+                                    ].includes(id),
+                                ),
+                                cadreTypeId,
+                              ]),
+                            );
+                            setEditingMember({
+                              ...editingMember,
+                              teacherCadre: cadre,
+                              staffTypeIds: nextTypes,
+                              includeInCover: isMt ? false : editingMember.includeInCover,
+                            });
+                          }}
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                            active
+                              ? isMt
+                                ? 'border-rose-600 bg-rose-600 text-white'
+                                : 'border-[#142B46] bg-[#142B46] text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {cadre}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {editingMember.teacherCadre === 'Mother Teacher' && (
+                    <div className="space-y-2 pt-1">
+                      <label className="block text-xs text-slate-700">
+                        <span className="font-bold text-rose-900">
+                          Allotted Whole-Day Class (0 Free Periods):
+                        </span>
+                        <input
+                          type="text"
+                          value={editingMember.motherTeacherClass || ''}
+                          onChange={(e) =>
+                            setEditingMember({
+                              ...editingMember,
+                              motherTeacherClass: e.target.value,
+                            })
+                          }
+                          placeholder="e.g., LKG, UKG, 1-A, 2-A"
+                          className="mt-1 w-full rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 focus:border-rose-500 focus:outline-none"
+                        />
+                      </label>
+                      <p className="text-[11px] font-medium text-rose-800">
+                        Allotted to this class for the entire school day. Automatically excluded from substitute cover pools.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 {/* Include in Cover Toggle */}
                 <div className="flex items-center justify-between gap-3 py-1">
                   <div>
                     <p className="text-xs font-bold text-slate-900">Include in Cover</p>
                     <p className="text-[11px] text-slate-500">
-                      Can be chosen as a substitute for other people&apos;s lessons
+                      {editingMember.teacherCadre === 'Mother Teacher'
+                        ? 'Disabled automatically — Mother Teachers have 0 free periods'
+                        : "Can be chosen as a substitute for other people's lessons"}
                     </p>
                   </div>
                   <button
                     type="button"
                     role="switch"
+                    disabled={editingMember.teacherCadre === 'Mother Teacher'}
                     aria-checked={editingMember.includeInCover}
                     aria-label="Include in Cover"
                     onClick={() =>
@@ -561,7 +700,7 @@ export const TimetableStaffDirectoryView: React.FC<
                         includeInCover: !editingMember.includeInCover,
                       })
                     }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-45 ${
                       editingMember.includeInCover ? 'bg-indigo-600' : 'bg-slate-300'
                     }`}
                   >

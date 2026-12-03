@@ -215,6 +215,7 @@ export function registerUserManagementRoutes(params: {
       joiningDate?: string;
       subjectSpecialty?: string;
       classTeacherOf?: string;
+      teacherCadre?: import('../src/types').TeacherCadre;
       authorizedSchoolIds?: string[];
     };
 
@@ -300,6 +301,10 @@ export function registerUserManagementRoutes(params: {
       designation: String(b.designation || '').trim() || targetRole.replace(/_/g, ' '),
       subjectSpecialty: String(b.subjectSpecialty || '').trim() || undefined,
       classTeacherOf: String(b.classTeacherOf || '').trim() || undefined,
+      teacherCadre:
+        b.teacherCadre && ['Mother Teacher', 'PRT', 'TGT', 'PGT'].includes(String(b.teacherCadre))
+          ? b.teacherCadre
+          : undefined,
       accountStatus: status,
       passwordHash: hashPassword(plainPassword),
       mustChangePassword: true, // Always require password change on first login for admin-provisioned credentials
@@ -357,6 +362,8 @@ export function registerUserManagementRoutes(params: {
       department?: string;
       mobile?: string;
       designation?: string;
+      classTeacherOf?: string;
+      teacherCadre?: import('../src/types').TeacherCadre | '';
       joiningDate?: string;
       role?: UserRole;
       username?: string;
@@ -383,6 +390,14 @@ export function registerUserManagementRoutes(params: {
     if (typeof b.department === 'string') target.department = b.department.trim() || undefined;
     if (typeof b.mobile === 'string') target.mobile = b.mobile.trim() || undefined;
     if (typeof b.designation === 'string' && b.designation.trim()) target.designation = b.designation.trim();
+    if (typeof b.classTeacherOf === 'string') {
+      target.classTeacherOf = b.classTeacherOf.trim() || undefined;
+    }
+    if (typeof b.teacherCadre === 'string') {
+      target.teacherCadre = ['Mother Teacher', 'PRT', 'TGT', 'PGT'].includes(b.teacherCadre)
+        ? (b.teacherCadre as import('../src/types').TeacherCadre)
+        : undefined;
+    }
     if (typeof b.joiningDate === 'string' && b.joiningDate.trim()) target.joiningDate = b.joiningDate.trim();
     if (typeof b.username === 'string' && b.username.trim()) {
       const nextUsername = normalizeUsername(b.username, target.email);

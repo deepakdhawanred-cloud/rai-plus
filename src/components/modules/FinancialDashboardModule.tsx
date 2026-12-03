@@ -42,6 +42,7 @@ import { AccountantDashboardPanel } from '../AccountantDashboardPanel';
 import { MonthlyExpenseBreakdownChart } from '../MonthlyExpenseBreakdownChart';
 import { PrintableFeeReceiptModal } from '../PrintableFeeReceiptModal';
 import { FeeReminderCalendar } from '../FeeReminderCalendar';
+import { FeeCommitmentsPanel } from '../FeeCommitmentsPanel';
 import { SchoolFeeStructureManager } from '../SchoolFeeStructureManager';
 import {
   StudentPaymentMiniTimeline,
@@ -134,7 +135,7 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
     'coordinator',
   ].includes(user.role);
 
-  const [financeView, setFinanceView] = useState<'accounting' | 'fees' | 'structure'>(
+  const [financeView, setFinanceView] = useState<'accounting' | 'fees' | 'commitments' | 'structure'>(
     user.role === 'accountant' ? 'accounting' : 'fees',
   );
   const [classFilter, setClassFilter] = useState<string>('ALL');
@@ -925,6 +926,19 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
             </button>
             <button
               type="button"
+              data-testid="finance-tab-commitments"
+              onClick={() => setFinanceView('commitments')}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition inline-flex items-center gap-1.5 ${
+                financeView === 'commitments'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CalendarClock className="h-3.5 w-3.5" />
+              Expected Fees &amp; Commitments
+            </button>
+            <button
+              type="button"
               onClick={() => setFinanceView('accounting')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 financeView === 'accounting'
@@ -979,6 +993,13 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
           feeAccounts={feeAccounts}
           token={token}
           canEdit={canMutateFinance}
+          onRefresh={onRefresh}
+        />
+      ) : financeView === 'commitments' ? (
+        <FeeCommitmentsPanel
+          students={data.students || []}
+          feeAccounts={feeAccounts}
+          token={token}
           onRefresh={onRefresh}
         />
       ) : (

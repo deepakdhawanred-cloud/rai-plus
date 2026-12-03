@@ -60,6 +60,7 @@ interface SmartTimetableLeaveModuleProps {
 }
 
 type SmartSubTab =
+  | 'vs360_suite'
   | 'hub'
   | 'grid_editor'
   | 'staff_dir'
@@ -100,7 +101,7 @@ export const SmartTimetableLeaveModule: React.FC<SmartTimetableLeaveModuleProps>
   const leaveRequests = data.teacherLeaveRequests || [];
   const leaveBalances = data.teacherLeaveBalances || [];
 
-  const [subTab, setSubTab] = useState<SmartSubTab>(isLeadership ? 'hub' : 'leaves');
+  const [subTab, setSubTab] = useState<SmartSubTab>(isLeadership ? 'vs360_suite' : 'leaves');
   const [activeReport, setActiveReport] = useState<'none' | 'workload' | 'teachers_fb' | 'rooms_fb'>(
     'none',
   );
@@ -605,6 +606,16 @@ export const SmartTimetableLeaveModule: React.FC<SmartTimetableLeaveModuleProps>
             <>
               <button
                 type="button"
+                data-testid="vs360-suite-tab"
+                onClick={() => setSubTab('vs360_suite')}
+                className={`rounded-md px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+                  subTab === 'vs360_suite' ? 'bg-[#142B46] text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                VS360 Timetable Suite (Optimized)
+              </button>
+              <button
+                type="button"
                 onClick={() => setSubTab('hub')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   subTab === 'hub' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -674,6 +685,38 @@ export const SmartTimetableLeaveModule: React.FC<SmartTimetableLeaveModuleProps>
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-900 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* VS360 OPTIMIZED TIMETABLE & STAFF OPERATIONS SUITE */}
+      {subTab === 'vs360_suite' && isLeadership && (
+        <div
+          data-testid="vs360-timetable-suite-panel"
+          className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm flex flex-col"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#142B46] px-4 py-2 text-white text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold">VS360 Timetable &amp; Staff Operations</span>
+              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                527 Periods · 0 Clashes · Dedicated Rooms · 37 Split Co-Teacher Slots · Mother Teachers Marked
+              </span>
+            </div>
+            <a
+              href={`/vs360-timetable/index.html?school=${encodeURIComponent(data.activeSchool.name)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20"
+            >
+              Open Full Screen ↗
+            </a>
+          </div>
+          <iframe
+            src={`/vs360-timetable/index.html?school=${encodeURIComponent(data.activeSchool.name)}`}
+            title="VS360 Timetable & Staff Operations Suite"
+            data-testid="vs360-timetable-iframe"
+            className="w-full border-0 block h-[calc(100vh-220px)] min-h-[720px] bg-white"
+            allow="fullscreen; clipboard-write"
+          />
         </div>
       )}
 

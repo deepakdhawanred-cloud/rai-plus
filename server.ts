@@ -85,6 +85,7 @@ import {
 } from './server/flagshipProductsRoutes.ts';
 import { registerStudentOnboardingRoutes } from './server/studentOnboardingRoutes.ts';
 import { registerSchoolWebsiteRoutes } from './server/schoolWebsiteRoutes.ts';
+import { registerWebsiteBuilderRoutes } from './server/websiteBuilderRoutes.ts';
 import { registerSeatingAndPreboardRoutes } from './server/seatingAndPreboardRoutes.ts';
 import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
 import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
@@ -8753,6 +8754,7 @@ async function startServer() {
     },
   });
   registerSchoolWebsiteRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerWebsiteBuilderRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerSeatingAndPreboardRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerStudyIqRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCounsellingAndHubRoutes(app, {

@@ -203,6 +203,7 @@ export interface WorkspaceData {
 
 export type WorkspaceTab =
   | 'feature_allotment'
+  | 'website_studio'
   | 'user_management'
   | 'flagship_products'
   | 'study_iq_admin'

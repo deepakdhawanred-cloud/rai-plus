@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -418,6 +418,37 @@ export const PublicSeoPages: React.FC<PublicSeoPageProps> = ({
   onOpenExternalPublic,
 }) => {
   const [selectedRoleIdx, setSelectedRoleIdx] = useState<number | null>(null);
+  const [liveContact, setLiveContact] = useState<{
+    phone: string;
+    whatsappNumber: string;
+    email: string;
+  }>({
+    phone: '+91 99920 23224',
+    whatsappNumber: '+91 99920 23224',
+    email: 'https://thecounsellorai.com',
+  });
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{
+      config?: { contact?: { phone?: string; whatsappNumber?: string; email?: string } };
+    }>('/api/public/website-config')
+      .then((res) => {
+        if (!active || !res.config?.contact) return;
+        const c = res.config.contact;
+        setLiveContact({
+          phone: c.phone || '+91 99920 23224',
+          whatsappNumber: c.whatsappNumber || c.phone || '+91 99920 23224',
+          email: c.email || 'https://thecounsellorai.com',
+        });
+      })
+      .catch(() => {
+        // Keep default contact fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (slug === 'platform') {
     const modules = [
@@ -1177,24 +1208,28 @@ export const PublicSeoPages: React.FC<PublicSeoPageProps> = ({
                 </p>
                 <div className="flex items-center gap-3 text-slate-800">
                   <Phone className="h-4 w-4 text-[#142B46] shrink-0" />
-                  <a href="tel:+919992023224" className="font-semibold hover:underline">
-                    +91 99920 23224
+                  <a
+                    href={`tel:${liveContact.phone.replace(/[^+\d]/g, '')}`}
+                    data-testid="public-contact-phone"
+                    className="font-semibold hover:underline"
+                  >
+                    {liveContact.phone}
                   </a>
                 </div>
                 <div className="flex items-center gap-3 text-slate-800">
                   <MessageCircle className="h-4 w-4 text-emerald-700 shrink-0" />
                   <a
-                    href="https://wa.me/919992023224?text=Hello%20The%20Counsellor%20AI%20team%2C%20I%20would%20like%20to%20book%20a%20demo%20of%20Rai%20Plus."
+                    href={`https://wa.me/${liveContact.whatsappNumber.replace(/\D/g, '')}?text=Hello%20The%20Counsellor%20AI%20team%2C%20I%20would%20like%20to%20book%20a%20demo%20of%20Rai%20Plus.`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-semibold text-emerald-800 hover:underline"
                   >
-                    WhatsApp Direct Support
+                    WhatsApp Direct Support ({liveContact.whatsappNumber})
                   </a>
                 </div>
                 <div className="flex items-center gap-3 text-slate-800">
                   <Mail className="h-4 w-4 text-[#142B46] shrink-0" />
-                  <span>https://thecounsellorai.com</span>
+                  <span>{liveContact.email}</span>
                 </div>
               </div>
 

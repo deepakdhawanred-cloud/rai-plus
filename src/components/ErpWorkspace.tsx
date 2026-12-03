@@ -134,6 +134,9 @@ const MarksReportCardModule = lazy(() =>
 const SuperAdminFeatureAllotmentModule = lazy(() =>
   import('./modules/SuperAdminFeatureAllotmentModule').then((m) => ({ default: m.SuperAdminFeatureAllotmentModule })),
 );
+const WebsiteBuilderModule = lazy(() =>
+  import('./modules/WebsiteBuilderModule').then((m) => ({ default: m.WebsiteBuilderModule })),
+);
 const SuperAdminProductsConsole = lazy(() =>
   import('./modules/SuperAdminProductsConsole').then((m) => ({ default: m.SuperAdminProductsConsole })),
 );
@@ -249,6 +252,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: Sliders,
     roles: ['super_admin'],
+  },
+  {
+    id: 'website_studio',
+    label: 'Public Site & Schools Studio',
+    section: 'School Operations',
+    icon: Globe,
+    roles: ['super_admin', 'school_admin', 'principal'],
   },
   {
     id: 'flagship_products',
@@ -975,12 +985,16 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
     if (isSuperAdmin) {
       return (
         item.id === 'feature_allotment' ||
+        item.id === 'website_studio' ||
         item.id === 'user_management' ||
         item.id === 'flagship_products' ||
         item.id === 'study_iq_admin' ||
         item.id === 'counselling_hub_admin' ||
         item.id === 'payment_config'
       );
+    }
+    if (item.id === 'website_studio') {
+      return ['school_admin', 'principal'].includes(data.user.role);
     }
     if (item.id === 'academics') {
       return (
@@ -1006,6 +1020,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
       label = 'My Students (360°)';
     } else if (item.id === 'academics' && data.user.role === 'parent') {
       label = 'Study Games & Class Hub';
+    } else if (item.id === 'website_studio' && !isSuperAdmin) {
+      label = 'My School Website Studio';
     } else if (item.id === 'academics') {
       label = 'Class Learning Hub';
     } else if (item.id === 'transport' && (data.user.role === 'parent' || data.user.role === 'student')) {
@@ -1064,7 +1080,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
   const gateLiveCount = onCampusVisitorsCount + pendingGatePassesCount;
 
   const currentTabLabel = isSuperAdmin
-    ? activeTab === 'flagship_products'
+    ? activeTab === 'website_studio'
+      ? 'Public Site & Schools Studio'
+      : activeTab === 'flagship_products'
       ? 'Products, SSB & Pricing CMS'
       : activeTab === 'study_iq_admin'
         ? 'StudyIQ AI Planner'
@@ -1243,6 +1261,7 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
     if (isSuperAdmin) {
       const allowedSuperTabs: WorkspaceTab[] = [
         'feature_allotment',
+        'website_studio',
         'user_management',
         'flagship_products',
         'study_iq_admin',
@@ -1253,10 +1272,12 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
       return;
     }
     const tabEnabled =
-      tab === 'academics'
-        ? isWorkspaceTabEnabledForSchool(data.activeSchool, 'academics') ||
-          isWorkspaceTabEnabledForSchool(data.activeSchool, 'interactive_learning')
-        : isWorkspaceTabEnabledForSchool(data.activeSchool, tab);
+      tab === 'website_studio'
+        ? ['school_admin', 'principal'].includes(data.user.role)
+        : tab === 'academics'
+          ? isWorkspaceTabEnabledForSchool(data.activeSchool, 'academics') ||
+            isWorkspaceTabEnabledForSchool(data.activeSchool, 'interactive_learning')
+          : isWorkspaceTabEnabledForSchool(data.activeSchool, tab);
     if (!tabEnabled) {
       pushToast(
         'This module is not included in your school’s allotted plan. Contact Super Admin for customization.',
@@ -2204,7 +2225,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
             <Suspense fallback={<WorkspaceModuleSkeleton label={currentTabLabel} />}>
               <AnimatedPageTransition routeKey={`${data.activeSchool.id}-${activeTab}`}>
               {isSuperAdmin ? (
-                activeTab === 'flagship_products' ? (
+                activeTab === 'website_studio' ? (
+                  <WebsiteBuilderModule data={data} token={token} />
+                ) : activeTab === 'flagship_products' ? (
                   <SuperAdminProductsConsole token={token} />
                 ) : activeTab === 'study_iq_admin' ? (
                   <StudyIqAdminModule token={token} onRefresh={onRefresh} />
@@ -2450,6 +2473,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'user_management' && (
                 <UserManagementModule data={data} token={token} />
+              )}
+              {activeTab === 'website_studio' && (
+                <WebsiteBuilderModule data={data} token={token} />
               )}
               {activeTab === 'payment_config' && (
                 <PaymentConfigModule

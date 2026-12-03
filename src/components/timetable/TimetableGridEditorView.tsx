@@ -6,18 +6,23 @@ import {
   Building2,
   CheckCircle2,
   ChevronRight,
+  Download,
   GraduationCap,
   GripVertical,
   Lock,
   MinusCircle,
   MousePointer2,
+  Pencil,
   Pin,
   Plus,
+  Printer,
   Redo2,
   Search,
+  ShieldCheck,
   Sparkles,
   Undo2,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import type { TimetableSlot } from '../../types';
@@ -114,6 +119,116 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
   const [newLessonTeacher, setNewLessonTeacher] = useState(
     staffMembers[0]?.name || 'Radha',
   );
+  const [editingSlot, setEditingSlot] = useState<TimetableSlot | null>(null);
+  const [editSubject, setEditSubject] = useState('');
+  const [editTeacher, setEditTeacher] = useState('');
+  const [editRoom, setEditRoom] = useState('');
+  const [showAnalysisPanel, setShowAnalysisPanel] = useState(false);
+
+  const allAvailableRooms = useMemo(
+    () =>
+      Array.from(
+        new Set(slots.map((s) => s.room || `Room ${s.classSection}`).filter(Boolean)),
+      ).sort(),
+    [slots],
+  );
+
+  const timetableAnalysis = useMemo(() => {
+    const teacherSeen = new Map<string, TimetableSlot>();
+    const classSeen = new Map<string, TimetableSlot>();
+    const roomSeen = new Map<string, TimetableSlot>();
+    const issues: Array<{ level: 'error' | 'warn'; text: string }> = [];
+    for (const s of slots) {
+      const tk = `${s.day}|${s.period}|${s.teacherName.trim().toLowerCase()}`;
+      if (teacherSeen.has(tk)) {
+        const prev = teacherSeen.get(tk)!;
+        issues.push({
+          level: 'error',
+          text: `Teacher clash: ${s.teacherName} on ${s.day} P${s.period} (${prev.classSection} & ${s.classSection})`,
+        });
+      } else {
+        teacherSeen.set(tk, s);
+      }
+      const ck = `${s.day}|${s.period}|${s.classSection}`;
+      if (classSeen.has(ck)) {
+        issues.push({
+          level: 'error',
+          text: `Class clash: ${s.classSection} has multiple lessons on ${s.day} P${s.period}`,
+        });
+      } else {
+        classSeen.set(ck, s);
+      }
+      if (!s.room) {
+        issues.push({
+          level: 'warn',
+          text: `Missing room: ${s.classSection} · ${s.subject} (${s.day} P${s.period})`,
+        });
+      } else {
+        const rk = `${s.day}|${s.period}|${s.room}`;
+        if (roomSeen.has(rk)) {
+          const prev = roomSeen.get(rk)!;
+          issues.push({
+            level: 'warn',
+            text: `Room overlap: ${s.room} on ${s.day} P${s.period} (${prev.classSection} & ${s.classSection})`,
+          });
+        } else {
+          roomSeen.set(rk, s);
+        }
+      }
+    }
+    return issues;
+  }, [slots]);
+
+  function openQuickEditSlot(slot: TimetableSlot) {
+    setEditingSlot(slot);
+    setEditSubject(slot.subject);
+    setEditTeacher(slot.teacherName);
+    setEditRoom(slot.room || `Room ${slot.classSection}`);
+  }
+
+  function handleSaveQuickEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSlot || !editSubject.trim() || !editTeacher.trim()) return;
+    const nextSlots = slots.map((s) =>
+      s.id === editingSlot.id
+        ? {
+            ...s,
+            subject: editSubject.trim(),
+            teacherName: editTeacher.trim(),
+            room: editRoom.trim() || `Room ${s.classSection}`,
+          }
+        : s,
+    );
+    commitWithHistory(nextSlots, unscheduledLessons);
+    setStatusNotice(
+      `Updated ${editingSlot.classSection} (${editingSlot.day} P${editingSlot.period}): ${editSubject.trim()} · ${editTeacher.trim()} · ${editRoom.trim()}.`,
+    );
+    setEditingSlot(null);
+  }
+
+  function handleExportCsv() {
+    const header = ['Day', 'Period', 'Time', 'Class', 'Subject', 'Teacher', 'Room'];
+    const rows = slots.map((s) => [
+      s.day,
+      `P${s.period}`,
+      s.timeRange || '',
+      s.classSection,
+      s.subject,
+      s.teacherName,
+      s.room || `Room ${s.classSection}`,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${planName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-timetable.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatusNotice(`Exported ${slots.length} timetable periods to CSV.`);
+  }
 
   function commitWithHistory(
     nextSlots: TimetableSlot[],
@@ -588,6 +703,43 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
 
           <button
             type="button"
+            data-testid="analyse-timetable-btn"
+            onClick={() => setShowAnalysisPanel((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+              showAnalysisPanel
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                : timetableAnalysis.length > 0
+                  ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+            }`}
+            title="Scan timetable for teacher, class, and room clashes"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Analyse ({timetableAnalysis.length})
+          </button>
+
+          <button
+            type="button"
+            data-testid="export-timetable-csv-btn"
+            onClick={handleExportCsv}
+            title="Export timetable as CSV"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title="Print timetable"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             data-testid="auto-generate-timetable-btn"
             onClick={handleAutoGenerate}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
@@ -607,6 +759,44 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{clashWarning}</span>
+        </div>
+      )}
+
+      {showAnalysisPanel && (
+        <div
+          data-testid="timetable-analysis-panel"
+          className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-[#142B46]" />
+              Timetable Clash &amp; Room Analysis ({slots.length} scheduled periods)
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowAnalysisPanel(false)}
+              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {timetableAnalysis.length === 0 ? (
+            <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              Zero clashes found — every scheduled period has a valid teacher, class, and room.
+            </p>
+          ) : (
+            <ul className="space-y-1 max-h-44 overflow-y-auto text-xs">
+              {timetableAnalysis.slice(0, 30).map((issue, idx) => (
+                <li
+                  key={idx}
+                  className={issue.level === 'error' ? 'font-semibold text-rose-700' : 'text-amber-800'}
+                >
+                  • {issue.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -1025,7 +1215,12 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                                   setHoverDropKey(null);
                                 }}
                                 onClick={() => handleSlotClick(slot)}
-                                className={`w-full h-full rounded-md px-2 py-1.5 text-left transition-opacity hover:opacity-90 flex flex-col justify-between ${subjectColorClass(slot.subject)} ${
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  openQuickEditSlot(slot);
+                                }}
+                                title="Drag to move/swap · Double-click to edit subject, teacher or room"
+                                className={`w-full h-full rounded-md px-2 py-1 text-left transition-opacity hover:opacity-90 flex flex-col justify-between ${subjectColorClass(slot.subject)} ${
                                   !isLocked ? 'cursor-grab active:cursor-grabbing' : ''
                                 } ${isSourceCell ? 'opacity-50 ring-2 ring-indigo-300' : ''}`}
                               >
@@ -1034,16 +1229,35 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
                                     {slot.subject}
                                   </span>
                                   <span className="flex items-center gap-0.5 shrink-0">
+                                    <span
+                                      role="button"
+                                      tabIndex={-1}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openQuickEditSlot(slot);
+                                      }}
+                                      title="Edit period details"
+                                      className="rounded p-0.5 hover:bg-black/20"
+                                    >
+                                      <Pencil className="h-2.5 w-2.5" />
+                                    </span>
                                     {!isLocked && <GripVertical className="h-2.5 w-2.5 opacity-75" />}
                                     {isPinned && <Pin className="h-2.5 w-2.5" />}
                                     {isLocked && <Lock className="h-2.5 w-2.5" />}
                                   </span>
                                 </div>
-                                <span className="text-[10px] opacity-90 truncate">
-                                  {perspective === 'teacher'
-                                    ? `Class ${slot.classSection}`
-                                    : slot.teacherName}
-                                </span>
+                                <div className="space-y-0.5">
+                                  <span className="block text-[10px] opacity-90 truncate">
+                                    {perspective === 'teacher'
+                                      ? `Class ${slot.classSection}`
+                                      : slot.teacherName}
+                                  </span>
+                                  {perspective !== 'room' && slot.room && (
+                                    <span className="block text-[9px] opacity-80 truncate">
+                                      📍 {slot.room}
+                                    </span>
+                                  )}
+                                </div>
                               </button>
                             ) : (
                               <button
@@ -1221,6 +1435,155 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* INLINE QUICK-EDIT PERIOD MODAL (Edit Subject, Teacher, Room, Lock/Pin/Unschedule Anytime) */}
+      {editingSlot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          data-testid="quick-edit-period-modal"
+        >
+          <form
+            onSubmit={handleSaveQuickEdit}
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Edit Period · Class {editingSlot.classSection}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {editingSlot.day} · Period {editingSlot.period} ({editingSlot.timeRange})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSlot(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block font-bold text-slate-700">
+                Subject
+                <input
+                  type="text"
+                  required
+                  value={editSubject}
+                  onChange={(e) => setEditSubject(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                />
+              </label>
+
+              <label className="block font-bold text-slate-700">
+                Assigned Teacher
+                <input
+                  type="text"
+                  required
+                  list="tt-staff-datalist"
+                  value={editTeacher}
+                  onChange={(e) => setEditTeacher(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                />
+                <datalist id="tt-staff-datalist">
+                  {staffMembers.map((m) => (
+                    <option key={m.id} value={m.name} />
+                  ))}
+                </datalist>
+              </label>
+
+              <label className="block font-bold text-slate-700">
+                Assigned Room / Lab
+                <input
+                  type="text"
+                  list="tt-rooms-datalist"
+                  value={editRoom}
+                  onChange={(e) => setEditRoom(e.target.value)}
+                  placeholder="e.g., Room F-105 (10-A), Physics Lab (S-210)"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                />
+                <datalist id="tt-rooms-datalist">
+                  {allAvailableRooms.map((rm) => (
+                    <option key={rm} value={rm} />
+                  ))}
+                </datalist>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onToggleLock(editingSlot.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold ${
+                    lockedSlotIds.includes(editingSlot.id)
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <Lock className="h-3 w-3" />
+                  {lockedSlotIds.includes(editingSlot.id) ? 'Locked' : 'Lock Period'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(editingSlot.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold ${
+                    pinnedSlotIds.includes(editingSlot.id)
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <Pin className="h-3 w-3" />
+                  {pinnedSlotIds.includes(editingSlot.id) ? 'Pinned' : 'Pin Period'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextSlots = slots.filter((s) => s.id !== editingSlot.id);
+                    const nextUnsched: UnscheduledLessonItem[] = [
+                      ...unscheduledLessons,
+                      {
+                        id: `unsched-${Date.now().toString(36)}`,
+                        classSection: editingSlot.classSection,
+                        subject: editingSlot.subject,
+                        teacherName: editingSlot.teacherName,
+                        room: editingSlot.room || `Room ${editingSlot.classSection}`,
+                        periodsRemaining: 1,
+                        reason: 'Moved to Unscheduled from Quick-Edit',
+                      },
+                    ];
+                    commitWithHistory(nextSlots, nextUnsched);
+                    setStatusNotice(
+                      `Moved ${editingSlot.classSection} · ${editingSlot.subject} to Unscheduled tray.`,
+                    );
+                    setEditingSlot(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  <MinusCircle className="h-3 w-3" />
+                  Unschedule
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingSlot(null)}
+                className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                data-testid="save-quick-edit-period-btn"
+                className="rounded-lg bg-[#142B46] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
+              >
+                Save Period Changes
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

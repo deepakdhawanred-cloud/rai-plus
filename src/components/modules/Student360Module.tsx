@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowRightLeft,
   BellRing,
   BookOpenCheck,
   Brain,
@@ -53,6 +54,7 @@ import { StudentBriefNotebookReport } from '../StudentBriefNotebookReport';
 import { NotebookIncompleteAlertsPanel } from '../NotebookIncompleteAlertsPanel';
 import { StudentGrowthReportsPanel } from '../StudentGrowthReportsPanel';
 import { LearnersScoreGrowthPanel } from '../LearnersScoreGrowthPanel';
+import { StudentTransferModal } from '../StudentTransferModal';
 import { StudentTop3EffortCard } from '../StudentTop3EffortCard';
 import { DevelopmentReviewQueuePanel } from '../DevelopmentReviewQueuePanel';
 import { VisDmitProfilePanel, VisReportVisualizerModal } from '../VisReportVisualizerModal';
@@ -147,6 +149,7 @@ export const Student360Module: React.FC<Student360ModuleProps> = ({
   const [notifResending, setNotifResending] = useState(false);
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
   const [showPaymentTimeline, setShowPaymentTimeline] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [feeAlertAckId, setFeeAlertAckId] = useState<string | null>(null);
 
   const isStaff = !['parent', 'student'].includes(data.user.role);
@@ -767,6 +770,21 @@ export const Student360Module: React.FC<Student360ModuleProps> = ({
               <p className="font-mono text-xs text-slate-500 mt-1 tabular-nums">
                 UDISE+: {activeStudent.udiseStudentId} · Haryana MIS: {activeStudent.haryanaMisId}
               </p>
+              {activeStudent.transferHistory && activeStudent.transferHistory.length > 0 && (
+                <p className="text-[11px] font-semibold text-indigo-800 mt-1">
+                  Latest Transfer: {activeStudent.transferHistory[0].fromClassSection} →{' '}
+                  {activeStudent.transferHistory[0].toClassSection} (
+                  {activeStudent.transferHistory[0].transferType.replace(/_/g, ' ')})
+                </p>
+              )}
+              <StudentTransferModal
+                isOpen={transferModalOpen}
+                onClose={() => setTransferModalOpen(false)}
+                student={activeStudent}
+                existingClasses={directoryClassOptions}
+                token={token}
+                onTransferred={onRefresh}
+              />
             </div>
 
             <div className="flex flex-col sm:items-end gap-2">
@@ -796,6 +814,17 @@ export const Student360Module: React.FC<Student360ModuleProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 print:hidden">
+                {canApprove && (
+                  <button
+                    type="button"
+                    data-testid="open-student-transfer-btn"
+                    onClick={() => setTransferModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-950 hover:bg-blue-100 whitespace-nowrap"
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    Shift / Promote / Bridge
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}

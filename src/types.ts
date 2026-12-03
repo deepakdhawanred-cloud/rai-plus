@@ -498,6 +498,21 @@ export interface StudentOnboardingRecord {
   notes?: string;
 }
 
+export type StudentTransferType = 'section_shift' | 'promote_next_class' | 'bridge_class';
+
+export interface StudentTransferRecord {
+  id: string;
+  transferType: StudentTransferType;
+  fromClassSection: string;
+  toClassSection: string;
+  previousRollNo?: string;
+  newRollNo?: string;
+  stream?: string;
+  reason?: string;
+  transferredBy: string;
+  transferredAt: string;
+}
+
 export interface StudentRecord {
   id: string;
   schoolId: string;
@@ -523,6 +538,7 @@ export interface StudentRecord {
   achievements: string[];
   confidentialCounsellorNote: string; // hidden from parents/students
   visReportFileId?: string;
+  transferHistory?: StudentTransferRecord[];
   familyAccountId?: string;
   onboarding?: StudentOnboardingRecord;
 }

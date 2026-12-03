@@ -40,6 +40,7 @@ import {
   type UnscheduledLessonItem,
 } from '../../utils/smartTimetableMasterEngine';
 import { evaluatePeriodDrop } from '../../utils/timetableDragDropEngine';
+import { TeacherClassMatrixPanel } from './TeacherClassMatrixPanel';
 
 interface TimetableGridEditorViewProps {
   planName: string;
@@ -90,7 +91,7 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
   onBackToHub,
 }) => {
   const periodColumns = useMemo(() => getTimetablePeriodColumnsForSchool(schoolId), [schoolId]);
-  const [subView, setSubView] = useState<'grid' | 'generate' | 'workload'>('grid');
+  const [subView, setSubView] = useState<'grid' | 'matrix' | 'generate' | 'workload'>('grid');
   const [perspective, setPerspective] = useState<TimetableGridPerspective>('class');
   const [activeTool, setActiveTool] = useState<TimetableGridTool>('select');
   const [entitySearch, setEntitySearch] = useState('');
@@ -690,6 +691,20 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
 
           <button
             type="button"
+            data-testid="open-teacher-class-matrix-btn"
+            onClick={() => setSubView(subView === 'matrix' ? 'grid' : 'matrix')}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
+              subView === 'matrix'
+                ? 'border-[#142B46] bg-[#142B46] text-white'
+                : 'border-blue-200 bg-blue-50 text-blue-950 hover:bg-blue-100'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Teacher–Class Matrix
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSubView(subView === 'workload' ? 'grid' : 'workload')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
               subView === 'workload'
@@ -798,6 +813,23 @@ export const TimetableGridEditorView: React.FC<TimetableGridEditorViewProps> = (
             </ul>
           )}
         </div>
+      )}
+
+      {/* PRE-TIMETABLE TEACHER-CLASS PERIOD INPUT MATRIX WITH REALTIME WORKLOAD OPTIMIZER */}
+      {subView === 'matrix' && (
+        <TeacherClassMatrixPanel
+          schoolId={schoolId}
+          slots={slots}
+          staffMembers={staffMembers}
+          periodNumbers={periodColumns
+            .filter((c) => !c.isBreak && !c.isDiary && typeof c.periodNumber === 'number')
+            .map((c) => c.periodNumber!)}
+          onApplyGeneratedMatrix={({ nextSlots, nextUnscheduled, summary }) => {
+            commitWithHistory(nextSlots, nextUnscheduled);
+            setStatusNotice(summary);
+            setSubView('grid');
+          }}
+        />
       )}
 
       {/* SUBVIEW A: Ready to Generate Status (Reference Screenshot 065033) */}

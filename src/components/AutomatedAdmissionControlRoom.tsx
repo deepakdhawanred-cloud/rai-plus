@@ -61,6 +61,8 @@ export interface AdmissionTeamMember {
   weeklyCallsQuota: number;
 }
 
+export type ContingencyPlanKey = 'A' | 'B' | 'C' | 'D' | 'E';
+
 export interface ControlRoomConfig {
   school: string;
   session: string;
@@ -74,6 +76,8 @@ export interface ControlRoomConfig {
   targetsConfirmed?: boolean;
   targetsConfirmedAt?: string;
   targetsConfirmedBy?: string;
+  autoReplanEnabled?: boolean;
+  activeContingencyPlan?: ContingencyPlanKey;
   admissionTeam?: AdmissionTeamMember[];
   availableTeachers?: AvailableTeacherOption[];
   rates: {
@@ -665,28 +669,138 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       });
     }
 
-    // ==================== MULTI-CHANNEL AUTOMATED STRATEGY BLUEPRINT ====================
+    // ==================== ADAPTIVE AUTO-REPLANNING ENGINE (PLAN A -> PLAN B -> PLAN C -> PLAN D -> PLAN E) ====================
+    // Calculate how much of the season's weighted target should have been achieved by planning date
+    const totalSeasonWeight = SEASON.reduce((s, m) => s + (Number(cfg.weights[String(m)]) || 0), 0) || 1;
+    const remainingWeightSum = months.reduce((s, x) => s + x.w, 0);
+    const elapsedWeightFraction = Math.max(0, Math.min(1, 1 - remainingWeightSum / totalSeasonWeight));
+    const expectedByToday = Math.round(target * elapsedWeightFraction);
+    const shortfallToDate = Math.max(0, expectedByToday - admitted);
+    const planAttainmentPct =
+      expectedByToday > 0 ? Math.min(150, Math.round((admitted / expectedByToday) * 100)) : 100;
+    const baselineWeeklyPace = target / 32; // ~8-month admission season (~32 weeks)
+    const paceMultiplier = Number(
+      (reqAdmPerWeek / Math.max(1, baselineWeeklyPace)).toFixed(2),
+    );
+
+    const recommendedPlan: ContingencyPlanKey =
+      (daysLeft < 45 && remain > 40) || (expectedByToday >= 10 && planAttainmentPct < 35) || paceMultiplier > 2.2
+        ? 'E'
+        : (expectedByToday >= 10 && planAttainmentPct < 55) || paceMultiplier > 1.7
+          ? 'D'
+          : (expectedByToday >= 10 && planAttainmentPct < 75) || paceMultiplier > 1.35
+            ? 'C'
+            : (expectedByToday >= 10 && planAttainmentPct < 90) || paceMultiplier > 1.15
+              ? 'B'
+              : 'A';
+
+    const autoReplanOn = cfg.autoReplanEnabled !== false;
+    const activePlanKey: ContingencyPlanKey = autoReplanOn
+      ? recommendedPlan
+      : cfg.activeContingencyPlan || recommendedPlan;
+
+    const contingencyPlans: Array<{
+      key: ContingencyPlanKey;
+      name: string;
+      subtitle: string;
+      trigger: string;
+      shares: { referral: number; scholarship: number; field: number; open_house: number; digital: number };
+      recommendedFieldShare: number;
+      pivots: string[];
+    }> = [
+      {
+        key: 'A',
+        name: 'Plan A · Primary Balanced Plan',
+        subtitle: 'On-Track Steady Execution',
+        trigger: 'Attainment ≥ 90% & Pace ≤ 1.15×',
+        shares: { referral: 25, scholarship: 20, field: 30, open_house: 15, digital: 10 },
+        recommendedFieldShare: 40,
+        pivots: [
+          'Maintain balanced mix across Field Visits, Parent Referrals, Scholarships & Open Houses',
+          'Standard early-bird & sibling incentives with 24-hr CRM callback SLA',
+        ],
+      },
+      {
+        key: 'B',
+        name: 'Plan B · Warm Network & Referral Surge',
+        subtitle: 'Mild Slippage Recovery',
+        trigger: 'Attainment 75–89% or Pace 1.15×–1.35×',
+        shares: { referral: 35, scholarship: 12, field: 20, open_house: 25, digital: 8 },
+        recommendedFieldShare: 30,
+        pivots: [
+          'Shift focus to fastest-closing warm channels: Parent Referrals (35%) + Campus Open Houses (25%)',
+          'Increase referral tuition credit & launch 48-hr sprint calls on all open CRM enquiries',
+        ],
+      },
+      {
+        key: 'C',
+        name: 'Plan C · Scholarship & Feeder-School Bulk Capture',
+        subtitle: 'Moderate Gap Re-Planning',
+        trigger: 'Attainment 55–74% or Pace 1.35×–1.70×',
+        shares: { referral: 25, scholarship: 35, field: 12, open_house: 20, digital: 8 },
+        recommendedFieldShare: 25,
+        pivots: [
+          'Deploy bulk cohort acquisition via Rai Plus Scholarship Test Series (35% share) at feeder schools',
+          'Tie 15%–50% merit scholarship slabs to 7-day immediate registration + expand weekend Open Houses',
+        ],
+      },
+      {
+        key: 'D',
+        name: 'Plan D · Full-School Field Blitz & Fee Flexibility',
+        subtitle: 'High-Urgency Recovery',
+        trigger: 'Attainment 35–54% or Pace 1.70×–2.20×',
+        shares: { referral: 25, scholarship: 20, field: 35, open_house: 8, digital: 12 },
+        recommendedFieldShare: 48,
+        pivots: [
+          'Mobilize extended teacher teams for weekend village blitzes across all bus routes (35% field share)',
+          'Introduce zero-registration-fee window, flexible 4-instalment fee plan & transport route waivers',
+        ],
+      },
+      {
+        key: 'E',
+        name: 'Plan E · Emergency Goal-Recovery & Retention Shield',
+        subtitle: 'Critical Time / Target Pivot',
+        trigger: 'Attainment < 35%, Pace > 2.2× or < 45 Days Left',
+        shares: { referral: 30, scholarship: 25, field: 15, open_house: 15, digital: 15 },
+        recommendedFieldShare: 25,
+        pivots: [
+          'Shift to 100% Retention + Bad-Debt Recovery Shield to lock 6–8% net revenue even with tighter new intake',
+          'Principal/Director direct 1-on-1 calls to all warm leads + Late-Seat, Transfer & Class 11 Result-Day capture',
+          'Activate Summer Camp & Rolling Mid-Session Bridge Admissions to recover remaining seat gap',
+        ],
+      },
+    ];
+
+    const activePlan =
+      contingencyPlans.find((p) => p.key === activePlanKey) || contingencyPlans[0];
+    const S = activePlan.shares;
+
+    // ==================== MULTI-CHANNEL AUTOMATED STRATEGY BLUEPRINT (DRIVEN BY ACTIVE PLAN A–E) ====================
     const channels = [
       {
         key: 'referral',
         name: 'Parent Referral Programme',
-        sharePct: 25,
-        targetAdmissions: Math.round(remain * 0.25),
+        sharePct: S.referral,
+        targetAdmissions: Math.round((remain * S.referral) / 100),
         ownerRole: 'Parent Referral Coordinator',
         playbook: [
-          `Mobilize ${Math.max(15, Math.round(totalNow * 0.12))} happy parent ambassadors across top villages`,
-          'Offer ₹2,000–₹3,000 tuition credit / sibling-style referral waiver per confirmed admission',
+          `Mobilize ${Math.max(15, Math.round(totalNow * (activePlanKey === 'B' || activePlanKey === 'E' ? 0.2 : 0.12)))} happy parent ambassadors across top villages`,
+          activePlanKey === 'B' || activePlanKey === 'D' || activePlanKey === 'E'
+            ? 'Boosted Plan Credit: Offer ₹3,000–₹4,000 tuition credit + priority transport waiver per referral'
+            : 'Offer ₹2,000–₹3,000 tuition credit / sibling-style referral waiver per confirmed admission',
           'Send 1-click WhatsApp referral card right after PTM & new-parent orientation',
         ],
       },
       {
         key: 'scholarship',
         name: 'Scholarship Test Series & Feeder Schools',
-        sharePct: 20,
-        targetAdmissions: Math.round(remain * 0.2),
+        sharePct: S.scholarship,
+        targetAdmissions: Math.round((remain * S.scholarship) / 100),
         ownerRole: 'Scholarship & Feeder School Lead',
         playbook: [
-          'Run Round 1 (Jan) & Round 2 (Mar) Rai Plus Scholarship Tests targeting Class 5→6 & Class 10→11',
+          activePlanKey === 'C' || activePlanKey === 'E'
+            ? 'SURGE MODE: Add Extra Express Scholarship Rounds across all nearby Class 5/8/10 feeder schools'
+            : 'Run Round 1 (Jan) & Round 2 (Mar) Rai Plus Scholarship Tests targeting Class 5→6 & Class 10→11',
           'Offer 10%–50% merit scholarship slabs tied to immediate registration within 7 days of result',
           'Host career & stream counselling camps at nearby Class 8/10-ending feeder schools',
         ],
@@ -694,20 +808,22 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       {
         key: 'field',
         name: 'Door-to-Door Field & Route Home Visits',
-        sharePct: 30,
-        targetAdmissions: Math.round(remain * 0.3),
+        sharePct: S.field,
+        targetAdmissions: Math.round((remain * S.field) / 100),
         ownerRole: 'Route & Field Outreach Lead',
         playbook: [
           `Execute ${fmt(hvWeekNeed)} home visits/week across ${routes.length} active bus routes`,
           `Deploy ${activeTeamCount} teacher team member(s) with daily evening CRM entry`,
-          'Prioritize high-share routes & villages where buses already have spare seat capacity',
+          activePlanKey === 'D'
+            ? 'BLITZ MODE: Full-school weekend outreach in 20 km radius + on-spot registration forms'
+            : 'Prioritize high-share routes & villages where buses already have spare seat capacity',
         ],
       },
       {
         key: 'open_house',
         name: 'Campus Open House & Demo Classes',
-        sharePct: 15,
-        targetAdmissions: Math.round(remain * 0.15),
+        sharePct: S.open_house,
+        targetAdmissions: Math.round((remain * S.open_house) / 100),
         ownerRole: 'Campus Counsellor & Demo Lead',
         playbook: [
           `Host ${Math.max(1, Math.ceil(visWeek / Math.max(1, cfg.openHouse)))} Sunday Open House(s)/week (~${cfg.openHouse} families each)`,
@@ -718,14 +834,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       {
         key: 'digital',
         name: 'Digital, Local Print & Village Branding',
-        sharePct: 10,
+        sharePct: S.digital,
         targetAdmissions: Math.max(
           0,
           remain -
-            Math.round(remain * 0.25) -
-            Math.round(remain * 0.2) -
-            Math.round(remain * 0.3) -
-            Math.round(remain * 0.15),
+            Math.round((remain * S.referral) / 100) -
+            Math.round((remain * S.scholarship) / 100) -
+            Math.round((remain * S.field) / 100) -
+            Math.round((remain * S.open_house) / 100),
         ),
         ownerRole: 'Digital & WhatsApp Follow-up Lead',
         playbook: [
@@ -758,6 +874,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       daysLeft,
       weeksLeft,
       months,
+      expectedByToday,
+      shortfallToDate,
+      planAttainmentPct,
+      paceMultiplier,
+      recommendedPlan,
+      activePlanKey,
+      activePlan,
+      contingencyPlans,
       tot,
       newInq,
       cls,
@@ -1163,6 +1287,156 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             Extra buses: <strong>+{R.extraBusesNeeded}</strong> · Free periods:{' '}
             <strong>{cfg.liveStats?.totalFreeTeachingPeriods ?? 0}/wk</strong>
           </div>
+        </div>
+      </section>
+
+      {/* ==================== 3.5 ADAPTIVE AUTO-REPLANNING ENGINE (PLAN A → B → C → D → E) ==================== */}
+      <section className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#D6B66D]">
+                <Sparkles className="h-3 w-3" />
+                Live Adaptive Re-Planning Engine
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                  R.activePlanKey === 'A'
+                    ? 'bg-[#ECFDF5] text-[#1E5C3E] border border-[#2F7A57]/30'
+                    : R.activePlanKey === 'B' || R.activePlanKey === 'C'
+                      ? 'bg-amber-50 text-amber-900 border border-amber-300'
+                      : 'bg-rose-50 text-rose-800 border border-rose-300'
+                }`}
+              >
+                Active: Plan {R.activePlanKey} ({R.activePlan.subtitle})
+              </span>
+              {R.recommendedPlan !== 'A' && (
+                <span className="text-[11px] font-bold text-[#8A6820]">
+                  Auto-Recommended: Plan {R.recommendedPlan}
+                </span>
+              )}
+            </div>
+            <h3 className="font-display text-xl font-bold text-[#142B46] mt-1">
+              Dynamic Contingency Matrix (Plan A → Plan B → Plan C → Plan D → Plan E)
+            </h3>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Live Pace Check: <strong>{fmt(R.admitted)}</strong> admitted vs{' '}
+              <strong>{fmt(R.expectedByToday)}</strong> expected by today (
+              <strong className={R.planAttainmentPct >= 90 ? 'text-[#2F7A57]' : 'text-rose-700'}>
+                {R.planAttainmentPct}% attainment
+              </strong>
+              , pace multiplier <strong className="font-mono tabular-nums">{R.paceMultiplier}×</strong>).
+              {R.shortfallToDate > 0
+                ? ` Behind schedule by ${fmt(R.shortfallToDate)} admission(s) — strategy automatically re-plans into alternative channels below.`
+                : ' Currently on or ahead of schedule.'}
+            </p>
+          </div>
+
+          <label className="inline-flex items-center gap-2 rounded-xl border border-[#E6DAC3] bg-[#FAF5EC] px-3 py-2 text-xs font-bold text-[#142B46] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cfg.autoReplanEnabled !== false}
+              onChange={(e) => {
+                setCfg({
+                  ...cfg,
+                  autoReplanEnabled: e.target.checked,
+                  activeContingencyPlan: e.target.checked ? R.recommendedPlan : R.activePlanKey,
+                });
+                setDirty(true);
+              }}
+            />
+            Auto-Shift Plans on Live Slippage
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
+          {R.contingencyPlans.map((plan) => {
+            const isActive = R.activePlanKey === plan.key;
+            const isRecommended = R.recommendedPlan === plan.key;
+            return (
+              <div
+                key={plan.key}
+                className={`rounded-xl border p-3 flex flex-col justify-between space-y-2 transition ${
+                  isActive
+                    ? 'border-[#142B46] bg-[#142B46] text-white shadow-sm'
+                    : 'border-[#E6DAC3] bg-[#FAF8F4] text-[#142B46] hover:bg-white'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`font-display text-xs font-extrabold ${
+                        isActive ? 'text-[#D6B66D]' : 'text-[#142B46]'
+                      }`}
+                    >
+                      PLAN {plan.key}
+                    </span>
+                    {isRecommended && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                          isActive
+                            ? 'bg-[#D6B66D] text-[#0D1E33]'
+                            : 'bg-[#142B46] text-[#D6B66D]'
+                        }`}
+                      >
+                        Auto-Pick
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-bold leading-snug">{plan.subtitle}</div>
+                  <div
+                    className={`text-[10px] ${
+                      isActive ? 'text-[#E6DAC3]/80' : 'text-slate-500'
+                    }`}
+                  >
+                    Trigger: {plan.trigger}
+                  </div>
+                  <div
+                    className={`text-[10px] font-mono tabular-nums pt-1 border-t ${
+                      isActive ? 'border-white/15 text-[#D6B66D]' : 'border-[#E6DAC3] text-[#8A6820]'
+                    }`}
+                  >
+                    Ref {plan.shares.referral}% · Sch {plan.shares.scholarship}% · Field{' '}
+                    {plan.shares.field}% · OH {plan.shares.open_house}% · Dig {plan.shares.digital}%
+                  </div>
+                  <ul
+                    className={`list-disc pl-3.5 space-y-0.5 text-[10px] pt-1 ${
+                      isActive ? 'text-white/90' : 'text-slate-600'
+                    }`}
+                  >
+                    {plan.pivots.map((pv, idx) => (
+                      <li key={idx}>{pv}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextCfg: ControlRoomConfig = {
+                      ...cfg,
+                      autoReplanEnabled: false,
+                      activeContingencyPlan: plan.key,
+                      rates: { ...cfg.rates, fieldShare: plan.recommendedFieldShare },
+                    };
+                    setCfg(nextCfg);
+                    setDirty(true);
+                    pushToast(
+                      `Activated ${plan.name} — Multi-channel targets & field share (${plan.recommendedFieldShare}%) re-balanced.`,
+                      'info',
+                    );
+                  }}
+                  className={`w-full rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-[#D6B66D] text-[#0D1E33] hover:bg-[#C29E4F]'
+                      : 'bg-[#142B46] text-white hover:bg-[#1E3A5F]'
+                  }`}
+                >
+                  {isActive ? `Plan ${plan.key} Active` : `Switch to Plan ${plan.key}`}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </section>
 

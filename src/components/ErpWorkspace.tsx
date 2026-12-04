@@ -191,6 +191,11 @@ const AiSchoolIntelligenceModule = lazy(() =>
     default: m.AiSchoolIntelligenceModule,
   })),
 );
+const IdCardGeneratorModule = lazy(() =>
+  import('./modules/IdCardGeneratorModule').then((m) => ({
+    default: m.IdCardGeneratorModule,
+  })),
+);
 const BoardPreboardPlannerModule = lazy(() =>
   import('./modules/BoardPreboardPlannerModule').then((m) => ({
     default: m.BoardPreboardPlannerModule,
@@ -490,6 +495,13 @@ const NAV_ITEMS: Array<{
     section: 'Assessments & Growth',
     icon: Target,
     roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'teacher', 'student', 'parent'],
+  },
+  {
+    id: 'id_cards',
+    label: 'Smart ID Cards',
+    section: 'School Operations',
+    icon: UserCheck,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'accountant', 'teacher'],
   },
   {
     id: 'seating_plan',
@@ -1055,7 +1067,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         item.id === 'ai_school_intelligence' ||
         item.id === 'staff_management_os' ||
         item.id === 'ai_admission_strategist' ||
-        item.id === 'scholarship_series'
+        item.id === 'scholarship_series' ||
+        item.id === 'id_cards'
       );
     }
     if (item.id === 'website_studio') {
@@ -2399,6 +2412,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   token={token}
                   onNavigateTab={commitTabChange}
                 />
+              )}
+              {activeTab === 'id_cards' && (
+                <IdCardGeneratorModule data={data} token={token} />
               )}
               {activeTab === 'seating_plan' && (
                 <ClassSeatingPlanModule data={data} token={token} />

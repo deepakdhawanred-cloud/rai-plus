@@ -23,6 +23,7 @@ import type {
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
 import { detectPartialContactMatches } from '../../utils/familyAccountEngine';
+import { FamilyMasterDashboardPanel } from '../FamilyMasterDashboardPanel';
 
 interface FamilyManagementModuleProps {
   data: WorkspaceData;
@@ -30,7 +31,7 @@ interface FamilyManagementModuleProps {
   onRefresh: () => Promise<void>;
 }
 
-type FamilyTabKey = 'partial' | 'alerts' | 'merged' | 'dismissed';
+type FamilyTabKey = 'master' | 'partial' | 'alerts' | 'merged' | 'dismissed';
 
 const INR = new Intl.NumberFormat('en-IN');
 
@@ -61,7 +62,7 @@ export const FamilyManagementModule: React.FC<FamilyManagementModuleProps> = ({
   token,
   onRefresh,
 }) => {
-  const [activeTab, setActiveTab] = useState<FamilyTabKey>('partial');
+  const [activeTab, setActiveTab] = useState<FamilyTabKey>('master');
   const [searchQuery, setSearchQuery] = useState('');
   const [confidenceFilter, setConfidenceFilter] = useState<'ALL' | 'HIGH'>('ALL');
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -755,6 +756,7 @@ export const FamilyManagementModule: React.FC<FamilyManagementModuleProps> = ({
         <div className="border-b border-slate-200 px-6 flex items-center gap-7 overflow-x-auto">
           {(
             [
+              { key: 'master', label: 'Family Master Dashboard', count: data.students?.length || 0 },
               { key: 'partial', label: 'Partial Contact Matches', count: partialCandidates.length },
               { key: 'alerts', label: 'Auto-Detected Alerts', count: alertFamilies.length },
               { key: 'merged', label: 'Merged Families', count: mergedFamilies.length },
@@ -784,7 +786,23 @@ export const FamilyManagementModule: React.FC<FamilyManagementModuleProps> = ({
           })}
         </div>
 
+        {activeTab === 'master' && (
+          <div className="p-6">
+            <FamilyMasterDashboardPanel
+              students={data.students || []}
+              feeAccounts={data.feeAccounts || []}
+              familyAccounts={data.familyAccounts || []}
+              token={token}
+              canEditStudents={['super_admin', 'school_admin', 'principal', 'coordinator'].includes(
+                data.user.role,
+              )}
+              onRefresh={onRefresh}
+            />
+          </div>
+        )}
+
         {/* Filter & Search Toolbar */}
+        {activeTab !== 'master' && (
         <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -834,6 +852,7 @@ export const FamilyManagementModule: React.FC<FamilyManagementModuleProps> = ({
             </span>
           </div>
         </div>
+        )}
 
         {/* TAB 1: PARTIAL CONTACT MATCHES */}
         {activeTab === 'partial' && (

@@ -91,6 +91,8 @@ import { registerFeeCommitmentRoutes } from './server/feeCommitmentRoutes.ts';
 import { registerStaffManagementOsRoutes } from './server/staffManagementOsRoutes.ts';
 import { registerAdmissionStrategistRoutes } from './server/admissionStrategistRoutes.ts';
 import { registerScholarshipRoutes } from './server/scholarshipRoutes.ts';
+import { registerIdCardRoutes } from './server/idCardRoutes.ts';
+import { registerTimetableAvailabilityAndFamilyEditRoutes } from './server/timetableAvailabilityRoutes.ts';
 import { registerSeatingAndPreboardRoutes } from './server/seatingAndPreboardRoutes.ts';
 import { registerStudyIqRoutes } from './server/studyIqRoutes.ts';
 import { registerCounsellingAndHubRoutes } from './server/counsellingAndHubRoutes.ts';
@@ -8765,6 +8767,8 @@ async function startServer() {
   registerStaffManagementOsRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerAdmissionStrategistRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerScholarshipRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerIdCardRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerTimetableAvailabilityAndFamilyEditRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerSeatingAndPreboardRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerStudyIqRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCounsellingAndHubRoutes(app, {

@@ -265,6 +265,11 @@ export interface DatabaseState {
   scholarshipAttempts?: import('../src/types/schoolOs').ScholarshipAttempt[];
   aiRecommendationDecisions?: import('../src/types/schoolOs').AiRecommendationDecision[];
   studentContinuations?: import('../src/types/schoolOs').StudentContinuationRecord[];
+  // Smart ID Cards & Teacher Availability Matrix
+  idCardTemplates?: import('../src/types/idCardAndFamily').IdCardTemplateConfig[];
+  idCardRecords?: import('../src/types/idCardAndFamily').IdCardRecord[];
+  teacherAvailabilityOverrides?: import('../src/types/idCardAndFamily').TeacherAvailabilityOverride[];
+  teacherAvailabilityConfigs?: import('../src/types/idCardAndFamily').TeacherAvailabilityConfig[];
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

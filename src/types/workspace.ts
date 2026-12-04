@@ -245,6 +245,7 @@ export type WorkspaceTab =
   | 'ai_admission_strategist'
   | 'scholarship_series'
   | 'ai_school_intelligence'
+  | 'id_cards'
   | 'seating_plan'
   | 'board_preboard_plan'
   | 'admissions'

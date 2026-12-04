@@ -52,6 +52,7 @@ import {
 import { TimetableHubView } from '../timetable/TimetableHubView';
 import { TimetableGridEditorView } from '../timetable/TimetableGridEditorView';
 import { TimetableStaffDirectoryView } from '../timetable/TimetableStaffDirectoryView';
+import { TeacherAvailabilityMatrixPanel } from '../timetable/TeacherAvailabilityMatrixPanel';
 
 interface SmartTimetableLeaveModuleProps {
   data: WorkspaceData;
@@ -62,6 +63,7 @@ interface SmartTimetableLeaveModuleProps {
 type SmartSubTab =
   | 'hub'
   | 'grid_editor'
+  | 'availability_matrix'
   | 'staff_dir'
   | 'overview'
   | 'calendar'
@@ -623,6 +625,16 @@ export const SmartTimetableLeaveModule: React.FC<SmartTimetableLeaveModuleProps>
               </button>
               <button
                 type="button"
+                data-testid="timetable-tab-availability-matrix"
+                onClick={() => setSubTab('availability_matrix')}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  subTab === 'availability_matrix' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Availability Matrix
+              </button>
+              <button
+                type="button"
                 onClick={() => setSubTab('staff_dir')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   subTab === 'staff_dir' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -756,6 +768,18 @@ export const SmartTimetableLeaveModule: React.FC<SmartTimetableLeaveModuleProps>
       )}
 
       {/* STAFF DIRECTORY, STAFF TYPES & EDIT STAFF SLIDE-OVER DRAWER */}
+      {subTab === 'availability_matrix' && isLeadership && (
+        <TeacherAvailabilityMatrixPanel
+          slots={data.timetable}
+          staffMembers={staffDirectory}
+          leaveRequests={leaveRequests}
+          periodNumbers={[1, 2, 3, 4, 5, 6, 7, 8]}
+          token={token}
+          canEdit={isLeadership}
+          onRefresh={onRefresh}
+        />
+      )}
+
       {subTab === 'staff_dir' && isLeadership && (
         <TimetableStaffDirectoryView
           staffMembers={staffDirectory}

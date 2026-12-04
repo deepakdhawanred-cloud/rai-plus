@@ -5,7 +5,7 @@ import {
   type AdmissionTargetPlan,
   type FinancialMonthKey,
   type RetentionInterventionTask,
-} from '../src/types/schoolOs';
+} from '../src/types/schoolOs.ts';
 import { getDb, saveDb } from './store.ts';
 
 interface AuthedRequest extends Request {

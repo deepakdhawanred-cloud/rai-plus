@@ -7,7 +7,7 @@ import {
   type StaffClassAllocationRecord,
   type StaffPromotionRecord,
   type StaffSalaryPaymentEntry,
-} from '../src/types/schoolOs';
+} from '../src/types/schoolOs.ts';
 import { hashPassword, sanitizeUserForClient } from './security.ts';
 import { getDb, saveDb } from './store.ts';
 

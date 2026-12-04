@@ -42,6 +42,7 @@ import {
 } from '../../utils/marksReportCardEngine';
 import { resolveTodayIsoDate } from '../../utils/visAcademicProgressEngine';
 import { StudentReportCardView } from '../StudentReportCardView';
+import { StudentGrowthPortfolio360View } from '../StudentGrowthPortfolio360View';
 import { pushToast } from '../ToastProvider';
 
 interface MarksReportCardModuleProps {
@@ -173,6 +174,7 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
   const [ledgerCategoryFilter, setLedgerCategoryFilter] = useState<'All' | ExamCategory>('All');
   const [ledgerClassFilter, setLedgerClassFilter] = useState<string>('All');
   const [ledgerSubjectFilter, setLedgerSubjectFilter] = useState<string>('All');
+  const [reportTemplate, setReportTemplate] = useState<'classic' | 'portfolio_360'>('classic');
   const [ledgerSearch, setLedgerSearch] = useState<string>('');
 
   // Inline Edit & Two-step Delete State
@@ -1925,10 +1927,44 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#3D6349] font-medium">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {/* Report Card Template Switcher (Classic + 360° Growth Portfolio) */}
+              <div
+                role="tablist"
+                aria-label="Report Card Template"
+                className="inline-flex items-center rounded-lg border border-[#E5D7C3] bg-[#FAF4EC] p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reportTemplate === 'classic'}
+                  onClick={() => setReportTemplate('classic')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    reportTemplate === 'classic'
+                      ? 'bg-[#142B46] text-white shadow-sm'
+                      : 'text-[#142B46]/80 hover:bg-white'
+                  }`}
+                >
+                  Classic Holistic Card
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reportTemplate === 'portfolio_360'}
+                  onClick={() => setReportTemplate('portfolio_360')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    reportTemplate === 'portfolio_360'
+                      ? 'bg-[#142B46] text-[#F5D68A] shadow-sm'
+                      : 'text-[#142B46]/80 hover:bg-white'
+                  }`}
+                >
+                  360° Growth Portfolio (2-Page)
+                </button>
+              </div>
+
+              <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-[#3D6349] font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Live Marks + All Skills Synced
+                Live Synced
               </span>
               <button
                 type="button"
@@ -1941,8 +1977,23 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
             </div>
           </div>
 
-          {reportCardModel && (
+          {reportCardModel && reportTemplate === 'classic' && (
             <StudentReportCardView school={data.activeSchool} reportCard={reportCardModel} />
+          )}
+
+          {reportCardModel && reportTemplate === 'portfolio_360' && (
+            <StudentGrowthPortfolio360View
+              school={data.activeSchool}
+              student={reportCardModel.student}
+              examMarks={data.examMarks}
+              readingReports={data.readingReports}
+              numeracyReports={data.numeracyReports}
+              monthlyAttendance={data.monthlyAttendance}
+              remedialAssignments={data.remedialAssignments}
+              homeVisitRecords={data.homeVisitRecords}
+              breakdown={data.studentBreakdowns?.[reportCardModel.student.id]}
+              readOnly={isFamily}
+            />
           )}
         </div>
       )}

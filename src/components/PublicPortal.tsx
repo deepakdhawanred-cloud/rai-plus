@@ -193,6 +193,22 @@ const SCHOOL_ECOSYSTEM_CARDS = [
     path: '/ai-solutions',
     external: false,
   },
+  {
+    id: 'admission-strategist',
+    icon: Compass,
+    badge: 'Flagship · Adaptive Growth Engine',
+    name: 'AI Admission Strategist, CRM & Auto Plan A–E',
+    summary:
+      'Live ERP-connected admission control room that automatically re-plans into Plan B, C, D, or E if live admissions slip.',
+    points: [
+      'Auto-shifts across Plan A → E (Referrals, Scholarships, Field Blitz & Retention Shield)',
+      'Customizable Teacher Admission Team with 1-click target allotment & feasibility doubts',
+      'Realistic 6–8% net annual revenue modeling (10% ceiling + bad-debt & retention protection)',
+    ],
+    cta: 'Explore Admission Strategist',
+    path: '/platform',
+    external: false,
+  },
 ];
 
 const DIRECT_B2C_PRODUCTS = [
@@ -343,6 +359,7 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
   const [roiTeachers, setRoiTeachers] = useState<number>(35);
   const [roiStudents, setRoiStudents] = useState<number>(600);
   const [roiEdition, setRoiEdition] = useState<'foundation' | 'growth' | 'intelligence' | 'infinity'>('intelligence');
+  const [activePublicPlan, setActivePublicPlan] = useState<'A' | 'B' | 'C' | 'D' | 'E'>('A');
 
   const ROI_EDITIONS: Array<{
     id: 'foundation' | 'growth' | 'intelligence' | 'infinity';
@@ -1212,6 +1229,193 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 3A — MAIN HIGHLIGHT: ADAPTIVE AI ADMISSION STRATEGIST (PLAN A → PLAN E) */}
+            <section
+              className="mx-auto max-w-7xl px-4 sm:px-6 pt-16 sm:pt-20"
+              data-testid="public-admission-strategist-highlight"
+            >
+              <div className="rounded-3xl border border-[#E6DAC3] bg-[#FAF8F4] overflow-hidden shadow-md">
+                <div className="bg-gradient-to-r from-[#0D1E33] via-[#142B46] to-[#1E3A5F] px-6 sm:px-10 py-8 sm:py-10 text-white">
+                  <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                    <div className="max-w-3xl space-y-2.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B66D]/40 bg-[#D6B66D]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#D6B66D]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Main Platform Highlight · Zero-Guesswork School Growth
+                      </span>
+                      <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                        AI Admission Strategist with Live Auto-Replanning (Plan A → Plan E).
+                      </h2>
+                      <p className="text-sm sm:text-base text-[#E6DAC3]/90 leading-relaxed">
+                        Connected live to your Student Roster, Admission CRM, Bus Routes, and Fee Ledger. When live admissions fall behind pace, Rai Plus automatically raises feasibility doubts and shifts your school into Plan B, C, D, or E — reallocating parent referrals, scholarships, teacher field teams, and retention shields to hit your goal.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleBookDemoClick('admission_strategist_highlight')}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#D6B66D] px-5 py-3 text-sm font-extrabold text-[#0D1E33] hover:bg-[#C29E4F] shadow-sm transition cursor-pointer"
+                      >
+                        Book Strategist Demo
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Interactive Plan A -> E Showcase */}
+                <div className="p-6 sm:p-8 space-y-6">
+                  {(() => {
+                    const PUBLIC_PLANS: Array<{
+                      key: 'A' | 'B' | 'C' | 'D' | 'E';
+                      title: string;
+                      trigger: string;
+                      mix: string;
+                      summary: string;
+                      actions: string[];
+                    }> = [
+                      {
+                        key: 'A',
+                        title: 'Plan A · Primary Balanced Execution',
+                        trigger: 'On-Track (≥ 90% Attainment)',
+                        mix: 'Field 30% · Referrals 25% · Scholarships 20% · Open House 15% · Digital 10%',
+                        summary: 'Steady month-by-month weighted execution across all channels with teacher team quotas and early-bird reminders.',
+                        actions: [
+                          'Auto-allots class & route targets across your customizable Teacher Admission Team',
+                          'Tracks realistic 6–8% annual net revenue gain after retention & bad-debt leakage',
+                        ],
+                      },
+                      {
+                        key: 'B',
+                        title: 'Plan B · Warm Network & Referral Surge',
+                        trigger: 'Mild Slippage (75–89% Attainment)',
+                        mix: 'Referrals 35% · Open House 25% · Field 20% · Scholarships 12% · Digital 8%',
+                        summary: 'Automatically pivots toward fastest-closing warm parent networks and weekend campus visits.',
+                        actions: [
+                          'Boosts Parent Referral credit slabs & mobilizes village parent ambassadors',
+                          'Triggers 48-hour callback sprints on every open CRM enquiry',
+                        ],
+                      },
+                      {
+                        key: 'C',
+                        title: 'Plan C · Scholarship & Feeder-School Bulk Capture',
+                        trigger: 'Moderate Gap (55–74% Attainment)',
+                        mix: 'Scholarships 35% · Referrals 25% · Open House 20% · Field 12% · Digital 8%',
+                        summary: 'Shifts to high-volume cohort acquisition via Rai Plus Scholarship Test Series at nearby feeder schools.',
+                        actions: [
+                          'Deploys express scholarship rounds for Class 5→6 & Class 10→11 cohorts',
+                          'Ties 15%–50% merit slabs to 7-day immediate registration closing',
+                        ],
+                      },
+                      {
+                        key: 'D',
+                        title: 'Plan D · Full-School Field Blitz & Fee Flexibility',
+                        trigger: 'High Urgency (35–54% Attainment)',
+                        mix: 'Field Blitz 35% · Referrals 25% · Scholarships 20% · Digital 12% · Open House 8%',
+                        summary: 'Mobilizes extended teacher teams for weekend village outreach across all bus routes with flexible entry offers.',
+                        actions: [
+                          'Expands field radius to 20 km villages where bus routes have spare seat capacity',
+                          'Activates zero-registration-fee window & 4-instalment flexibility',
+                        ],
+                      },
+                      {
+                        key: 'E',
+                        title: 'Plan E · Emergency Goal-Recovery & Retention Shield',
+                        trigger: 'Critical (< 35% Attainment or < 45 Days Left)',
+                        mix: 'Referrals 30% · Scholarships 25% · Field 15% · Open House 15% · Digital 15%',
+                        summary: 'Protects net school revenue via 100% Retention + Bad-Debt Recovery while capturing late transfers & result-day seats.',
+                        actions: [
+                          'Principal/Director 1-on-1 warm-lead calls + Class 11 Result-Day counselling camp',
+                          'Summer Camp & Rolling Bridge-Class admissions to recover remaining seats',
+                        ],
+                      },
+                    ];
+                    const current = PUBLIC_PLANS.find((p) => p.key === activePublicPlan) || PUBLIC_PLANS[0];
+                    return (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                          {PUBLIC_PLANS.map((p) => {
+                            const selected = p.key === activePublicPlan;
+                            return (
+                              <button
+                                key={p.key}
+                                type="button"
+                                onClick={() => setActivePublicPlan(p.key)}
+                                className={`rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
+                                  selected
+                                    ? 'border-[#142B46] bg-[#142B46] text-white shadow-sm'
+                                    : 'border-[#E6DAC3] bg-white text-[#142B46] hover:bg-[#FAF5EC]'
+                                }`}
+                              >
+                                <div
+                                  className={`font-display text-xs font-extrabold ${
+                                    selected ? 'text-[#D6B66D]' : 'text-[#8A6820]'
+                                  }`}
+                                >
+                                  PLAN {p.key}
+                                </div>
+                                <div className="text-[11px] font-semibold mt-0.5 line-clamp-1">
+                                  {p.title.split('·')[1]?.trim()}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                          <div className="lg:col-span-7 rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <h3 className="font-display text-lg font-extrabold text-[#142B46]">
+                                {current.title}
+                              </h3>
+                              <span className="rounded-full bg-[#FAF5EC] border border-[#E6DAC3] px-3 py-0.5 text-[11px] font-bold text-[#8A6820]">
+                                {current.trigger}
+                              </span>
+                            </div>
+                            <p className="text-xs font-mono font-semibold text-[#2F7A57] bg-[#ECFDF5] border border-[#2F7A57]/20 rounded-lg px-3 py-1.5">
+                              {current.mix}
+                            </p>
+                            <p className="text-sm text-slate-600">{current.summary}</p>
+                            <ul className="space-y-1.5 text-xs text-slate-700">
+                              {current.actions.map((act) => (
+                                <li key={act} className="flex items-start gap-2">
+                                  <CheckCircle2 className="h-4 w-4 text-[#2F7A57] shrink-0 mt-0.5" />
+                                  <span>{act}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="lg:col-span-5 grid grid-cols-2 gap-3">
+                            {[
+                              { label: 'Realistic Net Gain', value: '6–8%/yr', sub: '10% max ceiling · bad-debt aware' },
+                              { label: 'Contingency Tiers', value: 'Plan A → E', sub: 'Auto-replan on live slippage' },
+                              { label: 'Integrated CRM', value: 'Live Sync', sub: 'Leads, home visits & bus routes' },
+                              { label: 'Teacher Team', value: 'Auto-Allot', sub: 'Custom quotas & feasibility doubts' },
+                            ].map((stat) => (
+                              <div
+                                key={stat.label}
+                                className="rounded-2xl border border-[#E6DAC3] bg-white p-4 flex flex-col justify-between"
+                              >
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                  {stat.label}
+                                </span>
+                                <div className="font-display text-2xl font-extrabold text-[#142B46] mt-1">
+                                  {stat.value}
+                                </div>
+                                <span className="text-[11px] text-[#8A6820] font-semibold mt-0.5">
+                                  {stat.sub}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </section>

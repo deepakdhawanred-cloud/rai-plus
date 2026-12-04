@@ -932,4 +932,176 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       res.json({ record: nextRecord });
     },
   );
+
+  // ==================== AUTOMATED RAI PLUS ADMISSION STRATEGIST CONTROL ROOM ====================
+  const STANDARD_GRADES: Array<{ c: string; defaultTarget: number; defaultNow: number; defaultSec: number }> = [
+    { c: 'Nursery', defaultTarget: 60, defaultNow: 36, defaultSec: 1 },
+    { c: 'LKG', defaultTarget: 20, defaultNow: 41, defaultSec: 1 },
+    { c: 'UKG', defaultTarget: 15, defaultNow: 34, defaultSec: 1 },
+    { c: '1', defaultTarget: 15, defaultNow: 35, defaultSec: 1 },
+    { c: '2', defaultTarget: 10, defaultNow: 42, defaultSec: 1 },
+    { c: '3', defaultTarget: 8, defaultNow: 55, defaultSec: 2 },
+    { c: '4', defaultTarget: 6, defaultNow: 46, defaultSec: 1 },
+    { c: '5', defaultTarget: 10, defaultNow: 35, defaultSec: 1 },
+    { c: '6', defaultTarget: 30, defaultNow: 37, defaultSec: 1 },
+    { c: '7', defaultTarget: 12, defaultNow: 33, defaultSec: 1 },
+    { c: '8', defaultTarget: 10, defaultNow: 30, defaultSec: 1 },
+    { c: '9', defaultTarget: 22, defaultNow: 40, defaultSec: 1 },
+    { c: '10', defaultTarget: 4, defaultNow: 30, defaultSec: 1 },
+    { c: '11', defaultTarget: 70, defaultNow: 29, defaultSec: 3 },
+    { c: '12', defaultTarget: 8, defaultNow: 15, defaultSec: 2 },
+  ];
+
+  function extractGradeKey(classSection: string): string {
+    const clean = (classSection || '').trim();
+    const upper = clean.toUpperCase();
+    if (upper.startsWith('NUR')) return 'Nursery';
+    if (upper.startsWith('LKG')) return 'LKG';
+    if (upper.startsWith('UKG')) return 'UKG';
+    const numMatch = clean.match(/\d+/);
+    if (numMatch) return numMatch[0];
+    return clean.split('-')[0] || clean;
+  }
+
+  function buildAutomatedControlRoomSnapshot(schoolId: string) {
+    const db = getDb();
+    const school = db.schools.find((s) => s.id === schoolId);
+    const students = db.students.filter((s) => s.schoolId === schoolId);
+    const leads = db.admissionLeads.filter((l) => l.schoolId === schoolId);
+    const busRoutes = (db.busRoutes || []).filter((r) => r.schoolId === schoolId);
+    const transportAllocs = (db.studentTransportAllocations || []).filter(
+      (a) => a.schoolId === schoolId,
+    );
+
+    const openPipeline = leads.filter((l) => l.stage !== 'Confirmed').length;
+    const totalHomeVisits = db.homeVisitRecords.filter((h) => h.schoolId === schoolId).length;
+
+    // Live per-grade counts, sections & confirmed admissions
+    const classes = STANDARD_GRADES.map((g) => {
+      const gradeStudents = students.filter((s) => extractGradeKey(s.classSection) === g.c);
+      const distinctSections = new Set(gradeStudents.map((s) => s.classSection));
+      const confirmedAdm = leads.filter(
+        (l) => l.stage === 'Confirmed' && extractGradeKey(l.applyingClass) === g.c,
+      ).length;
+      return {
+        c: g.c,
+        now: gradeStudents.length > 0 ? gradeStudents.length : g.defaultNow,
+        target: g.defaultTarget,
+        adm: confirmedAdm,
+        sec: distinctSections.size > 0 ? distinctSections.size : g.defaultSec,
+      };
+    });
+
+    // Live routes from Transport module (or VIS defaults)
+    const routes =
+      busRoutes.length > 0
+        ? busRoutes.map((r, idx) => {
+            const riders = transportAllocs.filter((a) => a.routeId === r.id).length;
+            const villages =
+              r.stops && r.stops.length > 0
+                ? r.stops
+                    .slice(0, 4)
+                    .map((st) => st.name)
+                    .join(', ')
+                : r.routeName;
+            return {
+              name: r.routeCode || r.routeName || `Route ${idx + 1}`,
+              villages,
+              riders,
+              buses: 1,
+              seats: r.capacity || 45,
+              share: Math.max(5, Math.round(100 / busRoutes.length)),
+            };
+          })
+        : [
+            { name: 'Route 1', villages: 'Kapriwas, Masani', riders: 90, buses: 2, seats: 45, share: 30 },
+            { name: 'Route 2', villages: 'Dharuhera, Kharkhara', riders: 80, buses: 2, seats: 45, share: 25 },
+            { name: 'Route 3', villages: 'Nikhri, Jaunawas', riders: 70, buses: 2, seats: 40, share: 25 },
+            { name: 'Route 4', villages: 'Rewari road villages', riders: 40, buses: 1, seats: 45, share: 20 },
+          ];
+
+    return {
+      school: school?.name || 'Virat International School',
+      session: '2027–28',
+      planDate: '',
+      seasonEnd: '2027-07-31',
+      earlyBird: '2027-02-28',
+      rates: {
+        inqVisit: 50,
+        visitReg: 60,
+        regAdm: 67,
+        fieldShare: 40,
+        hvInq: 12,
+        moveUp: 95,
+        c10to11: 80,
+        transport: 70,
+      },
+      cap: 45,
+      seniorMin: 3,
+      openPipeline,
+      teams: 4,
+      contacts: 15,
+      fieldDays: 5,
+      openHouse: 25,
+      weights: { '1': 20, '2': 30, '3': 80, '4': 100, '5': 45, '6': 10, '7': 5, '12': 10 },
+      classes,
+      routes,
+      liveStats: {
+        totalEnrolledStudents: students.length,
+        totalOpenLeads: openPipeline,
+        totalConfirmedLeads: leads.filter((l) => l.stage === 'Confirmed').length,
+        totalHomeVisitsLogged: totalHomeVisits,
+        totalActiveBusRoutes: busRoutes.length,
+        syncedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  app.get(
+    '/api/admission-strategist/control-room',
+    requireAuth,
+    requireRoles(['super_admin', 'school_admin', 'principal', 'coordinator', 'counsellor']),
+    (req: AuthedRequest, res: Response) => {
+      const db = getDb();
+      const schoolId = req.activeSchoolId!;
+      const liveSnapshot = buildAutomatedControlRoomSnapshot(schoolId);
+      const saved = db.admissionControlRoomConfigs?.[schoolId] || null;
+      res.json({
+        config: saved ? { ...liveSnapshot, ...saved, liveStats: liveSnapshot.liveStats } : liveSnapshot,
+        liveSnapshot,
+        hasSavedOverrides: Boolean(saved),
+      });
+    },
+  );
+
+  app.post(
+    '/api/admission-strategist/control-room',
+    requireAuth,
+    requireRoles(['super_admin', 'school_admin', 'principal', 'coordinator', 'counsellor']),
+    (req: AuthedRequest, res: Response) => {
+      const db = getDb();
+      const schoolId = req.activeSchoolId!;
+      const body = req.body as Record<string, unknown>;
+      if (!body || typeof body !== 'object') {
+        res.status(400).json({ error: 'Valid control room configuration payload is required.' });
+        return;
+      }
+      if (!db.admissionControlRoomConfigs) db.admissionControlRoomConfigs = {};
+      db.admissionControlRoomConfigs[schoolId] = {
+        ...body,
+        updatedBy: req.user!.name,
+        updatedAt: new Date().toISOString(),
+      };
+      appendAuditLog({
+        schoolId,
+        actor: req.user!,
+        action: 'SAVED_ADMISSION_STRATEGIST_CONTROL_ROOM',
+        entityType: 'AdmissionControlRoomConfig',
+        entityId: schoolId,
+        detail: `Updated automated Rai Plus Admission Strategist Control Room (Session ${String(body.session || '2027–28')}).`,
+      });
+      saveDb();
+      res.json({ ok: true, config: db.admissionControlRoomConfigs[schoolId] });
+    },
+  );
 }

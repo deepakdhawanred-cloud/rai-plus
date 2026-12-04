@@ -272,6 +272,8 @@ export interface DatabaseState {
   teacherAvailabilityConfigs?: import('../src/types/idCardAndFamily').TeacherAvailabilityConfig[];
   // Centralized Smart Marks Master (per schoolId)
   marksMasterBySchool?: Record<string, import('../src/types/marksMaster').MarksMasterState>;
+  // Automated Rai Plus Admission Strategist Control Room configs (per schoolId)
+  admissionControlRoomConfigs?: Record<string, Record<string, unknown>>;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

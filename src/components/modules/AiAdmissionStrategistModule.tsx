@@ -22,6 +22,7 @@ import {
 } from '../../types/schoolOs';
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
+import { AutomatedAdmissionControlRoom } from '../AutomatedAdmissionControlRoom';
 
 interface AiAdmissionStrategistModuleProps {
   data: WorkspaceData;
@@ -147,7 +148,7 @@ interface StrategistOverview {
 const INR = new Intl.NumberFormat('en-IN');
 const fmtInr = (n: number) => `₹${INR.format(Math.round(n || 0))}`;
 
-type StrategistTab = 'funnel' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
+type StrategistTab = 'control_room' | 'funnel' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
 
 interface ContinuationOverview {
   stages: ContinuationStage[];
@@ -167,7 +168,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
   token,
 }) => {
   const canEditTargets = ['super_admin', 'school_admin', 'principal'].includes(data.user.role);
-  const [subTab, setSubTab] = useState<StrategistTab>('funnel');
+  const [subTab, setSubTab] = useState<StrategistTab>('control_room');
   const [overview, setOverview] = useState<StrategistOverview | null>(null);
   const [continuation, setContinuation] = useState<ContinuationOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -292,6 +293,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
         <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
           {(
             [
+              { id: 'control_room', label: 'Automated Control Room', icon: Compass },
               { id: 'funnel', label: 'Target & Funnel Planner', icon: Target },
               { id: 'predictions', label: `AI Lead Predictions (${overview?.leadPredictions.length || 0})`, icon: TrendingUp },
               { id: 'retention', label: `Retention Intelligence (${(overview?.retentionSummary.criticalCount || 0) + (overview?.retentionSummary.highCount || 0)} Flagged)`, icon: HeartHandshake },
@@ -329,7 +331,9 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
         </div>
       )}
 
-      {loading && !overview ? (
+      {subTab === 'control_room' ? (
+        <AutomatedAdmissionControlRoom token={token} />
+      ) : loading && !overview ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
           Running AI Admission &amp; Capacity Intelligence Engine...
         </div>

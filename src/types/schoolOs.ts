@@ -215,10 +215,53 @@ export interface ScholarshipAttempt {
   submittedAt: string;
 }
 
+export type ContinuationStage =
+  | 'Continuation intention not collected'
+  | 'Parent contacted'
+  | 'Continuation discussed'
+  | 'Parent intends to continue'
+  | 'Renewal documentation pending'
+  | 'Fee or re-enrolment formalities pending'
+  | 'Confirmed continuing'
+  | 'Withdrawal requested'
+  | 'Not continuing'
+  | 'Unreachable / decision pending';
+
+export const CONTINUATION_STAGES: ContinuationStage[] = [
+  'Continuation intention not collected',
+  'Parent contacted',
+  'Continuation discussed',
+  'Parent intends to continue',
+  'Renewal documentation pending',
+  'Fee or re-enrolment formalities pending',
+  'Confirmed continuing',
+  'Withdrawal requested',
+  'Not continuing',
+  'Unreachable / decision pending',
+];
+
+export interface StudentContinuationRecord {
+  id: string;
+  schoolId: string;
+  academicSession: string;
+  studentId: string;
+  studentName: string;
+  classSection: string;
+  stage: ContinuationStage;
+  renewalFormReceived: boolean;
+  feeClearanceVerified: boolean;
+  parentNotes?: string;
+  confirmedAt?: string;
+  confirmedBy?: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
 export interface AiRecommendationDecision {
   recommendationId: string;
   schoolId: string;
-  status: 'Approved' | 'Dismissed';
+  status: 'Approved' | 'Rejected' | 'Deferred' | 'Assigned' | 'Dismissed';
+  assignedTo?: string;
   decidedBy: string;
   decidedByRole: UserRole;
   decidedAt: string;

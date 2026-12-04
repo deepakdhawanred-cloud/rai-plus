@@ -71,6 +71,10 @@ interface PerformanceRow {
   notebookChecksLogged: number;
   syllabusCompletionPct: number;
   compositeScore: number;
+  utilizationStatus?: 'Mother Teacher (Full-Day)' | 'Overloaded' | 'Optimal' | 'Underutilized';
+  successionRisk?: boolean;
+  trainingRecommended?: boolean;
+  aiFlags?: string[];
   loginAccount: {
     userId: string;
     email: string;
@@ -91,6 +95,13 @@ interface StaffOsOverview {
   clashes: Array<{ day: string; period: number; teacherName: string; classes: string[] }>;
   unassignedClasses: string[];
   performanceReports: PerformanceRow[];
+  teacherIntelligenceSummary?: {
+    overloadedTeachers: string[];
+    underutilizedTeachers: string[];
+    successionRiskSubjects: Array<{ subject: string; soleTeacher: string }>;
+    totalFreeTeachingPeriods: number;
+    additionalSectionsAbsorbableByExistingStaff: number;
+  };
 }
 
 const INR = new Intl.NumberFormat('en-IN');
@@ -962,49 +973,94 @@ export const StaffManagementOsModule: React.FC<StaffManagementOsModuleProps> = (
               </div>
             )}
 
-            {/* TAB 5: MULTI-INDICATOR PERFORMANCE */}
+            {/* TAB 5: MULTI-INDICATOR PERFORMANCE & AI TEACHER INTELLIGENCE */}
             {subTab === 'performance' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs overflow-x-auto">
-                <p className="text-xs text-slate-500 mb-3">
-                  Balanced multi-indicator evaluation (Attendance, Workload Utilization, Lesson Plans, Notebook Verification &amp; Syllabus Completion — never judged solely on exam marks).
-                </p>
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
-                      <th className="py-2 px-2 font-bold">Employee</th>
-                      <th className="py-2 px-2 font-bold">Attendance</th>
-                      <th className="py-2 px-2 font-bold">Workload / Avail.</th>
-                      <th className="py-2 px-2 font-bold">Lesson Plans</th>
-                      <th className="py-2 px-2 font-bold">Notebook Checks</th>
-                      <th className="py-2 px-2 font-bold">Syllabus %</th>
-                      <th className="py-2 px-2 font-bold text-right">Composite Index</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {overview.performanceReports.map((p) => (
-                      <tr key={p.staffId}>
-                        <td className="py-2 px-2">
-                          <p className="font-bold text-slate-900">{p.staffName}</p>
-                          <p className="text-[10px] text-slate-500">{p.designation}</p>
-                        </td>
-                        <td className="py-2 px-2 font-mono font-bold text-emerald-700">{p.attendancePct}%</td>
-                        <td className="py-2 px-2 font-mono">
-                          {p.weeklyWorkload}P/wk ({p.availablePeriods} free)
-                        </td>
-                        <td className="py-2 px-2 font-mono">{p.lessonPlansSubmitted}</td>
-                        <td className="py-2 px-2 font-mono">{p.notebookChecksLogged}</td>
-                        <td className="py-2 px-2 font-mono font-bold text-indigo-700">
-                          {p.syllabusCompletionPct}%
-                        </td>
-                        <td className="py-2 px-2 text-right">
-                          <span className="rounded-full bg-[#142B46] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#D6B66D]">
-                            {p.compositeScore}/100
-                          </span>
-                        </td>
+              <div className="space-y-4">
+                {overview.teacherIntelligenceSummary && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+                      <p className="text-[10px] font-bold uppercase text-rose-700">Overloaded (&gt;36P/wk)</p>
+                      <p className="text-lg font-extrabold text-rose-900">
+                        {overview.teacherIntelligenceSummary.overloadedTeachers.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                      <p className="text-[10px] font-bold uppercase text-amber-800">Underutilized (&lt;18P/wk)</p>
+                      <p className="text-lg font-extrabold text-amber-950">
+                        {overview.teacherIntelligenceSummary.underutilizedTeachers.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+                      <p className="text-[10px] font-bold uppercase text-indigo-700">Succession-Risk Subjects</p>
+                      <p className="text-lg font-extrabold text-indigo-900">
+                        {overview.teacherIntelligenceSummary.successionRiskSubjects.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                      <p className="text-[10px] font-bold uppercase text-emerald-700">Existing Staff Free Capacity</p>
+                      <p className="text-lg font-extrabold text-emerald-900">
+                        {overview.teacherIntelligenceSummary.totalFreeTeachingPeriods}P (+
+                        {overview.teacherIntelligenceSummary.additionalSectionsAbsorbableByExistingStaff} sec)
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs overflow-x-auto">
+                  <p className="text-xs text-slate-500 mb-3">
+                    Unified 12-signal Teacher Productivity &amp; Workforce Intelligence (reuses central <code>teacherProductivityEngine</code> — Attendance, Workload, Lesson Plans, Notebooks, Homework, Remedials &amp; Succession Risk).
+                  </p>
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
+                        <th className="py-2 px-2 font-bold">Employee</th>
+                        <th className="py-2 px-2 font-bold">Attendance</th>
+                        <th className="py-2 px-2 font-bold">Workload / Avail.</th>
+                        <th className="py-2 px-2 font-bold">Utilization &amp; AI Flags</th>
+                        <th className="py-2 px-2 font-bold">LP / NB</th>
+                        <th className="py-2 px-2 font-bold text-right">12-Signal Score</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {overview.performanceReports.map((p) => (
+                        <tr key={p.staffId}>
+                          <td className="py-2 px-2">
+                            <p className="font-bold text-slate-900">{p.staffName}</p>
+                            <p className="text-[10px] text-slate-500">{p.designation}</p>
+                          </td>
+                          <td className="py-2 px-2 font-mono font-bold text-emerald-700">{p.attendancePct}%</td>
+                          <td className="py-2 px-2 font-mono">
+                            {p.weeklyWorkload}P/wk ({p.availablePeriods} free)
+                          </td>
+                          <td className="py-2 px-2 space-y-0.5">
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                p.utilizationStatus === 'Overloaded'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : p.utilizationStatus === 'Underutilized'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {p.utilizationStatus || 'Optimal'}
+                            </span>
+                            {p.aiFlags && p.aiFlags.length > 0 && (
+                              <p className="text-[10px] text-slate-500">{p.aiFlags.join(' · ')}</p>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 font-mono">
+                            {p.lessonPlansSubmitted} / {p.notebookChecksLogged}
+                          </td>
+                          <td className="py-2 px-2 text-right">
+                            <span className="rounded-full bg-[#142B46] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#D6B66D]">
+                              {p.compositeScore}/100
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </>

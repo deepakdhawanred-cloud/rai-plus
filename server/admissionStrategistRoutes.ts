@@ -1,12 +1,19 @@
 import type { Express, NextFunction, Request, Response } from 'express';
 import type { UserAccount, UserRole } from '../src/types';
 import {
+  CONTINUATION_STAGES,
   FINANCIAL_YEAR_MONTHS,
   type AdmissionTargetPlan,
+  type ContinuationStage,
   type FinancialMonthKey,
   type RetentionInterventionTask,
+  type StudentContinuationRecord,
 } from '../src/types/schoolOs.ts';
 import { getDb, saveDb } from './store.ts';
+import {
+  computeContinuationSummary,
+  computeTeacherIntelligence,
+} from './raiIntelligenceEngine.ts';
 
 interface AuthedRequest extends Request {
   user?: UserAccount;
@@ -109,6 +116,13 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       const scholarshipAttempts = (db.scholarshipAttempts || []).filter((a) => a.schoolId === schoolId);
       const retentionTasks = (db.retentionInterventionTasks || []).filter((t) => t.schoolId === schoolId);
       const decisions = (db.aiRecommendationDecisions || []).filter((d) => d.schoolId === schoolId);
+      const attendanceSupport = (db.attendanceSupportRecords || []).filter((a) => a.schoolId === schoolId);
+      const overdueFeeReminders = (db.feeReminders || []).filter(
+        (r) => r.schoolId === schoolId && r.status !== 'Paid' && r.dueDate < new Date().toISOString().slice(0, 10),
+      );
+      const teacherIntel = computeTeacherIntelligence(db, schoolId);
+      const continuationSummary = computeContinuationSummary(db, schoolId);
+      const dataFreshnessIso = new Date().toISOString();
 
       const plan: AdmissionTargetPlan =
         db.admissionTargetPlans?.[schoolId] || buildDefaultTargetPlan(schoolId, 250);
@@ -272,6 +286,18 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
             indicators.push(`${stuComplaints.length} unresolved parent grievance(s)`);
           }
 
+          const hasAttSupport = attendanceSupport.some((a) => a.studentId === stu.id);
+          if (hasAttSupport) {
+            riskScore += 12;
+            indicators.push('Flagged in Attendance Support pattern tracker');
+          }
+
+          const hasOverdueCommitment = overdueFeeReminders.some((r) => (r.studentIds || []).includes(stu.id));
+          if (hasOverdueCommitment) {
+            riskScore += 14;
+            indicators.push('Missed / overdue Expected Fee Commitment date');
+          }
+
           const capped = Math.min(96, riskScore);
           const riskCategory: RetentionInterventionTask['riskCategory'] =
             capped >= 70
@@ -331,9 +357,10 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
           Math.round(enquiries * visitToAdmissionRate),
           plan.classTargets[grade] || plan.classTargets[`${grade}-A`] || 0,
         );
+        const expectedWithdrawals = continuationSummary.withdrawalsByGrade.get(grade) || 0;
         const currentSections = Math.max(1, info.sections.size);
         const totalCapacity = currentSections * maxPerSection;
-        const projectedStrength = info.enrolled + expectedAdmissions;
+        const projectedStrength = Math.max(0, info.enrolled - expectedWithdrawals + expectedAdmissions);
         const availableSeats = totalCapacity - projectedStrength;
         const needsNewSection = projectedStrength > totalCapacity;
 
@@ -347,11 +374,12 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
           totalCapacity,
           enquiries,
           expectedAdmissions,
+          expectedWithdrawals,
           projectedStrength,
           availableSeats,
           needsNewSection,
           recommendation: needsNewSection
-            ? `Evaluate opening 1 additional section in Class ${grade} (+${Math.abs(availableSeats)} seats above configured ${maxPerSection}/section cap).`
+            ? `Evaluate opening 1 additional section in Class ${grade} (+${Math.abs(availableSeats)} seats above ${maxPerSection}/section cap; ${teacherIntel.additionalSectionsAbsorbableByExistingStaff > 0 ? 'existing teachers have free periods to absorb partial load' : 'additional subject teacher hiring needed'}).`
             : `Sufficient capacity (${availableSeats} seats remaining).`,
         };
       });
@@ -389,11 +417,26 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
 
       const newSectionsNeeded = classCapacity.filter((c) => c.needsNewSection).length;
       const newBusesNeeded = routeCapacity.filter((r) => r.status === 'Overloaded Risk').length;
-      const additionalTeachersNeeded = Math.ceil(newSectionsNeeded * 1.5);
+      const sectionsAbsorbedByExistingTeachers = Math.min(
+        newSectionsNeeded,
+        teacherIntel.additionalSectionsAbsorbableByExistingStaff,
+      );
+      const additionalTeachersNeeded = Math.max(
+        0,
+        Math.ceil((newSectionsNeeded - sectionsAbsorbedByExistingTeachers) * 1.5),
+      );
       const resourceForecast = {
         newSectionsNeeded,
         newClassroomsNeeded: newSectionsNeeded,
+        totalFreeTeachingPeriods: teacherIntel.totalFreeTeachingPeriods,
+        sectionsAbsorbedByExistingTeachers,
         additionalTeachersNeeded,
+        teacherCapacityVerdict:
+          newSectionsNeeded === 0
+            ? 'Existing sections & teachers are sufficient for current projections.'
+            : additionalTeachersNeeded === 0
+              ? `Existing teachers have ${teacherIntel.totalFreeTeachingPeriods} free periods/wk — can absorb ${newSectionsNeeded} new section(s) without immediate hiring.`
+              : `Existing teachers can absorb ${sectionsAbsorbedByExistingTeachers} section(s); hire ${additionalTeachersNeeded} additional subject teacher(s) for remaining load.`,
         furnitureSetsNeeded: newSectionsNeeded * maxPerSection,
         digitalPanelsNeeded: newSectionsNeeded,
         newBusesNeeded,
@@ -503,6 +546,7 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       const monthlyPayrollInr = staffProfiles.reduce((s, p) => s + (p.baseMonthlySalaryInr || 0), 0);
 
       res.json({
+        dataFreshnessIso,
         targetPlan: plan,
         funnel,
         leadPredictions,
@@ -516,12 +560,42 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
           openTasksCount: retentionTasks.filter((t) => t.status === 'Open' || t.status === 'In Progress').length,
           retainedCount: retentionTasks.filter((t) => t.status === 'Retained').length,
         },
+        continuationSummary: {
+          totalStudents: continuationSummary.totalStudents,
+          confirmedContinuing: continuationSummary.confirmedContinuing,
+          expectedWithdrawals: continuationSummary.expectedWithdrawals,
+          pendingConfirmations: continuationSummary.pendingConfirmations,
+          continuationRatePct: continuationSummary.continuationRatePct,
+          withdrawalRatePct: continuationSummary.withdrawalRatePct,
+          stageCounts: continuationSummary.stageCounts,
+        },
+        teacherIntelligenceSummary: {
+          overloadedTeachers: teacherIntel.overloadedTeachers,
+          underutilizedTeachers: teacherIntel.underutilizedTeachers,
+          successionRiskSubjects: teacherIntel.successionRiskSubjects,
+          totalFreeTeachingPeriods: teacherIntel.totalFreeTeachingPeriods,
+          additionalSectionsAbsorbableByExistingStaff:
+            teacherIntel.additionalSectionsAbsorbableByExistingStaff,
+        },
         retentionTasks,
         classCapacity,
         routeCapacity,
         resourceForecast,
         smartCampaigns,
-        recommendations,
+        recommendations: recommendations.map((r) => ({
+          ...r,
+          confidence: usesHistoricalRates ? 'High' : 'Estimate',
+          dataFreshnessIso,
+          targetTab:
+            r.category === 'Capacity Planning'
+              ? 'class_management'
+              : r.category === 'Student Retention'
+                ? 'ai_admission_strategist'
+                : r.category === 'Staff Workload'
+                  ? 'staff_management_os'
+                  : 'scholarship_series',
+        })),
+        actionHistory: decisions.slice(0, 25),
         executiveKpis: {
           totalStudents: students.length,
           totalStaff: staffProfiles.length,
@@ -665,7 +739,7 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
     },
   );
 
-  /** Approve or Dismiss an AI Management Recommendation */
+  /** Approve, Reject, Defer, or Assign an AI Management Recommendation (with full Action History) */
   app.post(
     '/api/ai-strategist/recommendations/:id/action',
     requireAuth,
@@ -677,16 +751,26 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
         res.status(400).json({ error: 'Active school context required.' });
         return;
       }
-      const status = req.body?.status === 'Dismissed' ? 'Dismissed' : 'Approved';
+      const rawStatus = String(req.body?.status || 'Approved');
+      const allowedStatuses = new Set(['Approved', 'Rejected', 'Deferred', 'Assigned', 'Dismissed']);
+      const status = (allowedStatuses.has(rawStatus) ? rawStatus : 'Approved') as
+        | 'Approved'
+        | 'Rejected'
+        | 'Deferred'
+        | 'Assigned'
+        | 'Dismissed';
+      const assignedTo =
+        typeof req.body?.assignedTo === 'string' && req.body.assignedTo.trim()
+          ? req.body.assignedTo.trim().slice(0, 80)
+          : undefined;
+
       const db = getDb();
       if (!db.aiRecommendationDecisions) db.aiRecommendationDecisions = [];
-      db.aiRecommendationDecisions = db.aiRecommendationDecisions.filter(
-        (d) => !(d.schoolId === schoolId && d.recommendationId === req.params.id),
-      );
       const decision = {
         recommendationId: String(req.params.id),
         schoolId,
-        status: status as 'Approved' | 'Dismissed',
+        status,
+        assignedTo,
         decidedBy: actor.name,
         decidedByRole: actor.role,
         decidedAt: new Date().toISOString(),
@@ -699,10 +783,153 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
         action: `AI_RECOMMENDATION_${status.toUpperCase()}`,
         entityType: 'AiRecommendationDecision',
         entityId: decision.recommendationId,
-        detail: `${status} AI recommendation ${decision.recommendationId}.`,
+        detail: `${status} AI recommendation ${decision.recommendationId}${assignedTo ? ` (Assigned to ${assignedTo})` : ''}.`,
       });
       saveDb();
       res.json({ decision });
+    },
+  );
+
+  /** 10-Stage Annual Student Continuation & Renewal Confirmation Overview */
+  app.get(
+    '/api/continuation/overview',
+    requireAuth,
+    requireRoles(['super_admin', 'school_admin', 'principal', 'coordinator', 'counsellor', 'teacher']),
+    (req: AuthedRequest, res: Response) => {
+      const actor = req.user!;
+      const schoolId = req.activeSchoolId || actor.schoolId;
+      if (!schoolId) {
+        res.status(400).json({ error: 'Active school context required.' });
+        return;
+      }
+
+      const db = getDb();
+      const students = (db.students || []).filter((s) => s.schoolId === schoolId);
+      const records = (db.studentContinuations || []).filter((c) => c.schoolId === schoolId);
+      const byStudent = new Map(records.map((r) => [r.studentId, r]));
+      const summary = computeContinuationSummary(db, schoolId);
+
+      const rows = students.map((stu) => {
+        const existing = byStudent.get(stu.id);
+        return (
+          existing || {
+            id: `cont-default-${stu.id}`,
+            schoolId,
+            academicSession: '2026-27',
+            studentId: stu.id,
+            studentName: stu.name,
+            classSection: stu.classSection,
+            stage: 'Continuation intention not collected' as ContinuationStage,
+            renewalFormReceived: false,
+            feeClearanceVerified: (stu.feeBalanceInr || 0) === 0,
+            updatedBy: 'System',
+            updatedAt: new Date().toISOString(),
+          }
+        );
+      });
+
+      res.json({
+        stages: CONTINUATION_STAGES,
+        summary: {
+          totalStudents: summary.totalStudents,
+          confirmedContinuing: summary.confirmedContinuing,
+          expectedWithdrawals: summary.expectedWithdrawals,
+          pendingConfirmations: summary.pendingConfirmations,
+          continuationRatePct: summary.continuationRatePct,
+          withdrawalRatePct: summary.withdrawalRatePct,
+          stageCounts: summary.stageCounts,
+        },
+        rows,
+      });
+    },
+  );
+
+  /** Update a student's 10-Stage Annual Continuation status (enforces confirmation criteria before Confirmed continuing) */
+  app.put(
+    '/api/continuation/:studentId',
+    requireAuth,
+    requireRoles(['super_admin', 'school_admin', 'principal', 'coordinator', 'counsellor', 'teacher']),
+    (req: AuthedRequest, res: Response) => {
+      const actor = req.user!;
+      const schoolId = req.activeSchoolId || actor.schoolId;
+      if (!schoolId) {
+        res.status(400).json({ error: 'Active school context required.' });
+        return;
+      }
+
+      const db = getDb();
+      const student = (db.students || []).find(
+        (s) => s.id === req.params.studentId && (actor.role === 'super_admin' || s.schoolId === schoolId),
+      );
+      if (!student) {
+        res.status(404).json({ error: 'Student not found.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        stage?: ContinuationStage;
+        renewalFormReceived?: boolean;
+        feeClearanceVerified?: boolean;
+        parentNotes?: string;
+      };
+
+      const stage = body.stage;
+      if (!stage || !CONTINUATION_STAGES.includes(stage)) {
+        res.status(400).json({ error: 'Valid 10-stage continuation status is required.' });
+        return;
+      }
+
+      const renewalFormReceived = Boolean(body.renewalFormReceived);
+      const feeClearanceVerified = Boolean(body.feeClearanceVerified);
+
+      // Strict governance: Only mark "Confirmed continuing" when configured confirmation criteria are satisfied
+      if (stage === 'Confirmed continuing' && (!renewalFormReceived || !feeClearanceVerified)) {
+        res.status(400).json({
+          error:
+            'Confirmation criteria not satisfied: Both Renewal Documentation and Fee / Re-enrolment Formalities must be verified before marking "Confirmed continuing".',
+        });
+        return;
+      }
+
+      if (!db.studentContinuations) db.studentContinuations = [];
+      const existingIdx = db.studentContinuations.findIndex(
+        (c) => c.schoolId === student.schoolId && c.studentId === student.id,
+      );
+      const now = new Date().toISOString();
+      const nextRecord: StudentContinuationRecord = {
+        id: existingIdx >= 0 ? db.studentContinuations[existingIdx].id : `cont-${Date.now().toString(36)}`,
+        schoolId: student.schoolId,
+        academicSession: '2026-27',
+        studentId: student.id,
+        studentName: student.name,
+        classSection: student.classSection,
+        stage,
+        renewalFormReceived,
+        feeClearanceVerified,
+        parentNotes: typeof body.parentNotes === 'string' ? body.parentNotes.trim().slice(0, 260) : undefined,
+        confirmedAt: stage === 'Confirmed continuing' ? now : undefined,
+        confirmedBy: stage === 'Confirmed continuing' ? actor.name : undefined,
+        updatedBy: actor.name,
+        updatedAt: now,
+      };
+
+      if (existingIdx >= 0) {
+        db.studentContinuations[existingIdx] = nextRecord;
+      } else {
+        db.studentContinuations.unshift(nextRecord);
+      }
+
+      appendAuditLog({
+        schoolId: student.schoolId,
+        actor,
+        action: 'STUDENT_CONTINUATION_UPDATED',
+        entityType: 'StudentContinuationRecord',
+        entityId: nextRecord.id,
+        detail: `${student.name} (${student.classSection}) continuation stage → ${stage}.`,
+      });
+      saveDb();
+
+      res.json({ record: nextRecord });
     },
   );
 }

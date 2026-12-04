@@ -13,9 +13,12 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
+  CONTINUATION_STAGES,
   FINANCIAL_YEAR_MONTHS,
   type AdmissionTargetPlan,
+  type ContinuationStage,
   type RetentionInterventionTask,
+  type StudentContinuationRecord,
 } from '../../types/schoolOs';
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
@@ -98,6 +101,7 @@ interface StrategistOverview {
     totalCapacity: number;
     enquiries: number;
     expectedAdmissions: number;
+    expectedWithdrawals?: number;
     projectedStrength: number;
     availableSeats: number;
     needsNewSection: boolean;
@@ -118,7 +122,10 @@ interface StrategistOverview {
   resourceForecast: {
     newSectionsNeeded: number;
     newClassroomsNeeded: number;
+    totalFreeTeachingPeriods?: number;
+    sectionsAbsorbedByExistingTeachers?: number;
     additionalTeachersNeeded: number;
+    teacherCapacityVerdict?: string;
     furnitureSetsNeeded: number;
     digitalPanelsNeeded: number;
     newBusesNeeded: number;
@@ -140,7 +147,20 @@ interface StrategistOverview {
 const INR = new Intl.NumberFormat('en-IN');
 const fmtInr = (n: number) => `₹${INR.format(Math.round(n || 0))}`;
 
-type StrategistTab = 'funnel' | 'predictions' | 'retention' | 'capacity' | 'campaigns';
+type StrategistTab = 'funnel' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
+
+interface ContinuationOverview {
+  stages: ContinuationStage[];
+  summary: {
+    totalStudents: number;
+    confirmedContinuing: number;
+    expectedWithdrawals: number;
+    pendingConfirmations: number;
+    continuationRatePct: number;
+    withdrawalRatePct: number;
+  };
+  rows: StudentContinuationRecord[];
+}
 
 export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModuleProps> = ({
   data,
@@ -149,6 +169,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
   const canEditTargets = ['super_admin', 'school_admin', 'principal'].includes(data.user.role);
   const [subTab, setSubTab] = useState<StrategistTab>('funnel');
   const [overview, setOverview] = useState<StrategistOverview | null>(null);
+  const [continuation, setContinuation] = useState<ContinuationOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [annualTargetInput, setAnnualTargetInput] = useState(250);
   const [sectionCapInput, setSectionCapInput] = useState(40);
@@ -158,14 +179,43 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiRequest<StrategistOverview>('/api/ai-strategist/overview', { method: 'GET' }, token);
+      const [res, contRes] = await Promise.all([
+        apiRequest<StrategistOverview>('/api/ai-strategist/overview', { method: 'GET' }, token),
+        apiRequest<ContinuationOverview>('/api/continuation/overview', { method: 'GET' }, token),
+      ]);
       setOverview(res);
+      setContinuation(contRes);
       setAnnualTargetInput(res.targetPlan.annualTarget);
       setSectionCapInput(res.targetPlan.maxStudentsPerSection);
     } finally {
       setLoading(false);
     }
   }, [token]);
+
+  async function handleUpdateContinuation(
+    row: StudentContinuationRecord,
+    patch: Partial<Pick<StudentContinuationRecord, 'stage' | 'renewalFormReceived' | 'feeClearanceVerified'>>,
+  ) {
+    setFeedback(null);
+    try {
+      await apiRequest(
+        `/api/continuation/${encodeURIComponent(row.studentId)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            stage: patch.stage ?? row.stage,
+            renewalFormReceived: patch.renewalFormReceived ?? row.renewalFormReceived,
+            feeClearanceVerified: patch.feeClearanceVerified ?? row.feeClearanceVerified,
+          }),
+        },
+        token,
+      );
+      setFeedback(`Updated annual continuation stage for ${row.studentName}.`);
+      await loadData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Continuation update failed.');
+    }
+  }
 
   useEffect(() => {
     void loadData();
@@ -245,6 +295,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
               { id: 'funnel', label: 'Target & Funnel Planner', icon: Target },
               { id: 'predictions', label: `AI Lead Predictions (${overview?.leadPredictions.length || 0})`, icon: TrendingUp },
               { id: 'retention', label: `Retention Intelligence (${(overview?.retentionSummary.criticalCount || 0) + (overview?.retentionSummary.highCount || 0)} Flagged)`, icon: HeartHandshake },
+              { id: 'continuation', label: `Annual Continuation (${continuation?.summary.continuationRatePct || 0}% Confirmed)`, icon: CheckCircle2 },
               { id: 'capacity', label: 'Class, Section & Route Capacity', icon: Bus },
               { id: 'campaigns', label: 'Smart Campaigns', icon: Megaphone },
             ] as const
@@ -508,6 +559,91 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
               </div>
             )}
 
+            {/* SUB-TAB 3B: 10-STAGE ANNUAL CONTINUATION & RENEWAL CONFIRMATION */}
+            {subTab === 'continuation' && continuation && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-950">
+                  <strong>Continuation Confirmation Governance:</strong> Low retention risk does <strong>not</strong> equal confirmed continuation. Both <em>Renewal Form</em> and <em>Fee / Re-enrolment Clearance</em> must be verified before marking a student <strong>Confirmed continuing</strong>.
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                    <p className="text-[10px] font-bold uppercase text-emerald-700">Confirmed Continuing</p>
+                    <p className="text-lg font-extrabold text-emerald-900">
+                      {continuation.summary.confirmedContinuing} ({continuation.summary.continuationRatePct}%)
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-[10px] font-bold uppercase text-amber-800">Pending Confirmations</p>
+                    <p className="text-lg font-extrabold text-amber-950">{continuation.summary.pendingConfirmations}</p>
+                  </div>
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+                    <p className="text-[10px] font-bold uppercase text-rose-700">Expected Withdrawals</p>
+                    <p className="text-lg font-extrabold text-rose-900">
+                      {continuation.summary.expectedWithdrawals} ({continuation.summary.withdrawalRatePct}%)
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Total Existing Cohort</p>
+                    <p className="text-lg font-extrabold text-slate-900">{continuation.summary.totalStudents}</p>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
+                        <th className="py-2 px-2 font-bold">Student &amp; Class</th>
+                        <th className="py-2 px-2 font-bold">Renewal Form</th>
+                        <th className="py-2 px-2 font-bold">Fee Clearance</th>
+                        <th className="py-2 px-2 font-bold">10-Stage Continuation Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {continuation.rows.slice(0, 30).map((row) => (
+                        <tr key={row.studentId}>
+                          <td className="py-2 px-2 font-bold text-slate-900">
+                            {row.studentName} <span className="text-slate-500 font-normal">(Cl. {row.classSection})</span>
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="checkbox"
+                              checked={row.renewalFormReceived}
+                              onChange={(e) =>
+                                void handleUpdateContinuation(row, { renewalFormReceived: e.target.checked })
+                              }
+                            />
+                          </td>
+                          <td className="py-2 px-2">
+                            <input
+                              type="checkbox"
+                              checked={row.feeClearanceVerified}
+                              onChange={(e) =>
+                                void handleUpdateContinuation(row, { feeClearanceVerified: e.target.checked })
+                              }
+                            />
+                          </td>
+                          <td className="py-2 px-2">
+                            <select
+                              value={row.stage}
+                              onChange={(e) =>
+                                void handleUpdateContinuation(row, { stage: e.target.value as ContinuationStage })
+                              }
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold"
+                            >
+                              {CONTINUATION_STAGES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* SUB-TAB 4: CLASS, SECTION & ROUTE CAPACITY + RESOURCE FORECAST */}
             {subTab === 'capacity' && (
               <div className="space-y-4">
@@ -515,8 +651,13 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
                 <div className="rounded-2xl border border-[#142B46]/20 bg-[#142B46] text-white p-4 space-y-3">
                   <p className="text-xs font-extrabold text-[#D6B66D] flex items-center gap-1.5">
                     <Compass className="h-4 w-4" />
-                    Unified Resource &amp; Infrastructure Requirement Forecast
+                    Teacher-Aware Campus &amp; Infrastructure Requirement Forecast
                   </p>
+                  {overview.resourceForecast.teacherCapacityVerdict && (
+                    <p className="text-xs text-emerald-200 font-semibold">
+                      {overview.resourceForecast.teacherCapacityVerdict}
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
                     <div className="rounded-lg bg-white/10 p-2.5">
                       <p className="text-[10px] text-slate-300">New Sections</p>

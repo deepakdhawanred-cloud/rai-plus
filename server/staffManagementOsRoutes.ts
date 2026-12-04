@@ -10,6 +10,7 @@ import {
 } from '../src/types/schoolOs.ts';
 import { hashPassword, sanitizeUserForClient } from './security.ts';
 import { getDb, saveDb } from './store.ts';
+import { computeTeacherIntelligence } from './raiIntelligenceEngine.ts';
 
 interface AuthedRequest extends Request {
   user?: UserAccount;
@@ -177,68 +178,10 @@ export function registerStaffManagementOsRoutes(app: Express, deps: RouteDeps): 
         }
       }
 
-      // Multi-indicator Staff Performance (never marks-only)
-      const staffAttRecords = (db.staffAttendance || []).filter((a) => a.schoolId === schoolId);
-      const lessonPlans = (db.lessonPlans || []).filter((lp) => lp.schoolId === schoolId);
-      const notebooks = (db.notebookEntries || []).filter((n) => n.schoolId === schoolId);
-      const performanceReports = visibleProfiles.map((staff) => {
-        const attRows = staffAttRecords.filter((a) => a.staffId === staff.id);
-        const presentDays = attRows.filter((a) => a.status === 'Present').length;
-        const attendancePct = attRows.length > 0 ? Math.round((presentDays / attRows.length) * 100) : 94;
-
-        const ttPeriods = schoolSlots.filter(
-          (s) => s.teacherName.toLowerCase() === staff.name.toLowerCase(),
-        ).length;
-        const allocPeriods = allocations
-          .filter((a) => a.active && a.staffId === staff.id)
-          .reduce((sum, a) => sum + a.weeklyPeriods, 0);
-        const weeklyWorkload = Math.max(ttPeriods, allocPeriods);
-
-        const lpCount = lessonPlans.filter(
-          (lp) => lp.teacherName?.toLowerCase() === staff.name.toLowerCase(),
-        ).length;
-        const nbCount = notebooks.filter(
-          (n) => n.teacherName?.toLowerCase() === staff.name.toLowerCase(),
-        ).length;
-
-        const linkedUser =
-          (staff.userId ? userById.get(staff.userId) : undefined) ||
-          schoolUsers.find((u) => u.name.toLowerCase() === staff.name.toLowerCase());
-
-        const syllabusPct = Math.min(100, 68 + lpCount * 6);
-        const homeworkCheckScore = Math.min(100, 72 + nbCount * 3);
-        const compositeScore = Math.round(
-          attendancePct * 0.28 +
-            Math.min(100, (weeklyWorkload / 30) * 100) * 0.2 +
-            syllabusPct * 0.27 +
-            homeworkCheckScore * 0.25,
-        );
-
-        return {
-          staffId: staff.id,
-          employeeCode: staff.employeeCode,
-          staffName: staff.name,
-          designation: staff.designation,
-          department: staff.department || staff.roleType,
-          teacherCadre: linkedUser?.teacherCadre,
-          attendancePct,
-          weeklyWorkload,
-          availablePeriods: Math.max(0, 36 - weeklyWorkload),
-          lessonPlansSubmitted: lpCount,
-          notebookChecksLogged: nbCount,
-          syllabusCompletionPct: syllabusPct,
-          compositeScore,
-          loginAccount: linkedUser
-            ? {
-                userId: linkedUser.id,
-                email: linkedUser.email,
-                role: linkedUser.role,
-                accountStatus: linkedUser.accountStatus || 'Active',
-                lastLoginAt: linkedUser.lastLoginAt || null,
-              }
-            : null,
-        };
-      });
+      // Unified Teacher & Workforce Intelligence (single source of truth via raiIntelligenceEngine + 12-signal teacherProductivityEngine)
+      const teacherIntel = computeTeacherIntelligence(db, schoolId);
+      const visibleStaffIds = new Set(visibleProfiles.map((p) => p.id));
+      const performanceReports = teacherIntel.rows.filter((r) => visibleStaffIds.has(r.staffId));
 
       res.json({
         financialYear: CURRENT_FY,
@@ -251,6 +194,14 @@ export function registerStaffManagementOsRoutes(app: Express, deps: RouteDeps): 
         clashes,
         unassignedClasses,
         performanceReports,
+        teacherIntelligenceSummary: {
+          overloadedTeachers: teacherIntel.overloadedTeachers,
+          underutilizedTeachers: teacherIntel.underutilizedTeachers,
+          successionRiskSubjects: teacherIntel.successionRiskSubjects,
+          totalFreeTeachingPeriods: teacherIntel.totalFreeTeachingPeriods,
+          additionalSectionsAbsorbableByExistingStaff:
+            teacherIntel.additionalSectionsAbsorbableByExistingStaff,
+        },
       });
     },
   );

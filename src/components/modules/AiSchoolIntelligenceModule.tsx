@@ -53,7 +53,17 @@ interface IntelligencePayload {
     estimatedCostInr: number;
     recommendedAction: string;
     approvalRequired: string;
-    decision: { status: 'Approved' | 'Dismissed'; decidedBy: string } | null;
+    confidence?: string;
+    dataFreshnessIso?: string;
+    targetTab?: WorkspaceTab;
+    decision: { status: string; decidedBy: string; assignedTo?: string } | null;
+  }>;
+  actionHistory?: Array<{
+    recommendationId: string;
+    status: string;
+    assignedTo?: string;
+    decidedBy: string;
+    decidedAt: string;
   }>;
 }
 
@@ -122,13 +132,19 @@ export const AiSchoolIntelligenceModule: React.FC<AiSchoolIntelligenceModuleProp
     simScholarshipAvgPct,
   ]);
 
-  async function handleRecDecision(id: string, status: 'Approved' | 'Dismissed') {
+  async function handleRecDecision(
+    id: string,
+    status: 'Approved' | 'Rejected' | 'Deferred' | 'Assigned' | 'Dismissed',
+    assignedTo?: string,
+  ) {
     await apiRequest(
       `/api/ai-strategist/recommendations/${encodeURIComponent(id)}/action`,
-      { method: 'POST', body: JSON.stringify({ status }) },
+      { method: 'POST', body: JSON.stringify({ status, assignedTo }) },
       token,
     );
-    setFeedback(`Recommendation marked ${status} and logged to audit trail.`);
+    setFeedback(
+      `Action Centre logged: ${status}${assignedTo ? ` → ${assignedTo}` : ''} (recorded in audit history).`,
+    );
     await loadData();
   }
 
@@ -266,61 +282,111 @@ export const AiSchoolIntelligenceModule: React.FC<AiSchoolIntelligenceModuleProp
         </div>
       )}
 
-      {/* TAB 2: AI MANAGEMENT RECOMMENDATIONS */}
+      {/* TAB 2: UNIFIED MANAGEMENT ACTION CENTRE */}
       {subTab === 'recommendations' && payload && (
-        <div className="space-y-3">
-          {payload.recommendations.map((rec) => (
-            <div key={rec.id} className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-wrap items-start justify-between gap-3 text-xs">
-              <div className="space-y-1 max-w-3xl">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      rec.priority === 'High' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {rec.priority} Priority · {rec.category}
-                  </span>
-                  <span className="text-[11px] text-slate-500">Approval: {rec.approvalRequired}</span>
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {payload.recommendations.map((rec) => (
+              <div key={rec.id} className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-wrap items-start justify-between gap-3 text-xs">
+                <div className="space-y-1 max-w-3xl">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        rec.priority === 'High' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {rec.priority} Priority · {rec.category}
+                    </span>
+                    {rec.confidence && (
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                        Confidence: {rec.confidence}
+                      </span>
+                    )}
+                    <span className="text-[11px] text-slate-500">Approval: {rec.approvalRequired}</span>
+                  </div>
+                  <p className="text-sm font-extrabold text-slate-900">{rec.title}</p>
+                  <p className="text-slate-600"><strong>Reason:</strong> {rec.reason}</p>
+                  <p className="text-emerald-800"><strong>Expected Benefit:</strong> {rec.expectedBenefit}</p>
+                  <p className="text-indigo-800">
+                    <strong>Recommended Action:</strong> {rec.recommendedAction}{' '}
+                    {rec.estimatedCostInr > 0 && `(Est. Cost: ${fmtInr(rec.estimatedCostInr)})`}
+                  </p>
                 </div>
-                <p className="text-sm font-extrabold text-slate-900">{rec.title}</p>
-                <p className="text-slate-600"><strong>Reason:</strong> {rec.reason}</p>
-                <p className="text-emerald-800"><strong>Expected Benefit:</strong> {rec.expectedBenefit}</p>
-                <p className="text-indigo-800">
-                  <strong>Recommended Action:</strong> {rec.recommendedAction}{' '}
-                  {rec.estimatedCostInr > 0 && `(Est. Cost: ${fmtInr(rec.estimatedCostInr)})`}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {rec.targetTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab(rec.targetTab!)}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100"
+                    >
+                      Open Module →
+                    </button>
+                  )}
+                  {rec.decision ? (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {rec.decision.status} by {rec.decision.decidedBy}
+                      {rec.decision.assignedTo ? ` → ${rec.decision.assignedTo}` : ''}
+                    </span>
+                  ) : (
+                    canApproveRecs && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleRecDecision(rec.id, 'Approved')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          <ThumbsUp className="h-3 w-3" />
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRecDecision(rec.id, 'Assigned', 'Academic Coordinator')}
+                          className="rounded-lg bg-[#142B46] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1E3B5C]"
+                        >
+                          Assign
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRecDecision(rec.id, 'Deferred')}
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                        >
+                          Defer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRecDecision(rec.id, 'Rejected')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                          <XCircle className="h-3 w-3" />
+                          Reject
+                        </button>
+                      </>
+                    )
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                {rec.decision ? (
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {rec.decision.status} by {rec.decision.decidedBy}
-                  </span>
-                ) : (
-                  canApproveRecs && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void handleRecDecision(rec.id, 'Approved')}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
-                      >
-                        <ThumbsUp className="h-3 w-3" />
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleRecDecision(rec.id, 'Dismissed')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
-                      >
-                        <XCircle className="h-3 w-3" />
-                        Dismiss
-                      </button>
-                    </>
-                  )
-                )}
+            ))}
+          </div>
+
+          {payload.actionHistory && payload.actionHistory.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs">
+              <h3 className="font-extrabold text-slate-900">Management Action History ({payload.actionHistory.length})</h3>
+              <div className="space-y-1.5">
+                {payload.actionHistory.slice(0, 8).map((h, i) => (
+                  <div key={`${h.recommendationId}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-[11px]">
+                    <span className="font-bold text-slate-800">{h.recommendationId}</span>
+                    <span className="font-semibold text-indigo-700">
+                      {h.status}{h.assignedTo ? ` → ${h.assignedTo}` : ''}
+                    </span>
+                    <span className="text-slate-500">
+                      {h.decidedBy} · {h.decidedAt.slice(0, 16).replace('T', ' ')}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
+          )}
         </div>
       )}
 

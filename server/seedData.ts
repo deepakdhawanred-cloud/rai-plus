@@ -264,6 +264,7 @@ export interface DatabaseState {
   scholarshipRegistrations?: import('../src/types/schoolOs').ScholarshipRegistration[];
   scholarshipAttempts?: import('../src/types/schoolOs').ScholarshipAttempt[];
   aiRecommendationDecisions?: import('../src/types/schoolOs').AiRecommendationDecision[];
+  studentContinuations?: import('../src/types/schoolOs').StudentContinuationRecord[];
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

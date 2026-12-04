@@ -148,7 +148,7 @@ interface StrategistOverview {
 const INR = new Intl.NumberFormat('en-IN');
 const fmtInr = (n: number) => `₹${INR.format(Math.round(n || 0))}`;
 
-type StrategistTab = 'control_room' | 'funnel' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
+type StrategistTab = 'control_room' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
 
 interface ContinuationOverview {
   stages: ContinuationStage[];
@@ -293,8 +293,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
         <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
           {(
             [
-              { id: 'control_room', label: 'Automated Control Room', icon: Compass },
-              { id: 'funnel', label: 'Target & Funnel Planner', icon: Target },
+              { id: 'control_room', label: 'Control Room & Target Funnel', icon: Compass },
               { id: 'predictions', label: `AI Lead Predictions (${overview?.leadPredictions.length || 0})`, icon: TrendingUp },
               { id: 'retention', label: `Retention Intelligence (${(overview?.retentionSummary.criticalCount || 0) + (overview?.retentionSummary.highCount || 0)} Flagged)`, icon: HeartHandshake },
               { id: 'continuation', label: `Annual Continuation (${continuation?.summary.continuationRatePct || 0}% Confirmed)`, icon: CheckCircle2 },
@@ -332,7 +331,11 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
       )}
 
       {subTab === 'control_room' ? (
-        <AutomatedAdmissionControlRoom token={token} />
+        <AutomatedAdmissionControlRoom
+          token={token}
+          onSynced={loadData}
+          onJumpToTab={(tab) => setSubTab(tab)}
+        />
       ) : loading && !overview ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
           Running AI Admission &amp; Capacity Intelligence Engine...
@@ -340,82 +343,6 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
       ) : (
         overview && (
           <>
-            {/* SUB-TAB 1: TARGET & FUNNEL PLANNER */}
-            {subTab === 'funnel' && (
-              <div className="space-y-4">
-                {canEditTargets && (
-                  <form
-                    onSubmit={handleSaveTargets}
-                    className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 flex flex-wrap items-end gap-3 text-xs"
-                  >
-                    <label className="font-bold text-slate-700">
-                      Annual Admission Target
-                      <input
-                        type="number"
-                        min={10}
-                        max={5000}
-                        value={annualTargetInput}
-                        onChange={(e) => setAnnualTargetInput(Number(e.target.value) || 100)}
-                        className="mt-1 block w-36 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono font-bold"
-                      />
-                    </label>
-                    <label className="font-bold text-slate-700">
-                      Max Students / Section
-                      <input
-                        type="number"
-                        min={15}
-                        max={60}
-                        value={sectionCapInput}
-                        onChange={(e) => setSectionCapInput(Number(e.target.value) || 40)}
-                        className="mt-1 block w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono font-bold"
-                      />
-                    </label>
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-indigo-700 px-4 py-2 font-bold text-white hover:bg-indigo-800"
-                    >
-                      Recalculate Funnel &amp; Capacity
-                    </button>
-                    <span className="text-[11px] text-slate-600 ml-auto">
-                      Basis: <strong>{overview.funnel.conversionBasis}</strong>
-                    </span>
-                  </form>
-                )}
-
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-                  {[
-                    { label: 'Annual Target', val: `${overview.funnel.annualTarget}`, tone: 'bg-slate-50' },
-                    { label: 'Completed', val: `${overview.funnel.admissionsCompleted}`, tone: 'bg-emerald-50 text-emerald-900' },
-                    { label: 'Remaining', val: `${overview.funnel.admissionsRemaining}`, tone: 'bg-amber-50 text-amber-950' },
-                    { label: 'Enquiries Req.', val: `${overview.funnel.enquiriesRequired}`, tone: 'bg-indigo-50 text-indigo-900' },
-                    { label: 'Campus Visits Req.', val: `${overview.funnel.campusVisitsRequired}`, tone: 'bg-blue-50 text-blue-900' },
-                    { label: 'Est. Marketing Budget', val: fmtInr(overview.funnel.estimatedMarketingBudgetInr), tone: 'bg-purple-50 text-purple-900' },
-                  ].map((k) => (
-                    <div key={k.label} className={`rounded-xl border border-slate-200 p-3 ${k.tone}`}>
-                      <p className="text-[10px] font-bold uppercase tracking-wider opacity-75">{k.label}</p>
-                      <p className="text-lg font-extrabold mt-0.5">{k.val}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                  <h3 className="text-xs font-extrabold text-slate-900">
-                    Automatic Month-Wise Admission Target Distribution (April – March)
-                  </h3>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
-                    {FINANCIAL_YEAR_MONTHS.map((m) => (
-                      <div key={m} className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-center">
-                        <p className="text-[10px] font-bold text-slate-500">{m.slice(0, 3)}</p>
-                        <p className="text-sm font-extrabold text-[#142B46]">
-                          {overview.targetPlan.monthlyTargets[m] || 0}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* SUB-TAB 2: AI LEAD PREDICTIONS */}
             {subTab === 'predictions' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">

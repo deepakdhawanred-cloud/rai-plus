@@ -968,29 +968,107 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
     const school = db.schools.find((s) => s.id === schoolId);
     const students = db.students.filter((s) => s.schoolId === schoolId);
     const leads = db.admissionLeads.filter((l) => l.schoolId === schoolId);
+    const complaints = db.parentComplaints.filter(
+      (c) => c.schoolId === schoolId && c.status !== 'Resolved',
+    );
+    const continuations = (db.studentContinuations || []).filter((c) => c.schoolId === schoolId);
     const busRoutes = (db.busRoutes || []).filter((r) => r.schoolId === schoolId);
     const transportAllocs = (db.studentTransportAllocations || []).filter(
       (a) => a.schoolId === schoolId,
     );
+    const existingPlan = db.admissionTargetPlans?.[schoolId] || buildDefaultTargetPlan(schoolId);
+    const contSummary = computeContinuationSummary(db, schoolId);
+    const teacherIntel = computeTeacherIntelligence(db, schoolId);
 
     const openPipeline = leads.filter((l) => l.stage !== 'Confirmed').length;
     const totalHomeVisits = db.homeVisitRecords.filter((h) => h.schoolId === schoolId).length;
+    const schoolAvgFee =
+      students.length > 0
+        ? Math.round(
+            students.reduce((s, st) => s + (Number(st.totalFeeAnnualInr) || 42000), 0) /
+              students.length,
+          )
+        : 42000;
 
-    // Live per-grade counts, sections & confirmed admissions
+    // Identify per-student retention risk directly from live ERP signals (attendance, fee dues, open complaints, continuation stage)
+    const atRiskStudentIds = new Set<string>();
+    const withdrawingStudentIds = new Set<string>();
+    for (const st of students) {
+      const cont = continuations.find((c) => c.studentId === st.id);
+      if (cont && (cont.stage === 'Withdrawal requested' || cont.stage === 'Not continuing')) {
+        withdrawingStudentIds.add(st.id);
+        atRiskStudentIds.add(st.id);
+        continue;
+      }
+      const lowAtt = (st.attendancePct ?? 100) < 75;
+      const highDue =
+        (st.totalFeeAnnualInr || 0) > 0 && (st.feeBalanceInr || 0) / st.totalFeeAnnualInr >= 0.4;
+      const hasOpenComplaint = complaints.some((c) => c.studentId === st.id);
+      if (lowAtt || (highDue && hasOpenComplaint) || (lowAtt && highDue)) {
+        atRiskStudentIds.add(st.id);
+      }
+    }
+
+    // Live per-grade counts, sections, retention %, at-risk count, avg annual fee & confirmed admissions
     const classes = STANDARD_GRADES.map((g) => {
       const gradeStudents = students.filter((s) => extractGradeKey(s.classSection) === g.c);
       const distinctSections = new Set(gradeStudents.map((s) => s.classSection));
       const confirmedAdm = leads.filter(
         (l) => l.stage === 'Confirmed' && extractGradeKey(l.applyingClass) === g.c,
       ).length;
+      const atRiskCount = gradeStudents.filter((s) => atRiskStudentIds.has(s.id)).length;
+      const withdrawingCount = gradeStudents.filter((s) => withdrawingStudentIds.has(s.id)).length;
+      const defaultRetPct = g.c === '10' ? 80 : 95;
+      const liveRetentionPct =
+        gradeStudents.length > 0
+          ? Math.max(
+              50,
+              Math.min(
+                100,
+                Math.round(
+                  ((gradeStudents.length - withdrawingCount - atRiskCount * 0.35) /
+                    gradeStudents.length) *
+                    100,
+                ),
+              ),
+            )
+          : defaultRetPct;
+      const avgFeeInr =
+        gradeStudents.length > 0
+          ? Math.round(
+              gradeStudents.reduce(
+                (sum, st) => sum + (Number(st.totalFeeAnnualInr) || schoolAvgFee),
+                0,
+              ) / gradeStudents.length,
+            )
+          : schoolAvgFee;
+
       return {
         c: g.c,
         now: gradeStudents.length > 0 ? gradeStudents.length : g.defaultNow,
         target: g.defaultTarget,
         adm: confirmedAdm,
         sec: distinctSections.size > 0 ? distinctSections.size : g.defaultSec,
+        atRisk: atRiskCount,
+        retentionPct: liveRetentionPct,
+        avgFeeInr,
       };
     });
+
+    const overallLiveRetentionPct =
+      students.length > 0
+        ? Math.max(
+            50,
+            Math.min(
+              100,
+              Math.round(
+                ((students.length - withdrawingStudentIds.size - atRiskStudentIds.size * 0.35) /
+                  students.length) *
+                  100,
+              ),
+            ),
+          )
+        : 95;
 
     // Live routes from Transport module (or VIS defaults)
     const routes =
@@ -1026,17 +1104,19 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       planDate: '',
       seasonEnd: '2027-07-31',
       earlyBird: '2027-02-28',
+      costPerEnquiryInr: existingPlan.costPerEnquiryInr || 420,
+      avgAnnualFeeInr: schoolAvgFee,
       rates: {
         inqVisit: 50,
         visitReg: 60,
         regAdm: 67,
         fieldShare: 40,
         hvInq: 12,
-        moveUp: 95,
+        moveUp: overallLiveRetentionPct,
         c10to11: 80,
         transport: 70,
       },
-      cap: 45,
+      cap: existingPlan.maxStudentsPerSection || 45,
       seniorMin: 3,
       openPipeline,
       teams: 4,
@@ -1052,6 +1132,15 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
         totalConfirmedLeads: leads.filter((l) => l.stage === 'Confirmed').length,
         totalHomeVisitsLogged: totalHomeVisits,
         totalActiveBusRoutes: busRoutes.length,
+        totalAtRiskStudents: atRiskStudentIds.size,
+        expectedWithdrawals: withdrawingStudentIds.size,
+        liveRetentionPct: overallLiveRetentionPct,
+        confirmedContinuing: contSummary.confirmedContinuing,
+        pendingConfirmations: contSummary.pendingConfirmations,
+        totalFreeTeachingPeriods: teacherIntel.totalFreeTeachingPeriods,
+        sectionsAbsorbedByExistingTeachers: Math.floor(
+          (teacherIntel.totalFreeTeachingPeriods || 0) / 30,
+        ),
         syncedAt: new Date().toISOString(),
       },
     };
@@ -1066,8 +1155,29 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       const schoolId = req.activeSchoolId!;
       const liveSnapshot = buildAutomatedControlRoomSnapshot(schoolId);
       const saved = db.admissionControlRoomConfigs?.[schoolId] || null;
+      // Merge saved user targets/settings while keeping fresh liveStats & per-class risk metrics
+      const mergedClasses = Array.isArray((saved as { classes?: unknown[] } | null)?.classes)
+        ? ((saved as { classes: Array<Record<string, unknown>> }).classes).map((sc) => {
+            const liveCls = liveSnapshot.classes.find((lc) => lc.c === sc.c);
+            return {
+              ...liveCls,
+              ...sc,
+              atRisk: liveCls?.atRisk ?? Number(sc.atRisk || 0),
+              avgFeeInr: Number(sc.avgFeeInr || liveCls?.avgFeeInr || liveSnapshot.avgAnnualFeeInr),
+              retentionPct: Number(sc.retentionPct ?? liveCls?.retentionPct ?? 95),
+            };
+          })
+        : liveSnapshot.classes;
+
       res.json({
-        config: saved ? { ...liveSnapshot, ...saved, liveStats: liveSnapshot.liveStats } : liveSnapshot,
+        config: saved
+          ? {
+              ...liveSnapshot,
+              ...saved,
+              classes: mergedClasses,
+              liveStats: liveSnapshot.liveStats,
+            }
+          : liveSnapshot,
         liveSnapshot,
         hasSavedOverrides: Boolean(saved),
       });
@@ -1092,16 +1202,59 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
         updatedBy: req.user!.name,
         updatedAt: new Date().toISOString(),
       };
+
+      // Automatically sync unified Control Room targets into canonical db.admissionTargetPlans so all ERP modules stay aligned
+      if (!db.admissionTargetPlans) db.admissionTargetPlans = {};
+      const existingPlan = db.admissionTargetPlans[schoolId] || buildDefaultTargetPlan(schoolId);
+      const bodyClasses = Array.isArray(body.classes)
+        ? (body.classes as Array<{ c: string; target?: number }>)
+        : [];
+      const annualTarget = bodyClasses.reduce((s, c) => s + (Number(c.target) || 0), 0);
+      const classTargets: Record<string, number> = {};
+      for (const c of bodyClasses) {
+        if (c.c) classTargets[c.c] = Number(c.target) || 0;
+      }
+      const bodyRates = (body.rates || {}) as Record<string, number>;
+      const updatedPlan: AdmissionTargetPlan = {
+        ...existingPlan,
+        schoolId,
+        academicSession: String(body.session || existingPlan.academicSession || '2027–28'),
+        annualTarget: annualTarget > 0 ? annualTarget : existingPlan.annualTarget,
+        classTargets: Object.keys(classTargets).length > 0 ? classTargets : existingPlan.classTargets,
+        maxStudentsPerSection: Math.max(
+          15,
+          Math.min(70, Number(body.cap) || existingPlan.maxStudentsPerSection || 45),
+        ),
+        costPerEnquiryInr: Math.max(
+          50,
+          Number(body.costPerEnquiryInr) || existingPlan.costPerEnquiryInr || 420,
+        ),
+        leadToVisitRate: Number(bodyRates.inqVisit)
+          ? Number(bodyRates.inqVisit) / 100
+          : existingPlan.leadToVisitRate,
+        visitToAdmissionRate:
+          Number(bodyRates.visitReg) && Number(bodyRates.regAdm)
+            ? (Number(bodyRates.visitReg) / 100) * (Number(bodyRates.regAdm) / 100)
+            : existingPlan.visitToAdmissionRate,
+        updatedBy: req.user!.name,
+        updatedAt: new Date().toISOString(),
+      };
+      db.admissionTargetPlans[schoolId] = updatedPlan;
+
       appendAuditLog({
         schoolId,
         actor: req.user!,
         action: 'SAVED_ADMISSION_STRATEGIST_CONTROL_ROOM',
         entityType: 'AdmissionControlRoomConfig',
         entityId: schoolId,
-        detail: `Updated automated Rai Plus Admission Strategist Control Room (Session ${String(body.session || '2027–28')}).`,
+        detail: `Updated unified Admission Strategist & Target Plan (Target: ${updatedPlan.annualTarget}, Cap: ${updatedPlan.maxStudentsPerSection}, Session ${updatedPlan.academicSession}).`,
       });
       saveDb();
-      res.json({ ok: true, config: db.admissionControlRoomConfigs[schoolId] });
+      res.json({
+        ok: true,
+        config: db.admissionControlRoomConfigs[schoolId],
+        targetPlan: updatedPlan,
+      });
     },
   );
 }

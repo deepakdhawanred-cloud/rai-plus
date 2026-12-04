@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
+  AlertTriangle,
   Copy,
   Database,
+  HeartHandshake,
+  IndianRupee,
   Plus,
   Printer,
-  RefreshCw,
   RotateCcw,
   Save,
   Settings,
   Sparkles,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { pushToast } from './ToastProvider';
@@ -21,6 +23,9 @@ export interface ControlRoomClassRow {
   target: number;
   adm: number;
   sec: number;
+  atRisk?: number;
+  retentionPct?: number;
+  avgFeeInr?: number;
 }
 
 export interface ControlRoomRouteRow {
@@ -38,6 +43,8 @@ export interface ControlRoomConfig {
   planDate: string;
   seasonEnd: string;
   earlyBird: string;
+  costPerEnquiryInr?: number;
+  avgAnnualFeeInr?: number;
   rates: {
     inqVisit: number;
     visitReg: number;
@@ -64,6 +71,13 @@ export interface ControlRoomConfig {
     totalConfirmedLeads: number;
     totalHomeVisitsLogged: number;
     totalActiveBusRoutes: number;
+    totalAtRiskStudents?: number;
+    expectedWithdrawals?: number;
+    liveRetentionPct?: number;
+    confirmedContinuing?: number;
+    pendingConfirmations?: number;
+    totalFreeTeachingPeriods?: number;
+    sectionsAbsorbedByExistingTeachers?: number;
     syncedAt: string;
   };
 }
@@ -89,6 +103,13 @@ function fmt(n: number): string {
   return Math.round(Number.isFinite(n) ? n : 0).toLocaleString('en-IN');
 }
 
+function fmtInr(n: number): string {
+  const v = Math.round(Number.isFinite(n) ? n : 0);
+  if (v >= 10_000_000) return `₹${(v / 10_000_000).toFixed(2)} Cr`;
+  if (v >= 100_000) return `₹${(v / 100_000).toFixed(2)} L`;
+  return `₹${v.toLocaleString('en-IN')}`;
+}
+
 function todayStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -105,10 +126,14 @@ function daysInMonth(y: number, m: number): number {
 
 interface AutomatedAdmissionControlRoomProps {
   token: string;
+  onSynced?: () => Promise<void> | void;
+  onJumpToTab?: (tab: 'retention' | 'continuation' | 'capacity' | 'predictions' | 'campaigns') => void;
 }
 
 export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRoomProps> = ({
   token,
+  onSynced,
+  onJumpToTab,
 }) => {
   const [cfg, setCfg] = useState<ControlRoomConfig | null>(null);
   const [liveSnapshot, setLiveSnapshot] = useState<ControlRoomConfig | null>(null);
@@ -116,6 +141,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [usePerClassRetention, setUsePerClassRetention] = useState(true);
+  const [quickAnnualTarget, setQuickAnnualTarget] = useState<number>(300);
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
@@ -126,6 +153,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       }>('/api/admission-strategist/control-room', {}, token);
       setCfg(res.config);
       setLiveSnapshot(res.liveSnapshot);
+      const totalT = res.config.classes.reduce((s, c) => s + (Number(c.target) || 0), 0);
+      setQuickAnnualTarget(totalT || 300);
       setDirty(false);
     } catch (err) {
       pushToast(
@@ -154,7 +183,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         token,
       );
       setDirty(false);
-      pushToast('Rai Plus Admission Strategist plan saved to database.', 'success');
+      pushToast('Unified Admission Strategist & Target Funnel saved and synced across Rai Plus.', 'success');
+      if (onSynced) await onSynced();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Failed to save changes.', 'error');
     } finally {
@@ -162,9 +192,29 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     }
   };
 
+  const handleScaleAnnualTarget = () => {
+    if (!cfg || quickAnnualTarget <= 0) return;
+    const currentSum = cfg.classes.reduce((s, c) => s + (Number(c.target) || 0), 0) || 1;
+    const raw = cfg.classes.map((c) => ((Number(c.target) || 0) * quickAnnualTarget) / currentSum);
+    const base = raw.map(Math.floor);
+    const diff = quickAnnualTarget - base.reduce((a, b) => a + b, 0);
+    raw
+      .map((v, i) => [v - base[i], i] as const)
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, Math.max(0, diff))
+      .forEach(([, idx]) => {
+        base[idx] += 1;
+      });
+    setCfg({
+      ...cfg,
+      classes: cfg.classes.map((c, idx) => ({ ...c, target: base[idx] })),
+    });
+    setDirty(true);
+    pushToast(`Proportionally scaled all class targets to ${fmt(quickAnnualTarget)} annual admissions.`, 'info');
+  };
+
   const handleSyncLiveErp = () => {
     if (!cfg || !liveSnapshot) return;
-    // Refresh live enrolled counts, confirmed admissions, sections, open pipeline, and routes while preserving user's custom targets & rates
     const mergedClasses = cfg.classes.map((c) => {
       const liveRow = liveSnapshot.classes.find((l) => l.c === c.c);
       if (!liveRow) return c;
@@ -173,23 +223,29 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         now: liveRow.now,
         adm: liveRow.adm,
         sec: liveRow.sec,
+        atRisk: liveRow.atRisk,
+        retentionPct: liveRow.retentionPct,
+        avgFeeInr: liveRow.avgFeeInr,
       };
     });
     setCfg({
       ...cfg,
       school: liveSnapshot.school,
       openPipeline: liveSnapshot.openPipeline,
+      avgAnnualFeeInr: liveSnapshot.avgAnnualFeeInr,
       classes: mergedClasses,
       routes: liveSnapshot.routes,
       liveStats: liveSnapshot.liveStats,
     });
     setDirty(true);
-    pushToast('Synced live strength, admissions, open pipeline & bus routes from Rai Plus ERP.', 'info');
+    pushToast('Synced live strength, retention risk, fees, admissions & bus routes from Rai Plus ERP.', 'info');
   };
 
   const handleResetDefaults = () => {
     if (!liveSnapshot) return;
-    setCfg(JSON.parse(JSON.stringify(liveSnapshot)));
+    const clone: ControlRoomConfig = JSON.parse(JSON.stringify(liveSnapshot));
+    setCfg(clone);
+    setQuickAnnualTarget(clone.classes.reduce((s, c) => s + (Number(c.target) || 0), 0));
     setDirty(true);
     pushToast('Reset to live Rai Plus ERP defaults.', 'info');
   };
@@ -204,7 +260,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     }
   };
 
-  // ==================== REAL-TIME ADMISSION COMPUTATION ENGINE ====================
+  // ==================== REAL-TIME UNIFIED ADMISSION, RETENTION & REVENUE ENGINE ====================
   const computed = useMemo(() => {
     if (!cfg) return null;
     const r = cfg.rates;
@@ -215,6 +271,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       vr: Math.max(1, r.visitReg) / 100,
       ra: Math.max(1, r.regAdm) / 100,
     };
+    const costPerInq = Number(cfg.costPerEnquiryInr) || 420;
+    const defaultFee = Number(cfg.avgAnnualFeeInr) || 42000;
 
     const target = cfg.classes.reduce((a, c) => a + (Number(c.target) || 0), 0);
     const admitted = cfg.classes.reduce((a, c) => a + (Number(c.adm) || 0), 0);
@@ -225,12 +283,13 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     const fun = (adm: number) => {
       const reg = adm / conv.ra;
       const vis = reg / conv.vr;
+      const demo = vis * 0.72;
       const inq = vis / conv.iv;
       const hv = (inq * (r.fieldShare / 100)) / (Math.max(1, r.hvInq) / 100);
-      return { adm, reg, vis, inq, hv };
+      const budgetInr = Math.round(inq * costPerInq);
+      return { adm, reg, vis, demo, inq, hv, budgetInr };
     };
 
-    // Months left with largest-remainder weighted allocation
     const months: Array<{
       y: number;
       m: number;
@@ -239,8 +298,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       adm: number;
       reg: number;
       vis: number;
+      demo: number;
       inq: number;
       hv: number;
+      budgetInr: number;
+      newRevenueInr: number;
     }> = [];
 
     if (daysLeft > 0) {
@@ -260,8 +322,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
           adm: 0,
           reg: 0,
           vis: 0,
+          demo: 0,
           inq: 0,
           hv: 0,
+          budgetInr: 0,
+          newRevenueInr: 0,
         });
         m++;
         if (m > 12) {
@@ -292,21 +357,48 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       });
 
     months.forEach((x, i) => {
-      Object.assign(x, fun(base[i]));
+      const f = fun(base[i]);
+      Object.assign(x, f, { newRevenueInr: base[i] * defaultFee });
     });
 
     const tot = fun(remain);
     const newInq = Math.max(0, tot.inq - (Number(cfg.openPipeline) || 0));
 
+    // Class-wise integrated retention + revenue + section capacity
     const cls = cfg.classes.map((c, i) => {
       const prev = i > 0 ? cfg.classes[i - 1] : null;
-      const rate = c.c === '11' ? r.c10to11 / 100 : r.moveUp / 100;
-      const up = prev ? Math.round((Number(prev.now) || 0) * rate) : 0;
+      const prevRetRate = prev
+        ? usePerClassRetention && prev.retentionPct != null
+          ? prev.retentionPct / 100
+          : c.c === '11'
+            ? r.c10to11 / 100
+            : r.moveUp / 100
+        : 0;
+      const up = prev ? Math.round((Number(prev.now) || 0) * prevRetRate) : 0;
       const rem = Math.max(0, (Number(c.target) || 0) - (Number(c.adm) || 0));
-      const proj = up + Math.max(Number(c.target) || 0, Number(c.adm) || 0);
+      const newStudentsPlanned = Math.max(Number(c.target) || 0, Number(c.adm) || 0);
+      const proj = up + newStudentsPlanned;
       let need = Math.max(1, Math.ceil(proj / Math.max(1, cfg.cap)));
       if (c.c === '11' || c.c === '12') need = Math.max(need, Number(cfg.seniorMin) || 1);
-      return { ...c, up, rem, proj, need, add: Math.max(0, need - (Number(c.sec) || 0)), f: fun(rem) };
+      const fee = Number(c.avgFeeInr) || defaultFee;
+      const retainedRevInr = up * fee;
+      const newAdmRevInr = newStudentsPlanned * fee;
+      const totalProjRevInr = proj * fee;
+      return {
+        ...c,
+        atRisk: Number(c.atRisk) || 0,
+        retentionPct: Number(c.retentionPct ?? (c.c === '10' ? r.c10to11 : r.moveUp)),
+        avgFeeInr: fee,
+        up,
+        rem,
+        proj,
+        need,
+        add: Math.max(0, need - (Number(c.sec) || 0)),
+        retainedRevInr,
+        newAdmRevInr,
+        totalProjRevInr,
+        f: fun(rem),
+      };
     });
 
     const shareSum = cfg.routes.reduce((a, x) => a + (Number(x.share) || 0), 0) || 1;
@@ -335,7 +427,28 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     const visWeek = weeksLeft > 0 ? tot.vis / weeksLeft : 0;
     const curSec = cfg.classes.reduce((a, c) => a + (Number(c.sec) || 0), 0);
     const newSec = cls.reduce((a, c) => a + c.add, 0);
+    const totalNow = cfg.classes.reduce((a, c) => a + (Number(c.now) || 0), 0);
+    const totalRetainedMovingUp = cls.reduce((a, c) => a + c.up, 0);
     const projTotal = cls.reduce((a, c) => a + c.proj, 0);
+    const totalAtRisk = cls.reduce((a, c) => a + c.atRisk, 0);
+    const totalRetainedRevenueInr = cls.reduce((a, c) => a + c.retainedRevInr, 0);
+    const totalNewAdmRevenueInr = cls.reduce((a, c) => a + c.newAdmRevInr, 0);
+    const totalProjectedRevenueInr = cls.reduce((a, c) => a + c.totalProjRevInr, 0);
+
+    // Teacher-aware capacity intelligence
+    const absorbedSections = cfg.liveStats?.sectionsAbsorbedByExistingTeachers ?? 0;
+    const additionalTeachersNeeded = Math.max(0, newSec - absorbedSections);
+    const extraBusesNeeded = routes.reduce((s, rt) => s + rt.extra, 0);
+    const estMarketingBudgetInr = Math.round(newInq * costPerInq);
+    const estAdditionalStaffCostInr = additionalTeachersNeeded * 420_000;
+    const estInfraSetupCostInr = newSec * 250_000;
+    const netIncrementalGainInr =
+      totalNewAdmRevenueInr - estMarketingBudgetInr - estAdditionalStaffCostInr - estInfraSetupCostInr;
+
+    const effectiveRetentionPct =
+      totalNow > 0
+        ? Math.min(100, Math.round((totalRetainedMovingUp / Math.max(1, totalNow - (cfg.classes[cfg.classes.length - 1]?.now || 0))) * 100))
+        : cfg.liveStats?.liveRetentionPct ?? 95;
 
     return {
       peak,
@@ -357,9 +470,23 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       visWeek,
       curSec,
       newSec,
+      totalNow,
+      totalRetainedMovingUp,
       projTotal,
+      totalAtRisk,
+      effectiveRetentionPct,
+      totalRetainedRevenueInr,
+      totalNewAdmRevenueInr,
+      totalProjectedRevenueInr,
+      absorbedSections,
+      additionalTeachersNeeded,
+      extraBusesNeeded,
+      estMarketingBudgetInr,
+      estAdditionalStaffCostInr,
+      estInfraSetupCostInr,
+      netIncrementalGainInr,
     };
-  }, [cfg]);
+  }, [cfg, usePerClassRetention]);
 
   // Dynamic Strategy Cards
   const strategyCards = useMemo(() => {
@@ -387,9 +514,9 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     const phaseItemsMap: Record<number, string[]> = {
       12: [
         'Fix fee structure, early-bird and sibling discounts',
-        'Collect the Green/Yellow/Red retention list from class teachers',
+        'Collect Green/Yellow/Red retention list from class teachers',
         'Re-enrolment PTM with token fee on the spot',
-        'Print brochure, forms and referral cards; launch the referral scheme',
+        'Print brochure, forms and referral cards; launch referral scheme',
       ],
       1: [
         'Meet every Red retention family personally',
@@ -428,7 +555,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       tag: intensity,
       title: `${phaseLabel(m)} · ${fmt(perWeek)} admissions/week needed`,
       items: [
-        `${fmt(R.remain)} admissions remaining in ${ml.toFixed(1)} months`,
+        `${fmt(R.remain)} admissions remaining in ${ml.toFixed(1)} months (Est. Marketing Budget: ${fmtInr(R.estMarketingBudgetInr)})`,
         ...(phaseItemsMap[m] || [
           'Monthly progress notes to parents',
           'Answer parent complaints within 48 hours',
@@ -437,25 +564,53 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       ],
     });
 
-    const fieldItems = [
-      `${fmt(R.hvWeekNeed)} home visits/week on average; peak ${R.peak.m ? MN[R.peak.m - 1] : ''} needs ${fmt(R.peak.hvw)}/week; current teams cover ${fmt(R.hvWeekCap)}/week`,
-      R.teamsNeed > cfg.teams
-        ? `ACTION: Add ${R.teamsNeed - cfg.teams} field team(s), or increase daily contacts/field days`
-        : 'Field capacity is sufficient — allocate spare capacity to follow-up calls',
-      `Each team: ${cfg.contacts} homes/day, ${cfg.fieldDays} days/week; log every contact in Rai Plus the same evening`,
-    ];
-    cards.push({ tag: 'Field Work', title: 'Home Visits & Outreach', items: fieldItems });
+    cards.push({
+      tag: 'Retention & Revenue',
+      title: `Protect ${fmt(R.totalRetainedMovingUp)} Retained Students (${R.effectiveRetentionPct}%)`,
+      items: [
+        `Projected Total Revenue: ${fmtInr(R.totalProjectedRevenueInr)} (${fmtInr(R.totalRetainedRevenueInr)} retained + ${fmtInr(R.totalNewAdmRevenueInr)} new)`,
+        R.totalAtRisk > 0
+          ? `ALERT: ${R.totalAtRisk} student(s) currently flagged at retention risk — each saved student preserves ~${fmtInr(cfg.avgAnnualFeeInr || 42000)}/yr`
+          : 'Retention risk is well controlled across classes',
+        `Net incremental gain after marketing, hiring & infra: ${fmtInr(R.netIncrementalGainInr)}`,
+      ],
+      blue: true,
+    });
 
-    const visItems = [
-      `${fmt(R.visWeek)} campus visits/week needed → ${Math.ceil(R.visWeek / Math.max(1, cfg.openHouse))} Open House(s)/week of ~${cfg.openHouse} families`,
-      'Close on the spot: registration form and token fee during campus visit',
-      'Invite every called family within 7 days of initial inquiry',
-    ];
-    if (r.visitReg < 55) {
-      visItems.push('ALERT: Visit-to-registration rate is low — upgrade demo class and fee clarity');
-    }
-    cards.push({ tag: 'Campus', title: 'Campus Visits & Closing', items: visItems, blue: true });
+    cards.push({
+      tag: 'Field Work',
+      title: 'Home Visits & Outreach',
+      items: [
+        `${fmt(R.hvWeekNeed)} home visits/week on average; peak ${R.peak.m ? MN[R.peak.m - 1] : ''} needs ${fmt(R.peak.hvw)}/week; current teams cover ${fmt(R.hvWeekCap)}/week`,
+        R.teamsNeed > cfg.teams
+          ? `ACTION: Add ${R.teamsNeed - cfg.teams} field team(s), or increase daily contacts/field days`
+          : 'Field capacity is sufficient — allocate spare capacity to follow-up calls',
+        `Each team: ${cfg.contacts} homes/day, ${cfg.fieldDays} days/week; log every contact in Rai Plus the same evening`,
+      ],
+    });
 
+    cards.push({
+      tag: 'Capacity & Teachers',
+      title: 'Sections, Rooms, Teachers & Buses',
+      items: R.newSec
+        ? [
+            `Add ${R.newSec} new section(s): ${R.cls
+              .filter((c) => c.add > 0)
+              .map((c) => `Class ${c.c} +${c.add}`)
+              .join(', ')}`,
+            `Existing staff can absorb ${R.absorbedSections} section(s) from free periods → Hire ${R.additionalTeachersNeeded} new teacher(s)`,
+            R.extraBusesNeeded > 0
+              ? `BUS ALERT: Plan +${R.extraBusesNeeded} additional bus(es) across overloaded routes`
+              : 'Current bus fleet covers projected riders',
+          ]
+        : ['No additional sections required at current targets'],
+      blue: true,
+    });
+
+    const topClasses = [...R.cls]
+      .filter((c) => c.rem > 0)
+      .sort((a, b) => b.rem - a.rem)
+      .slice(0, 4);
     const playForClass = (c: string) =>
       ['Nursery', 'LKG', 'UKG'].includes(c)
         ? 'anganwadi outreach, Sunday play day, sibling discount'
@@ -465,14 +620,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             ? 'Class 5 readiness workshops at feeder schools + scholarship test'
             : c === '11' || c === '12'
               ? 'stream counselling camps at Class-10-ending schools (PCM/PCB/Commerce/Arts)'
-              : c === '9' || c === '10'
-                ? 'board-preparation positioning to outsiders'
-                : 'target families looking to upgrade schools';
-
-    const topClasses = [...R.cls]
-      .filter((c) => c.rem > 0)
-      .sort((a, b) => b.rem - a.rem)
-      .slice(0, 4);
+              : 'board-prep positioning and open house demos';
     cards.push({
       tag: 'Classes',
       title: 'Biggest Class Gaps',
@@ -482,66 +630,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               `Class ${c.c}: ${fmt(c.rem)} to go (${fmt(c.f.inq)} inquiries) — ${playForClass(c.c)}`,
           )
         : ['All class targets achieved'],
-      blue: true,
     });
 
-    const topRoutes = [...R.routes].sort((a, b) => b.f.adm - a.f.adm);
-    const routeItems = topRoutes
-      .slice(0, 3)
-      .map(
-        (x) =>
-          `${x.name} (${x.villages}): ${fmt(x.f.adm)} admissions, ${fmt(x.hvWeek)} home visits/week`,
-      );
-    R.routes
-      .filter((x) => x.extra > 0)
-      .forEach((x) =>
-        routeItems.push(
-          `BUS ALERT: ${x.name} needs +${x.extra} extra bus(es) for ${fmt(x.ridersNext)} projected riders`,
-        ),
-      );
-    routeItems.push('Appoint 1–2 parent ambassadors per village on top routes');
-    cards.push({ tag: 'Routes', title: 'Route-Wise Field & Bus Plan', items: routeItems });
-
-    cards.push({
-      tag: 'Capacity',
-      title: 'Sections, Rooms & Teachers',
-      items: R.newSec
-        ? [
-            `Add ${R.newSec} new section(s): ${R.cls
-              .filter((c) => c.add > 0)
-              .map((c) => `Class ${c.c} +${c.add}`)
-              .join(', ')}`,
-            `Requires ${R.newSec} additional classrooms and ${R.newSec} class teachers (cap ${cfg.cap}/section)`,
-            m === 12 || m <= 3
-              ? 'Confirm rooms, teacher hiring and buses before March peak'
-              : 'URGENT: Confirm classrooms and teachers immediately as admissions are active',
-          ]
-        : ['No new sections required at current targets'],
-      blue: true,
-    });
-
-    cards.push({
-      tag: 'Retention',
-      title: 'Keep Current Students',
-      items: [
-        'Re-enrol every continuing student with token fee (target 95% by end of Feb)',
-        `Class 10 → 11 stay assumed at ${r.c10to11}%: every +1% strengthens senior wing`,
-        'Monthly WhatsApp progress note per class; resolve complaints within 48 hours',
-      ],
-    });
-
-    const earlyDate = parseIsoDate(cfg.earlyBird);
-    if (R.pd <= earlyDate) {
-      cards.push({
-        tag: 'Deadline',
-        title: 'Early-Bird Countdown',
-        items: [
-          `${Math.round((earlyDate.getTime() - R.pd.getTime()) / 864e5)} days until early-bird deadline (${cfg.earlyBird})`,
-          'Send automated WhatsApp reminders 10 days and 3 days before deadline to open leads & unconfirmed families',
-        ],
-        blue: true,
-      });
+    const visItems = [
+      `${fmt(R.visWeek)} campus visits/week → ${Math.ceil(R.visWeek / Math.max(1, cfg.openHouse))} Open House(s)/week of ~${cfg.openHouse} families`,
+      `${fmt(R.tot.demo)} demo classes projected across the season`,
+      'Close on the spot: registration form and token fee during campus visit',
+    ];
+    if (r.visitReg < 55) {
+      visItems.push('ALERT: Visit-to-registration rate is low — upgrade demo class and fee clarity');
     }
+    cards.push({ tag: 'Campus', title: 'Campus Visits & Closing', items: visItems, blue: true });
 
     return cards;
   }, [cfg, computed]);
@@ -549,7 +648,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
   if (loading || !cfg || !computed) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        Loading Automated Rai Plus Admission Strategist Control Room...
+        Loading Unified Rai Plus Admission Strategist &amp; Capacity Intelligence...
       </div>
     );
   }
@@ -561,48 +660,67 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
   return (
     <div className="space-y-5">
-      {/* ==================== 1. SCOREBOARD HERO BAND ==================== */}
+      {/* ==================== 1. UNIFIED SCOREBOARD HERO + QUICK TARGET SCALER ==================== */}
       <section className="rounded-2xl bg-[#4fb3e8] text-[#08192c] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#10223a] px-3 py-0.5 text-[11px] font-bold text-[#F5D68A] uppercase tracking-wider mb-1.5">
               <Sparkles className="h-3 w-3" />
-              Automated Rai Plus Admission Strategist
+              Unified Rai Plus Admission Strategist &amp; Funnel Control Room
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#08192c]">
               {cfg.school} · Session {cfg.session}
             </h2>
             {cfg.liveStats && (
               <p className="text-xs font-semibold text-[#08192c]/80 mt-0.5">
-                Live ERP Connected: {fmt(cfg.liveStats.totalEnrolledStudents)} enrolled ·{' '}
+                Live ERP Sync: {fmt(cfg.liveStats.totalEnrolledStudents)} enrolled ·{' '}
                 {fmt(cfg.liveStats.totalOpenLeads)} open CRM leads ·{' '}
-                {fmt(cfg.liveStats.totalHomeVisitsLogged)} home visits logged ·{' '}
-                {cfg.liveStats.totalActiveBusRoutes} active bus routes
+                {cfg.liveStats.liveRetentionPct ?? R.effectiveRetentionPct}% live retention ·{' '}
+                {cfg.liveStats.totalActiveBusRoutes} active routes
               </p>
             )}
           </div>
 
-          <label className="flex items-center gap-2 rounded-xl bg-white/90 px-3 py-1.5 text-xs font-bold text-[#10223a]">
-            <span>Planning Date</span>
-            <input
-              type="date"
-              value={cfg.planDate || todayStr()}
-              onChange={(e) => {
-                setCfg({ ...cfg, planDate: e.target.value === todayStr() ? '' : e.target.value });
-                setDirty(true);
-              }}
-              className="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-mono font-bold text-[#10223a]"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#10223a]">
+              <span>Annual Target</span>
+              <input
+                type="number"
+                min={10}
+                max={5000}
+                value={quickAnnualTarget}
+                onChange={(e) => setQuickAnnualTarget(Number(e.target.value) || 0)}
+                className="w-20 rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-extrabold text-[#10223a]"
+              />
+              <button
+                type="button"
+                onClick={handleScaleAnnualTarget}
+                className="rounded-lg bg-[#10223a] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1a3354] cursor-pointer"
+              >
+                Auto-Scale
+              </button>
+            </div>
+            <label className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#10223a]">
+              <span>Plan Date</span>
+              <input
+                type="date"
+                value={cfg.planDate || todayStr()}
+                onChange={(e) => {
+                  setCfg({ ...cfg, planDate: e.target.value === todayStr() ? '' : e.target.value });
+                  setDirty(true);
+                }}
+                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-mono font-bold text-[#10223a]"
+              />
+            </label>
+          </div>
         </div>
 
         {/* Scoreboard Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Big Remaining Counter */}
           <div className="lg:col-span-5 rounded-2xl bg-[#10223a] text-white p-5 flex flex-col justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-sky-200/80">
-                Admissions Still Needed
+                New Admissions Still Needed
               </p>
               <div className="mt-1 font-display text-5xl sm:text-6xl font-extrabold tracking-tight leading-none">
                 {fmt(R.remain)}{' '}
@@ -619,12 +737,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             </div>
             <p className="text-xs text-white/85 leading-relaxed">
               {R.daysLeft > 0
-                ? `${fmt(R.admitted)} admitted so far · ${R.daysLeft} days (${(R.daysLeft / 30.4).toFixed(1)} months) left until ${R.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ~${fmt(R.remain / Math.max(R.weeksLeft, 1))} admissions/week needed`
+                ? `${fmt(R.admitted)} admitted · ${R.daysLeft} days (${(R.daysLeft / 30.4).toFixed(1)} mo) left until ${R.end.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ~${fmt(R.remain / Math.max(R.weeksLeft, 1))} admissions/wk needed`
                 : 'Season end date has passed. Update Season End Date in Settings.'}
             </p>
           </div>
 
-          {/* 6 KPI Tiles */}
           <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
             {[
               {
@@ -642,10 +759,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 foot: `${cfg.rates.fieldShare}% inquiries from field`,
               },
               {
-                label: 'Campus Visits Required',
+                label: 'Campus Visits & Demos',
                 val: fmt(R.tot.vis),
-                sub: wk(R.tot.vis),
-                foot: `${Math.ceil(R.visWeek / Math.max(1, cfg.openHouse))} Open House(s)/week`,
+                sub: `${fmt(R.tot.demo)} demo classes`,
+                foot: `${Math.ceil(R.visWeek / Math.max(1, cfg.openHouse))} Open House(s)/wk`,
               },
               {
                 label: 'Registrations Required',
@@ -654,10 +771,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 foot: `${cfg.rates.regAdm}% pay full fee`,
               },
               {
-                label: 'New Sections to Add',
-                val: `+${R.newSec}`,
-                sub: `${R.curSec} → ${R.curSec + R.newSec} sections`,
-                foot: `Projected ${fmt(R.projTotal)} students`,
+                label: 'Est. Marketing Budget',
+                val: fmtInr(R.estMarketingBudgetInr),
+                sub: `₹${cfg.costPerEnquiryInr || 420}/enquiry`,
+                foot: `Net Gain: ${fmtInr(R.netIncrementalGainInr)}`,
               },
               {
                 label: 'Field Teams Needed',
@@ -698,7 +815,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff7a1a] px-4 py-2 text-xs font-bold text-white hover:bg-[#e5680f] shadow-sm cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
-              {saving ? 'Saving...' : 'Save Plan to Rai Plus'}
+              {saving ? 'Saving & Syncing...' : 'Save & Sync Across Rai Plus'}
             </button>
             <button
               type="button"
@@ -714,7 +831,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/90 px-3 py-2 text-xs font-bold text-[#10223a] hover:bg-white cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" />
-              {showSettings ? 'Hide Rates & Weights' : 'Edit Rates & Weights'}
+              {showSettings ? 'Hide Rates & Weights' : 'Edit Rates, Fees & Weights'}
             </button>
             <button
               type="button"
@@ -749,18 +866,99 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
+      {/* ==================== 2. EXECUTIVE RETENTION, STUDENT & REVENUE INTELLIGENCE STRIP ==================== */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="rounded-2xl border border-[#d5e3ee] bg-white p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
+            <span>Total Projected Students</span>
+            <Users className="h-4 w-4 text-[#10223a]" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-[#10223a]">
+            {fmt(R.projTotal)}
+          </div>
+          <div className="text-xs text-slate-600">
+            <strong className="text-emerald-700">{fmt(R.totalRetainedMovingUp)}</strong> retained +{' '}
+            <strong className="text-[#ff7a1a]">{fmt(R.target)}</strong> new targets
+          </div>
+          <div className="text-[11px] text-slate-400">
+            Current strength: {fmt(R.totalNow)} students
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-800 uppercase">
+            <span>Total Projected Revenue</span>
+            <IndianRupee className="h-4 w-4 text-emerald-700" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-emerald-900">
+            {fmtInr(R.totalProjectedRevenueInr)}
+          </div>
+          <div className="text-xs text-emerald-800">
+            <strong>{fmtInr(R.totalRetainedRevenueInr)}</strong> retained +{' '}
+            <strong>{fmtInr(R.totalNewAdmRevenueInr)}</strong> new
+          </div>
+          <div className="text-[11px] text-emerald-700">
+            Avg Annual Fee: {fmtInr(cfg.avgAnnualFeeInr || 42000)} / student
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-rose-800 uppercase">
+            <span>Live Retention &amp; Risk</span>
+            <HeartHandshake className="h-4 w-4 text-rose-700" />
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-display text-3xl font-extrabold text-[#10223a]">
+              {R.effectiveRetentionPct}%
+            </span>
+            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+              {R.totalAtRisk} At Risk
+            </span>
+          </div>
+          <div className="text-xs text-slate-700">
+            Confirmed continuing: <strong>{cfg.liveStats?.confirmedContinuing ?? 0}</strong> ·
+            Expected withdrawals: <strong>{cfg.liveStats?.expectedWithdrawals ?? 0}</strong>
+          </div>
+          {onJumpToTab && (
+            <button
+              type="button"
+              onClick={() => onJumpToTab('retention')}
+              className="text-[11px] font-bold text-rose-700 underline cursor-pointer"
+            >
+              Open Retention Intelligence →
+            </button>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-indigo-900 uppercase">
+            <span>Capacity &amp; Teacher Verdict</span>
+            <AlertTriangle className="h-4 w-4 text-indigo-700" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-indigo-950">
+            +{R.newSec} <span className="text-sm font-bold">sections</span>
+          </div>
+          <div className="text-xs text-indigo-900">
+            Existing staff absorb <strong>{R.absorbedSections}</strong> · Hire{' '}
+            <strong className="text-[#ff7a1a]">{R.additionalTeachersNeeded}</strong> teacher(s)
+          </div>
+          <div className="text-[11px] text-indigo-700">
+            Extra buses: <strong>+{R.extraBusesNeeded}</strong> · Free periods:{' '}
+            <strong>{cfg.liveStats?.totalFreeTeachingPeriods ?? 0}/wk</strong>
+          </div>
+        </div>
+      </section>
+
       {/* ==================== COLLAPSIBLE SETTINGS & WEIGHTS ==================== */}
       {showSettings && (
         <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-lg font-bold text-[#10223a]">
-                Conversion Rates, Capacity &amp; Seasonality Weights
-              </h3>
-              <p className="text-xs text-slate-500">
-                Change any rate, date, or monthly weight — every chart, table, and strategy card updates instantaneously.
-              </p>
-            </div>
+          <div>
+            <h3 className="font-display text-lg font-bold text-[#10223a]">
+              Conversion Rates, Fee Assumptions, Capacity &amp; Seasonality Weights
+            </h3>
+            <p className="text-xs text-slate-500">
+              Edit any rate, fee, budget cost, or monthly weight — every projection updates live.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 text-xs">
@@ -768,13 +966,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               { k: 'session', label: 'Session', type: 'text', val: cfg.session },
               { k: 'seasonEnd', label: 'Season Ends', type: 'date', val: cfg.seasonEnd },
               { k: 'earlyBird', label: 'Early-Bird Deadline', type: 'date', val: cfg.earlyBird },
+              { k: 'costPerEnquiryInr', label: 'Cost / Enquiry (₹)', type: 'number', val: cfg.costPerEnquiryInr ?? 420 },
+              { k: 'avgAnnualFeeInr', label: 'Default Annual Fee (₹)', type: 'number', val: cfg.avgAnnualFeeInr ?? 42000 },
               { k: 'rates.inqVisit', label: 'Inquiry → Visit %', type: 'number', val: cfg.rates.inqVisit },
               { k: 'rates.visitReg', label: 'Visit → Reg %', type: 'number', val: cfg.rates.visitReg },
               { k: 'rates.regAdm', label: 'Reg → Admission %', type: 'number', val: cfg.rates.regAdm },
               { k: 'rates.fieldShare', label: 'Inquiries from Field %', type: 'number', val: cfg.rates.fieldShare },
               { k: 'rates.hvInq', label: 'Home Visit → Inquiry %', type: 'number', val: cfg.rates.hvInq },
               { k: 'openPipeline', label: 'Open CRM Pipeline', type: 'number', val: cfg.openPipeline },
-              { k: 'rates.moveUp', label: 'Students Moving Up %', type: 'number', val: cfg.rates.moveUp },
+              { k: 'rates.moveUp', label: 'Global Move-Up %', type: 'number', val: cfg.rates.moveUp },
               { k: 'rates.c10to11', label: 'Class 10 → 11 Stay %', type: 'number', val: cfg.rates.c10to11 },
               { k: 'cap', label: 'Max Students / Section', type: 'number', val: cfg.cap },
               { k: 'seniorMin', label: 'Min Sections (11/12)', type: 'number', val: cfg.seniorMin },
@@ -807,7 +1007,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
           <div>
             <div className="text-xs font-bold text-[#10223a] mb-2">
-              Monthly Seasonality Weights (How Admissions Typically Fall)
+              Monthly Seasonality Weights (Automated Month-Wise Distribution)
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 text-xs">
               {SEASON.map((m) => (
@@ -833,16 +1033,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </section>
       )}
 
-      {/* ==================== 2. MONTH-BY-MONTH PLAN + LIVE SVG CHART ==================== */}
+      {/* ==================== 3. MONTH-BY-MONTH AUTOMATED STRATEGIST PLAN + SVG CHART ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
         <div>
-          <h3 className="font-display text-xl font-bold text-[#10223a]">Month-by-Month Plan</h3>
+          <h3 className="font-display text-xl font-bold text-[#10223a]">
+            Month-by-Month Automated Target &amp; Funnel Plan
+          </h3>
           <p className="text-xs text-slate-500">
-            {fmt(R.remain)} remaining admissions spread across {R.months.length} remaining month(s) using seasonality weights.
+            {fmt(R.remain)} remaining admissions allocated across {R.months.length} month(s) with registrations, visits, demos, home visits, budget &amp; projected new revenue.
           </p>
         </div>
 
-        {/* Responsive SVG Bar + Cumulative Progress Line */}
         {R.months.length > 0 && (
           <div className="w-full overflow-x-auto">
             <svg viewBox="0 0 800 240" className="w-full h-56">
@@ -927,10 +1128,13 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 <th className="py-2 text-left">Phase</th>
                 <th className="py-2 text-right">Admissions</th>
                 <th className="py-2 text-right">Registrations</th>
-                <th className="py-2 text-right">Campus Visits</th>
+                <th className="py-2 text-right">Visits</th>
+                <th className="py-2 text-right">Demos</th>
                 <th className="py-2 text-right">Inquiries</th>
                 <th className="py-2 text-right">Home Visits</th>
-                <th className="py-2 text-right">HV / Week</th>
+                <th className="py-2 text-right">HV / Wk</th>
+                <th className="py-2 text-right">Est. Budget</th>
+                <th className="py-2 text-right">New Revenue</th>
               </tr>
             </thead>
             <tbody>
@@ -946,10 +1150,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                     <td className="py-1.5 text-right font-mono font-bold text-[#10223a]">{fmt(x.adm)}</td>
                     <td className="py-1.5 text-right font-mono">{fmt(x.reg)}</td>
                     <td className="py-1.5 text-right font-mono">{fmt(x.vis)}</td>
+                    <td className="py-1.5 text-right font-mono text-slate-600">{fmt(x.demo)}</td>
                     <td className="py-1.5 text-right font-mono">{fmt(x.inq)}</td>
                     <td className="py-1.5 text-right font-mono">{fmt(x.hv)}</td>
                     <td className="py-1.5 text-right font-mono font-semibold text-[#ff7a1a]">
                       {fmt(x.hv / wks)}
+                    </td>
+                    <td className="py-1.5 text-right font-mono text-slate-600">{fmtInr(x.budgetInr)}</td>
+                    <td className="py-1.5 text-right font-mono font-semibold text-emerald-700">
+                      {fmtInr(x.newRevenueInr)}
                     </td>
                   </tr>
                 );
@@ -960,24 +1169,39 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 <td className="py-2 text-right font-mono">{fmt(R.remain)}</td>
                 <td className="py-2 text-right font-mono">{fmt(R.tot.reg)}</td>
                 <td className="py-2 text-right font-mono">{fmt(R.tot.vis)}</td>
+                <td className="py-2 text-right font-mono">{fmt(R.tot.demo)}</td>
                 <td className="py-2 text-right font-mono">{fmt(R.tot.inq)}</td>
                 <td className="py-2 text-right font-mono">{fmt(R.tot.hv)}</td>
                 <td />
+                <td className="py-2 text-right font-mono">{fmtInr(R.tot.budgetInr)}</td>
+                <td className="py-2 text-right font-mono text-emerald-800">
+                  {fmtInr(R.totalNewAdmRevenueInr)}
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      {/* ==================== 3. CLASS-WISE TARGETS & NEW SECTIONS ==================== */}
+      {/* ==================== 4. INTEGRATED CLASS-WISE RETENTION, TARGETS, REVENUE & SECTIONS ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
-        <div>
-          <h3 className="font-display text-xl font-bold text-[#10223a]">
-            Class-Wise Targets &amp; New Sections
-          </h3>
-          <p className="text-xs text-slate-600">
-            Auto-hydrated from Rai Plus Student Roster &amp; CRM. Edit any cell to simulate targets and classroom/teacher needs.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-xl font-bold text-[#10223a]">
+              Integrated Class-Wise Retention, Targets, Revenue &amp; Section Capacity
+            </h3>
+            <p className="text-xs text-slate-600">
+              Live roster, retention risk, annual fee &amp; section counts synced from Rai Plus. Total Projected = Retained Move-Up + New Targets.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 rounded-lg border border-[#d5e3ee] bg-white px-3 py-1.5 text-xs font-bold text-[#10223a] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={usePerClassRetention}
+              onChange={(e) => setUsePerClassRetention(e.target.checked)}
+            />
+            Use Live Per-Class Retention %
+          </label>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-[#d5e3ee] bg-white">
@@ -986,49 +1210,101 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               <tr className="bg-[#10223a] text-white">
                 <th className="px-2.5 py-2 text-left">Class</th>
                 <th className="px-2 py-2 text-right">Now</th>
-                <th className="px-2 py-2 text-right">Moving Up</th>
+                <th className="px-2 py-2 text-right">At-Risk</th>
+                <th className="px-2 py-2 text-right">Ret %</th>
+                <th className="px-2 py-2 text-right">Retained Up</th>
                 <th className="px-2 py-2 text-right">New Target</th>
                 <th className="px-2 py-2 text-right">Admitted</th>
-                <th className="px-2 py-2 text-right">Still Needed</th>
-                <th className="px-2 py-2 text-right">Inquiries</th>
-                <th className="px-2 py-2 text-right">Visits</th>
-                <th className="px-2 py-2 text-right">Projected</th>
-                <th className="px-2 py-2 text-right">Sec Now</th>
                 <th className="px-2 py-2 text-right">Needed</th>
-                <th className="px-2 py-2 text-right">Add</th>
+                <th className="px-2 py-2 text-right">Total Proj.</th>
+                <th className="px-2 py-2 text-right">Avg Fee</th>
+                <th className="px-2 py-2 text-right">Proj. Revenue</th>
+                <th className="px-2 py-2 text-right">Sec (Now→Need)</th>
               </tr>
             </thead>
             <tbody>
               {R.cls.map((c, idx) => (
                 <tr key={c.c} className="border-b border-slate-100 hover:bg-slate-50">
                   <td className="px-2.5 py-1.5 font-bold text-[#10223a]">{c.c}</td>
-                  {(['now', 'target', 'adm'] as const).map((field) => (
-                    <React.Fragment key={field}>
-                      {field === 'target' && (
-                        <td className="px-2 py-1.5 text-right font-mono text-slate-500">
-                          {fmt(c.up)}
-                        </td>
-                      )}
-                      <td className="px-1.5 py-1 text-right">
-                        <input
-                          type="number"
-                          min={0}
-                          value={c[field]}
-                          onChange={(e) => {
-                            const val = Math.max(0, Number(e.target.value) || 0);
-                            setCfg({
-                              ...cfg,
-                              classes: cfg.classes.map((row, i) =>
-                                i === idx ? { ...row, [field]: val } : row,
-                              ),
-                            });
-                            setDirty(true);
-                          }}
-                          className="w-16 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold"
-                        />
-                      </td>
-                    </React.Fragment>
-                  ))}
+                  <td className="px-1.5 py-1 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={c.now}
+                      onChange={(e) => {
+                        const val = Math.max(0, Number(e.target.value) || 0);
+                        setCfg({
+                          ...cfg,
+                          classes: cfg.classes.map((row, i) => (i === idx ? { ...row, now: val } : row)),
+                        });
+                        setDirty(true);
+                      }}
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono">
+                    {c.atRisk > 0 ? (
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                        {c.atRisk}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">0</span>
+                    )}
+                  </td>
+                  <td className="px-1.5 py-1 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={c.retentionPct}
+                      onChange={(e) => {
+                        const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                        setCfg({
+                          ...cfg,
+                          classes: cfg.classes.map((row, i) =>
+                            i === idx ? { ...row, retentionPct: val } : row,
+                          ),
+                        });
+                        setDirty(true);
+                      }}
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold text-emerald-700"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono text-slate-600">{fmt(c.up)}</td>
+                  <td className="px-1.5 py-1 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={c.target}
+                      onChange={(e) => {
+                        const val = Math.max(0, Number(e.target.value) || 0);
+                        setCfg({
+                          ...cfg,
+                          classes: cfg.classes.map((row, i) =>
+                            i === idx ? { ...row, target: val } : row,
+                          ),
+                        });
+                        setDirty(true);
+                      }}
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-bold text-[#10223a]"
+                    />
+                  </td>
+                  <td className="px-1.5 py-1 text-right">
+                    <input
+                      type="number"
+                      min={0}
+                      value={c.adm}
+                      onChange={(e) => {
+                        const val = Math.max(0, Number(e.target.value) || 0);
+                        setCfg({
+                          ...cfg,
+                          classes: cfg.classes.map((row, i) => (i === idx ? { ...row, adm: val } : row)),
+                        });
+                        setDirty(true);
+                      }}
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs"
+                    />
+                  </td>
                   <td className="px-2 py-1.5 text-right font-mono font-bold">
                     {c.rem > 0 ? (
                       <span className="text-[#ff7a1a]">{fmt(c.rem)}</span>
@@ -1036,67 +1312,64 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                       <span className="text-emerald-700">Done</span>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">{fmt(c.f.inq)}</td>
-                  <td className="px-2 py-1.5 text-right font-mono">{fmt(c.f.vis)}</td>
-                  <td className="px-2 py-1.5 text-right font-mono font-bold text-[#10223a]">
+                  <td className="px-2 py-1.5 text-right font-mono font-extrabold text-[#10223a]">
                     {fmt(c.proj)}
                   </td>
                   <td className="px-1.5 py-1 text-right">
                     <input
                       type="number"
-                      min={1}
-                      value={c.sec}
+                      min={0}
+                      step={1000}
+                      value={c.avgFeeInr}
                       onChange={(e) => {
-                        const val = Math.max(1, Number(e.target.value) || 1);
+                        const val = Math.max(0, Number(e.target.value) || 0);
                         setCfg({
                           ...cfg,
                           classes: cfg.classes.map((row, i) =>
-                            i === idx ? { ...row, sec: val } : row,
+                            i === idx ? { ...row, avgFeeInr: val } : row,
                           ),
                         });
                         setDirty(true);
                       }}
-                      className="w-12 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold"
+                      className="w-20 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">{c.need}</td>
-                  <td className="px-2 py-1.5 text-right font-mono font-bold">
-                    {c.add > 0 ? <span className="text-[#ff7a1a]">+{c.add}</span> : '—'}
+                  <td className="px-2 py-1.5 text-right font-mono font-bold text-emerald-700">
+                    {fmtInr(c.totalProjRevInr)}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono">
+                    {c.sec}→{c.need}{' '}
+                    {c.add > 0 && <strong className="text-[#ff7a1a]">(+{c.add})</strong>}
                   </td>
                 </tr>
               ))}
               <tr className="bg-[#FAF4EC] font-extrabold text-[#10223a]">
                 <td className="px-2.5 py-2">Total</td>
-                <td className="px-2 py-2 text-right font-mono">
-                  {fmt(cfg.classes.reduce((a, c) => a + c.now, 0))}
+                <td className="px-2 py-2 text-right font-mono">{fmt(R.totalNow)}</td>
+                <td className="px-2 py-2 text-right font-mono text-rose-700">{R.totalAtRisk}</td>
+                <td className="px-2 py-2 text-right font-mono text-emerald-700">
+                  {R.effectiveRetentionPct}%
                 </td>
-                <td className="px-2 py-2 text-right font-mono">
-                  {fmt(R.cls.reduce((a, c) => a + c.up, 0))}
-                </td>
+                <td className="px-2 py-2 text-right font-mono">{fmt(R.totalRetainedMovingUp)}</td>
                 <td className="px-2 py-2 text-right font-mono">{fmt(R.target)}</td>
                 <td className="px-2 py-2 text-right font-mono">{fmt(R.admitted)}</td>
                 <td className="px-2 py-2 text-right font-mono text-[#ff7a1a]">{fmt(R.remain)}</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.tot.inq)}</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.tot.vis)}</td>
                 <td className="px-2 py-2 text-right font-mono">{fmt(R.projTotal)}</td>
-                <td className="px-2 py-2 text-right font-mono">{R.curSec}</td>
-                <td className="px-2 py-2 text-right font-mono">{R.curSec + R.newSec}</td>
-                <td className="px-2 py-2 text-right font-mono text-[#ff7a1a]">+{R.newSec}</td>
+                <td />
+                <td className="px-2 py-2 text-right font-mono text-emerald-800">
+                  {fmtInr(R.totalProjectedRevenueInr)}
+                </td>
+                <td className="px-2 py-2 text-right font-mono">
+                  {R.curSec}→{R.curSec + R.newSec}{' '}
+                  <span className="text-[#ff7a1a]">(+{R.newSec})</span>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="text-xs font-semibold text-[#10223a]">
-          {R.newSec > 0
-            ? `New sections required: ${R.cls
-                .filter((c) => c.add > 0)
-                .map((c) => `Class ${c.c} +${c.add}`)
-                .join(', ')} (${R.newSec} classrooms & ${R.newSec} class teachers at cap ${cfg.cap}/section).`
-            : 'No additional sections needed at current targets.'}
-        </p>
       </section>
 
-      {/* ==================== 4. ROUTE-WISE FIELD & BUS NEEDS ==================== */}
+      {/* ==================== 5. ROUTE-WISE FIELD & BUS NEEDS ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1104,7 +1377,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               Route-Wise Field Work &amp; Bus Capacity
             </h3>
             <p className="text-xs text-slate-500">
-              Each route&apos;s share sets its weekly home visits and next-year bus seat requirement.
+              Auto-synced from Rai Plus Transport routes. Adjust share % to optimize field outreach and bus allocation.
             </p>
           </div>
           <button
@@ -1255,12 +1528,12 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
-      {/* ==================== 5. STRATEGY RIGHT NOW PLAYBOOK CARDS ==================== */}
+      {/* ==================== 6. STRATEGY RIGHT NOW PLAYBOOK CARDS ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
         <div>
           <h3 className="font-display text-xl font-bold text-[#10223a]">Strategy Right Now</h3>
           <p className="text-xs text-slate-600">
-            Automatically recalculated from your live target, remaining months, field capacity, class gaps, and bus routes.
+            Dynamically recalculated from live targets, retention risk, projected revenue, teacher capacity, and bus routes.
           </p>
         </div>
 

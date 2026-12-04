@@ -35,6 +35,11 @@ import productionRegisterRaw from './src/data/productionRegister.json' with { ty
 import viratAcademicResourcesRaw from './src/data/viratAcademicResources.json' with { type: 'json' };
 import visReportsCatalogRaw from './src/data/visReportsCatalog.json' with { type: 'json' };
 import { parseVisReportText } from './src/utils/visReportParser.ts';
+import {
+  computeDmitReport,
+  type DmitAssessmentInput,
+  type DmitReportRecord,
+} from './src/utils/dmitEngine.ts';
 import { registerIntelligenceRoutes } from './server/intelligenceRoutes.ts';
 import { registerPsychometricRoutes } from './server/psychometricRoutes.ts';
 import {
@@ -6555,6 +6560,108 @@ async function startServer() {
       leaderboard,
     });
   });
+
+  // ---------------- NATIVE WEB DMIT REPORT STUDIO ENDPOINTS ----------------
+  const DMIT_ALLOWED_ROLES = [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'coordinator',
+    'counsellor',
+    'counselling_manager',
+    'clinical_psychologist',
+  ] as const;
+
+  app.get(
+    '/api/dmit/reports',
+    requireAuth,
+    requireRoles([...DMIT_ALLOWED_ROLES]),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      const all = db.dmitReports || [];
+      const user = req.user!;
+      const activeSchoolId = req.activeSchoolId || db.schools[0]?.id || 'school-vis-jjr';
+      const visible =
+        user.role === 'super_admin' || user.role === 'counselling_manager'
+          ? all
+          : all.filter((r) => r.schoolId === activeSchoolId || r.createdByUserId === user.id);
+      const sorted = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      res.json({ reports: sorted });
+    },
+  );
+
+  app.post(
+    '/api/dmit/reports',
+    requireAuth,
+    requireRoles([...DMIT_ALLOWED_ROLES]),
+    (req: AuthedRequest, res) => {
+      const body = (req.body || {}) as { id?: string; input?: DmitAssessmentInput };
+      const input = body.input;
+      if (!input || !input.profile?.fullName?.trim() || !input.fingers) {
+        res.status(400).json({ error: 'Candidate full name and 10-finger dermatoglyphic inputs are required.' });
+        return;
+      }
+      if (!input.guardianConsentConfirmed) {
+        res.status(400).json({ error: 'Candidate or guardian DPDP consent confirmation is required.' });
+        return;
+      }
+
+      const db = getDb();
+      const user = req.user!;
+      const schoolId = req.activeSchoolId || db.schools[0]?.id || 'school-vis-jjr';
+      const computed = computeDmitReport(input);
+      const now = new Date().toISOString();
+
+      db.dmitReports = db.dmitReports || [];
+      const existingIdx = body.id ? db.dmitReports.findIndex((r) => r.id === body.id) : -1;
+
+      let record: DmitReportRecord;
+      if (existingIdx >= 0) {
+        record = {
+          ...db.dmitReports[existingIdx],
+          updatedAt: now,
+          input,
+          report: computed,
+        };
+        db.dmitReports[existingIdx] = record;
+      } else {
+        record = {
+          id: `dmit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          schoolId,
+          createdByUserId: user.id,
+          createdByName: user.name,
+          createdAt: now,
+          updatedAt: now,
+          input,
+          report: computed,
+        };
+        db.dmitReports.push(record);
+      }
+
+      saveDb();
+      res.status(existingIdx >= 0 ? 200 : 201).json({ record });
+    },
+  );
+
+  app.delete(
+    '/api/dmit/reports/:id',
+    requireAuth,
+    requireRoles([...DMIT_ALLOWED_ROLES]),
+    (req: AuthedRequest, res) => {
+      const db = getDb();
+      const id = String(req.params.id || '');
+      const list = db.dmitReports || [];
+      const idx = list.findIndex((r) => r.id === id);
+      if (idx < 0) {
+        res.status(404).json({ error: 'DMIT report not found.' });
+        return;
+      }
+      list.splice(idx, 1);
+      db.dmitReports = list;
+      saveDb();
+      res.json({ deleted: true, id });
+    },
+  );
 
   // ---------------- SERVER-SIDE GEMINI AI ENDPOINTS ----------------
   app.post(

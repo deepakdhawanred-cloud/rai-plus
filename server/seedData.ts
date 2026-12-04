@@ -328,6 +328,8 @@ export interface DatabaseState {
   clinicalReports: ClinicalReportRecord[];
   clinicalAccessLogs: ClinicalAccessLogEntry[];
   chapterMasteryAttempts?: import('../src/types').ChapterMasteryAttempt[];
+  // Native Web DMIT Life Time Reports (Pattern Codes & Ridge Counts Only — Zero Raw Fingerprints Stored)
+  dmitReports?: import('../src/utils/dmitEngine').DmitReportRecord[];
   // Interactive Learning & Experiential Education Engine (Modules A–I)
   chapterBlueprints?: import('../src/types/interactiveLearning').ChapterLearningBlueprint[];
   interactiveGames?: import('../src/types/interactiveLearning').InteractiveGameAsset[];

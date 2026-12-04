@@ -230,6 +230,7 @@ export type WorkspaceTab =
   | 'timetable_leave'
   | 'productivity'
   | 'career'
+  | 'dmit_studio'
   | 'finance'
   | 'families'
   | 'notebook'

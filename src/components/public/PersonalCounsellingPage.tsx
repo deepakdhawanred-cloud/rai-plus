@@ -542,6 +542,37 @@ export const PersonalCounsellingPage: React.FC<PersonalCounsellingPageProps> = (
         {/* TAB 1: OVERVIEW OF ALL 6 COUNSELLING CATEGORIES + ILLUSTRATIVE FEES */}
         {activeTab === 'overview' && (
           <div className="space-y-8">
+            {/* Native Web DMIT Life Time Report Showcase Strip */}
+            <div className="rai-exec-banner rounded-2xl p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="space-y-2 max-w-3xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B66D]/50 bg-[#D6B66D]/15 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#F3D892]">
+                  The Counsellor · Native Web DMIT Studio
+                </span>
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                  DMIT Life Time Report — Dermatoglyphics &amp; Multiple Intelligence Analysis
+                </h2>
+                <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+                  Complete 24-section report covering Left/Right Brain Dominance, 10 Split Lobes, Inborn Potential (TRC), ATD Sensitivity, VAK Learning Style, Howard Gardner&apos;s 8 Multiple Intelligences, 12-Factor RIASEC, 16 Career Categories (1–5★), Stream Selection &amp; DISC Bird Profiling (Eagle · Peacock · Dove · Owl). DPDP-safe: zero raw fingerprint images stored.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => switchTab('book')}
+                  className="rounded-xl bg-gradient-to-r from-[#D6B66D] to-[#E7C980] px-4 py-2.5 text-xs font-extrabold text-[#0B192B] hover:brightness-95 shadow-xs"
+                >
+                  Book DMIT Analysis Session →
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
+                >
+                  Counsellor DMIT Studio Login
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {COUNSELLING_CATEGORIES.map((cat) => (
                 <div key={cat.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between gap-4">

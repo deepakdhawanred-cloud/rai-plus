@@ -18,6 +18,7 @@ import {
   Compass,
   Cpu,
   FileSpreadsheet,
+  Fingerprint,
   GitMerge,
   Globe,
   Grid3x3,
@@ -122,6 +123,9 @@ const AttendanceHeatmapModule = lazy(() =>
 );
 const CareerIntelligenceWorkspace = lazy(() =>
   import('./CareerIntelligenceWorkspace').then((m) => ({ default: m.CareerIntelligenceWorkspace })),
+);
+const DmitReportStudio = lazy(() =>
+  import('./dmit/DmitReportStudio').then((m) => ({ default: m.DmitReportStudio })),
 );
 const ClinicalCareCenterModule = lazy(() =>
   import('./clinical/ClinicalCareCenterModule').then((m) => ({ default: m.ClinicalCareCenterModule })),
@@ -609,6 +613,21 @@ const NAV_ITEMS: Array<{
     section: 'Student Care & Guidance',
     icon: Briefcase,
     roles: ['school_admin', 'principal', 'coordinator', 'counsellor', 'student', 'parent'],
+  },
+  {
+    id: 'dmit_studio',
+    label: 'DMIT Report Studio',
+    section: 'Student Care & Guidance',
+    icon: Fingerprint,
+    roles: [
+      'super_admin',
+      'school_admin',
+      'principal',
+      'coordinator',
+      'counsellor',
+      'counselling_manager',
+      'clinical_psychologist',
+    ],
   },
   {
     id: 'finance',
@@ -2553,6 +2572,9 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               )}
               {activeTab === 'career' && (
                 <CareerIntelligenceWorkspace data={data} token={token} onRefresh={onRefresh} />
+              )}
+              {activeTab === 'dmit_studio' && (
+                <DmitReportStudio data={data} token={token} />
               )}
               {activeTab === 'admissions' && (
                 <AdmissionsAndCareerModule data={data} token={token} onRefresh={onRefresh} />

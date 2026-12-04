@@ -436,6 +436,19 @@ export interface ExamMark {
   remarks?: string;
   enteredBy?: string;
   updatedAt?: string;
+  /** Centralized Marks Master metadata (optional for legacy backward compatibility) */
+  assessmentId?: string;
+  academicSession?: string;
+  classSectionSnapshot?: string;
+  teacherId?: string;
+  masterCategory?: import('./types/marksMaster').MarksMasterCategory;
+  passingMarks?: number;
+  markStatus?: import('./types/marksMaster').MarkEntryStatus;
+  sheetId?: string;
+  approvalStatus?: import('./types/marksMaster').MarksheetWorkflowStatus;
+  publicationStatus?: 'Unpublished' | 'Published';
+  gradeCode?: string;
+  resultStatus?: 'Pass' | 'Fail' | 'Absent' | 'Exempt' | 'N/A' | 'Pending';
 }
 
 export type AttendanceStatus = 'Present' | 'Absent' | 'Leave' | 'Late';

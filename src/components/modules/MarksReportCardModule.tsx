@@ -43,6 +43,11 @@ import {
 import { resolveTodayIsoDate } from '../../utils/visAcademicProgressEngine';
 import { StudentReportCardView } from '../StudentReportCardView';
 import { StudentGrowthPortfolio360View } from '../StudentGrowthPortfolio360View';
+import {
+  FormatSpecificReportCardView,
+  MarksMasterWorkspacePanel,
+} from '../MarksMasterWorkspacePanel';
+import type { ReportCardFormatType } from '../../types/marksMaster';
 import { pushToast } from '../ToastProvider';
 
 interface MarksReportCardModuleProps {
@@ -77,7 +82,13 @@ interface DraftRowState {
   conceptualGap: string;
 }
 
-type StaffSubTab = 'entry' | 'ledger' | 'report_card';
+type StaffSubTab =
+  | 'master_sheet'
+  | 'school_dashboard'
+  | 'exam_config'
+  | 'entry'
+  | 'ledger'
+  | 'report_card';
 type FamilySubTab = 'overview' | 'report_card';
 type RosterQuickFilter = 'all' | 'ungraded' | 'needs_support';
 
@@ -174,7 +185,8 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
   const [ledgerCategoryFilter, setLedgerCategoryFilter] = useState<'All' | ExamCategory>('All');
   const [ledgerClassFilter, setLedgerClassFilter] = useState<string>('All');
   const [ledgerSubjectFilter, setLedgerSubjectFilter] = useState<string>('All');
-  const [reportTemplate, setReportTemplate] = useState<'classic' | 'portfolio_360'>('classic');
+  const [reportTemplate, setReportTemplate] = useState<'classic' | 'portfolio_360' | 'format_report'>('classic');
+  const [reportFormat, setReportFormat] = useState<ReportCardFormatType>('consolidated_annual');
   const [ledgerSearch, setLedgerSearch] = useState<string>('');
 
   // Inline Edit & Two-step Delete State
@@ -716,7 +728,7 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
             </div>
           ) : (
             <div
-              className="inline-flex items-center rounded-lg border border-[#E5D7C3] bg-[#FAF4EC] p-0.5"
+              className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-[#E5D7C3] bg-[#FAF4EC] p-0.5"
               role="tablist"
               aria-label="Faculty Marks Views"
             >
@@ -724,15 +736,58 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={staffSubTab === 'master_sheet'}
+                  onClick={() => setStaffSubTab('master_sheet')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    staffSubTab === 'master_sheet'
+                      ? 'bg-[#142B46] text-[#F5D68A]'
+                      : 'text-[#142B46]/80 hover:bg-white'
+                  }`}
+                >
+                  Marks Master Sheet
+                </button>
+              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={staffSubTab === 'school_dashboard'}
+                onClick={() => setStaffSubTab('school_dashboard')}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  staffSubTab === 'school_dashboard'
+                    ? 'bg-[#142B46] text-white'
+                    : 'text-[#142B46]/80 hover:bg-white'
+                }`}
+              >
+                School Analytics &amp; AI
+              </button>
+              {['super_admin', 'school_admin', 'principal', 'coordinator'].includes(data.user.role) && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={staffSubTab === 'exam_config'}
+                  onClick={() => setStaffSubTab('exam_config')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    staffSubTab === 'exam_config'
+                      ? 'bg-[#142B46] text-white'
+                      : 'text-[#142B46]/80 hover:bg-white'
+                  }`}
+                >
+                  Exam &amp; Scheme Config
+                </button>
+              )}
+              {canEditMarks && (
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={staffSubTab === 'entry'}
                   onClick={() => setStaffSubTab('entry')}
-                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     staffSubTab === 'entry'
                       ? 'bg-[#142B46] text-white'
                       : 'text-[#142B46]/80 hover:bg-white'
                   }`}
                 >
-                  Record Marks
+                  Quick Entry
                 </button>
               )}
               <button
@@ -740,7 +795,7 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
                 role="tab"
                 aria-selected={staffSubTab === 'ledger'}
                 onClick={() => setStaffSubTab('ledger')}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   staffSubTab === 'ledger'
                     ? 'bg-[#142B46] text-white'
                     : 'text-[#142B46]/80 hover:bg-white'
@@ -753,7 +808,7 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
                 role="tab"
                 aria-selected={staffSubTab === 'report_card'}
                 onClick={() => setStaffSubTab('report_card')}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   staffSubTab === 'report_card'
                     ? 'bg-[#142B46] text-white'
                     : 'text-[#142B46]/80 hover:bg-white'
@@ -765,6 +820,18 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
           )}
         </div>
       </header>
+
+      {/* ==================== SMART MARKS MASTER VIEWS ==================== */}
+      {!isFamily &&
+        (staffSubTab === 'master_sheet' ||
+          staffSubTab === 'school_dashboard' ||
+          staffSubTab === 'exam_config') && (
+          <MarksMasterWorkspacePanel
+            data={data}
+            mode={staffSubTab}
+            onRefresh={onRefresh}
+          />
+        )}
 
       {/* ==================== STAFF VIEW 1: RAPID KEYBOARD-FIRST GRADING STUDIO ==================== */}
       {!isFamily && canEditMarks && staffSubTab === 'entry' && (
@@ -1960,7 +2027,36 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
                 >
                   360° Growth Portfolio (2-Page)
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reportTemplate === 'format_report'}
+                  onClick={() => setReportTemplate('format_report')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    reportTemplate === 'format_report'
+                      ? 'bg-[#142B46] text-white shadow-sm'
+                      : 'text-[#142B46]/80 hover:bg-white'
+                  }`}
+                >
+                  Exam-Specific Report
+                </button>
               </div>
+
+              {reportTemplate === 'format_report' && (
+                <select
+                  aria-label="Report Card Exam Format"
+                  value={reportFormat}
+                  onChange={(e) => setReportFormat(e.target.value as ReportCardFormatType)}
+                  className="rounded-lg border border-[#D6B66D] bg-[#FAF4EC] px-2.5 py-1 text-xs font-bold text-[#142B46]"
+                >
+                  <option value="ct">Class Test (CT) Report</option>
+                  <option value="ut">Unit Test (UT) Report</option>
+                  <option value="semester_1">Semester 1 Report</option>
+                  <option value="semester_2">Semester 2 Report</option>
+                  <option value="annual">Annual Exam Report</option>
+                  <option value="consolidated_annual">Consolidated Weighted Annual</option>
+                </select>
+              )}
 
               <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-[#3D6349] font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1993,6 +2089,14 @@ export const MarksReportCardModule: React.FC<MarksReportCardModuleProps> = ({
               homeVisitRecords={data.homeVisitRecords}
               breakdown={data.studentBreakdowns?.[reportCardModel.student.id]}
               readOnly={isFamily}
+            />
+          )}
+
+          {reportCardModel && reportTemplate === 'format_report' && (
+            <FormatSpecificReportCardView
+              data={data}
+              student={reportCardModel.student}
+              format={reportFormat}
             />
           )}
         </div>

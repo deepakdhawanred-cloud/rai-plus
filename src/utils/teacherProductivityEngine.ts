@@ -178,11 +178,13 @@ export function computeTeacherProductivityReport(params: {
       matchesTeacher(r.assignedBy, tKey),
     ).length;
 
-    // Count exam marks in the subjects/classes taught by this teacher
+    // Count exam marks owned by this teacher (preserves historical ownership via teacherId/enteredBy) or in assigned subjects, excluding pending/missing entries
     const subjLower = new Set(Array.from(meta.subjects).map((s) => s.toLowerCase()));
-    const examMarksRecordedCount = params.examMarks.filter((m) =>
-      subjLower.has(m.subject.toLowerCase()),
-    ).length;
+    const examMarksRecordedCount = params.examMarks.filter((m) => {
+      if (m.markStatus === 'pending') return false;
+      if (m.enteredBy && matchesTeacher(m.enteredBy, tKey)) return true;
+      return subjLower.has(m.subject.toLowerCase());
+    }).length;
 
     const parentNotificationsTriggered =
       params.attendanceNotifications.filter((n) => matchesTeacher(n.sentBy, tKey)).length +

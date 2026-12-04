@@ -199,6 +199,8 @@ export interface WorkspaceData {
   // School Control Room & Smart Academic Calendar
   controlRoom?: import('./controlRoomCalendar').ControlRoomWorkspaceBundle;
   academicCalendar?: import('./controlRoomCalendar').AcademicCalendarState;
+  // Centralized Smart Marks Master
+  marksMaster?: import('./marksMaster').MarksMasterState;
 }
 
 export type WorkspaceTab =

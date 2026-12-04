@@ -270,6 +270,8 @@ export interface DatabaseState {
   idCardRecords?: import('../src/types/idCardAndFamily').IdCardRecord[];
   teacherAvailabilityOverrides?: import('../src/types/idCardAndFamily').TeacherAvailabilityOverride[];
   teacherAvailabilityConfigs?: import('../src/types/idCardAndFamily').TeacherAvailabilityConfig[];
+  // Centralized Smart Marks Master (per schoolId)
+  marksMasterBySchool?: Record<string, import('../src/types/marksMaster').MarksMasterState>;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

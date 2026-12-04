@@ -64,6 +64,10 @@ import {
   registerMarksRoutes,
 } from './server/marksRoutes.ts';
 import {
+  ensureMarksMasterInitialized,
+  registerMarksMasterRoutes,
+} from './server/marksMasterRoutes.ts';
+import {
   buildInteractiveLearningOverviewForRole,
   ensureInteractiveLearningInitialized,
   registerInteractiveLearningRoutes,
@@ -1421,9 +1425,12 @@ async function startServer() {
                 }
               : act,
           );
-    const schoolMarks = db.examMarks.filter(
-      (m) => m.schoolId === schoolId && visibleStudentIds.has(m.studentId),
-    );
+    const schoolMarks = db.examMarks.filter((m) => {
+      if (m.schoolId !== schoolId || !visibleStudentIds.has(m.studentId)) return false;
+      // Never expose unpublished/draft marks to parents or students
+      if (isParentOrStudent && m.publicationStatus === 'Unpublished') return false;
+      return true;
+    });
     const schoolAttendance = isCounsellor
       ? []
       : db.attendance.filter(
@@ -1495,7 +1502,8 @@ async function startServer() {
     const seededResMutated = ensureSchoolSpecificResourcesSeeded(db);
     const seededEvPlansMutated = ensureEventsAndPlansInitialized(db, schoolId);
     const seededMarksMutated = ensureMarksCategoriesInitialized(db, schoolId);
-    if (seededResMutated || seededEvPlansMutated || seededMarksMutated) {
+    const seededMarksMasterMutated = ensureMarksMasterInitialized(db, schoolId);
+    if (seededResMutated || seededEvPlansMutated || seededMarksMutated || seededMarksMasterMutated) {
       saveDb();
     }
 
@@ -1869,6 +1877,19 @@ async function startServer() {
         },
       }),
       timetableMasterConfig: db.timetableMasterConfigs?.[schoolId],
+      marksMaster: (() => {
+        const rawMaster = db.marksMasterBySchool?.[schoolId];
+        if (!rawMaster) return undefined;
+        if (isParentOrStudent) {
+          return {
+            assessments: rawMaster.assessments.filter((a) => a.active),
+            schemes: rawMaster.schemes,
+            sheets: rawMaster.sheets.filter((s) => s.status === 'Published'),
+            changeLogs: [],
+          };
+        }
+        return rawMaster;
+      })(),
       substituteRuleConfig: isLeadership ? db.substituteRuleConfigs?.[schoolId] : undefined,
       teacherCapabilityProfiles: isLeadership
         ? (db.teacherCapabilityProfiles || []).filter((p) => p.schoolId === schoolId)
@@ -8844,6 +8865,7 @@ async function startServer() {
   registerTransportRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerEventsAndPlansRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerMarksRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerMarksMasterRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerInteractiveLearningRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCampusAdminRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerDefaulterNotificationRoutes(app, { requireAuth, requireRoles, appendAuditLog });

@@ -171,6 +171,26 @@ const ClassManagementModule = lazy(() =>
     default: m.ClassManagementModule,
   })),
 );
+const StaffManagementOsModule = lazy(() =>
+  import('./modules/StaffManagementOsModule').then((m) => ({
+    default: m.StaffManagementOsModule,
+  })),
+);
+const AiAdmissionStrategistModule = lazy(() =>
+  import('./modules/AiAdmissionStrategistModule').then((m) => ({
+    default: m.AiAdmissionStrategistModule,
+  })),
+);
+const ScholarshipTestSeriesModule = lazy(() =>
+  import('./modules/ScholarshipTestSeriesModule').then((m) => ({
+    default: m.ScholarshipTestSeriesModule,
+  })),
+);
+const AiSchoolIntelligenceModule = lazy(() =>
+  import('./modules/AiSchoolIntelligenceModule').then((m) => ({
+    default: m.AiSchoolIntelligenceModule,
+  })),
+);
 const BoardPreboardPlannerModule = lazy(() =>
   import('./modules/BoardPreboardPlannerModule').then((m) => ({
     default: m.BoardPreboardPlannerModule,
@@ -442,6 +462,34 @@ const NAV_ITEMS: Array<{
     section: 'Daily Desk',
     icon: LayoutGrid,
     roles: ['school_admin', 'principal', 'coordinator', 'teacher'],
+  },
+  {
+    id: 'ai_school_intelligence',
+    label: 'AI School Intelligence OS',
+    section: 'School Operations',
+    icon: Cpu,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator'],
+  },
+  {
+    id: 'staff_management_os',
+    label: 'Staff Management 360°',
+    section: 'School Operations',
+    icon: Briefcase,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'accountant', 'teacher'],
+  },
+  {
+    id: 'ai_admission_strategist',
+    label: 'AI Admission Strategist',
+    section: 'School Operations',
+    icon: Compass,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'counsellor'],
+  },
+  {
+    id: 'scholarship_series',
+    label: 'Scholarship Test Series',
+    section: 'Assessments & Growth',
+    icon: Target,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'teacher', 'student', 'parent'],
   },
   {
     id: 'seating_plan',
@@ -1003,7 +1051,11 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         item.id === 'flagship_products' ||
         item.id === 'study_iq_admin' ||
         item.id === 'counselling_hub_admin' ||
-        item.id === 'payment_config'
+        item.id === 'payment_config' ||
+        item.id === 'ai_school_intelligence' ||
+        item.id === 'staff_management_os' ||
+        item.id === 'ai_admission_strategist' ||
+        item.id === 'scholarship_series'
       );
     }
     if (item.id === 'website_studio') {
@@ -2317,6 +2369,35 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   onRefresh={onRefresh}
                   onNavigateTab={commitTabChange}
                   onOpenStudent={openStudentProfile}
+                />
+              )}
+              {activeTab === 'staff_management_os' && (
+                <StaffManagementOsModule
+                  data={data}
+                  token={token}
+                  onRefresh={onRefresh}
+                  onNavigateTab={commitTabChange}
+                />
+              )}
+              {activeTab === 'ai_admission_strategist' && (
+                <AiAdmissionStrategistModule
+                  data={data}
+                  token={token}
+                  onRefresh={onRefresh}
+                />
+              )}
+              {activeTab === 'scholarship_series' && (
+                <ScholarshipTestSeriesModule
+                  data={data}
+                  token={token}
+                  onRefresh={onRefresh}
+                />
+              )}
+              {activeTab === 'ai_school_intelligence' && (
+                <AiSchoolIntelligenceModule
+                  data={data}
+                  token={token}
+                  onNavigateTab={commitTabChange}
                 />
               )}
               {activeTab === 'seating_plan' && (

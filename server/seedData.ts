@@ -254,6 +254,16 @@ export interface DatabaseState {
   schoolWebsitesBySchool?: Record<string, import('../src/types/schoolWebsite').SchoolWebsiteProfile>;
   websiteBuilderConfigs?: Record<string, import('../src/types/websiteBuilder').WebsiteCustomizationConfig>;
   studentTransferRequests?: import('../src/types').StudentTransferApprovalRequest[];
+  // Rai Plus School OS Extensions (Staff OS, AI Admission Strategist, Scholarship Series)
+  staffClassAllocations?: import('../src/types/schoolOs').StaffClassAllocationRecord[];
+  staffPromotions?: import('../src/types/schoolOs').StaffPromotionRecord[];
+  staffSalaryPayments?: import('../src/types/schoolOs').StaffSalaryPaymentEntry[];
+  admissionTargetPlans?: Record<string, import('../src/types/schoolOs').AdmissionTargetPlan>;
+  retentionInterventionTasks?: import('../src/types/schoolOs').RetentionInterventionTask[];
+  scholarshipExams?: import('../src/types/schoolOs').ScholarshipExam[];
+  scholarshipRegistrations?: import('../src/types/schoolOs').ScholarshipRegistration[];
+  scholarshipAttempts?: import('../src/types/schoolOs').ScholarshipAttempt[];
+  aiRecommendationDecisions?: import('../src/types/schoolOs').AiRecommendationDecision[];
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

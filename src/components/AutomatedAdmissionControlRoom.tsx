@@ -815,18 +815,18 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
   return (
     <div className="space-y-5">
       {/* ==================== 1. UNIFIED SCOREBOARD HERO + CONFIRM TARGETS ==================== */}
-      <section className="rounded-2xl bg-[#4fb3e8] text-[#08192c] p-5 sm:p-6 shadow-sm space-y-4">
+      <section className="rounded-2xl bg-gradient-to-br from-[#0D1E33] via-[#142B46] to-[#1E3A5F] text-white border border-[#D6B66D]/30 p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#10223a] px-3 py-0.5 text-[11px] font-bold text-[#F5D68A] uppercase tracking-wider mb-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#142B46] px-3 py-0.5 text-[11px] font-bold text-[#D6B66D] uppercase tracking-wider mb-1.5">
               <Sparkles className="h-3 w-3" />
               Automated Rai Plus Admission Strategist &amp; Funnel Control Room
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#08192c]">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               {cfg.school} · Session {cfg.session}
             </h2>
             {cfg.liveStats && (
-              <p className="text-xs font-semibold text-[#08192c]/80 mt-0.5">
+              <p className="text-xs font-semibold text-[#E6DAC3]/85 mt-0.5">
                 Live ERP: {fmt(cfg.liveStats.totalEnrolledStudents)} enrolled ·{' '}
                 {fmt(cfg.liveStats.totalOpenLeads)} open CRM leads ·{' '}
                 {R.effectiveRetentionPct}% retention · {R.badDebtPct}% bad debt est. ·{' '}
@@ -838,7 +838,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#10223a]">
+            <div className="flex items-center gap-1.5 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#142B46]">
               <span>Annual Target</span>
               <input
                 type="number"
@@ -846,17 +846,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 max={5000}
                 value={quickAnnualTarget}
                 onChange={(e) => setQuickAnnualTarget(Number(e.target.value) || 0)}
-                className="w-20 rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-xs font-extrabold text-[#10223a]"
+                className="w-20 rounded border border-slate-300 bg-white px-2 py-0.5 font-mono tabular-nums text-xs font-extrabold text-[#142B46]"
               />
               <button
                 type="button"
                 onClick={handleScaleAnnualTarget}
-                className="rounded-lg bg-[#10223a] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1a3354] cursor-pointer"
+                className="rounded-lg bg-[#142B46] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1E3A5F] cursor-pointer"
               >
                 Auto-Scale
               </button>
             </div>
-            <label className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#10223a]">
+            <label className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-[#142B46]">
               <span>Plan Date</span>
               <input
                 type="date"
@@ -865,7 +865,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                   setCfg({ ...cfg, planDate: e.target.value === todayStr() ? '' : e.target.value });
                   setDirty(true);
                 }}
-                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-mono font-bold text-[#10223a]"
+                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-mono tabular-nums font-bold text-[#142B46]"
               />
             </label>
           </div>
@@ -873,9 +873,9 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
         {/* Scoreboard Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 rounded-2xl bg-[#10223a] text-white p-5 flex flex-col justify-between gap-3">
+          <div className="lg:col-span-5 rounded-2xl bg-[#0D1E33]/85 border border-[#D6B66D]/25 text-white p-5 flex flex-col justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-sky-200/80">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#D6B66D]">
                 New Admissions Still Needed
               </p>
               <div className="mt-1 font-display text-5xl sm:text-6xl font-extrabold tracking-tight leading-none">
@@ -887,7 +887,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             </div>
             <div className="h-2.5 w-full rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#ff7a1a] transition-all"
+                className="h-full rounded-full bg-[#D6B66D] text-[#0D1E33] transition-all"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -943,16 +943,16 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             ].map((t) => (
               <div
                 key={t.label}
-                className="rounded-xl bg-white/95 p-3.5 text-[#10223a] flex flex-col justify-between"
+                className="rounded-xl bg-[#FAF8F4] border border-[#E6DAC3] p-3.5 text-[#142B46] flex flex-col justify-between"
               >
                 <span className="text-[11px] font-semibold text-slate-500">{t.label}</span>
                 <div className="font-display text-2xl font-extrabold leading-tight mt-0.5">
                   {t.val}
                 </div>
-                <div className="text-xs font-semibold text-[#10223a] mt-0.5">{t.sub}</div>
+                <div className="text-xs font-semibold text-[#142B46] mt-0.5">{t.sub}</div>
                 <span
                   className={`text-[11px] mt-0.5 ${
-                    t.hot ? 'font-bold text-[#ff7a1a]' : 'text-slate-500'
+                    t.hot ? 'font-bold text-[#8A6820]' : 'text-slate-500'
                   }`}
                 >
                   {t.foot}
@@ -969,7 +969,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               type="button"
               disabled={saving}
               onClick={handleConfirmTargetsAndGenerate}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F7A57] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E5C3E] shadow-sm cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               {cfg.targetsConfirmed
@@ -980,7 +980,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff7a1a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#e5680f] shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6B66D] text-[#0D1E33] px-3.5 py-2 text-xs font-bold text-[#0D1E33] hover:bg-[#C29E4F] shadow-sm cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Saving...' : 'Save Draft'}
@@ -988,15 +988,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <button
               type="button"
               onClick={handleSyncLiveErp}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10223a] px-3 py-2 text-xs font-bold text-white hover:bg-[#1a3354] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B46] px-3 py-2 text-xs font-bold text-white hover:bg-[#1E3A5F] cursor-pointer"
             >
-              <Database className="h-3.5 w-3.5 text-[#4fb3e8]" />
+              <Database className="h-3.5 w-3.5 text-[#D6B66D]" />
               Sync Live ERP
             </button>
             <button
               type="button"
               onClick={() => setShowSettings((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/90 px-3 py-2 text-xs font-bold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/25 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 hover:bg-white cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" />
               {showSettings ? 'Hide Settings' : 'Rates, Fee Hike & Bad Debt'}
@@ -1004,27 +1004,27 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <button
               type="button"
               onClick={handleCopySettings}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-2.5 py-2 text-xs font-semibold text-white hover:bg-white/20 hover:bg-white cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={handleResetDefaults}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-2.5 py-2 text-xs font-semibold text-white hover:bg-white/20 hover:bg-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/20 px-2.5 py-2 text-xs font-semibold text-white hover:bg-white/20 hover:bg-white cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
             </button>
           </div>
           {dirty && (
-            <span className="rounded-full bg-[#10223a] px-3 py-1 text-[11px] font-bold text-[#ff7a1a]">
+            <span className="rounded-full bg-[#142B46] px-3 py-1 text-[11px] font-bold text-[#8A6820]">
               Unsaved changes
             </span>
           )}
@@ -1064,7 +1064,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                   {d.title}
                 </div>
                 <p className="text-[11px] opacity-90">{d.detail}</p>
-                <p className="text-[11px] font-bold text-[#10223a]">Recommended Fix: {d.fix}</p>
+                <p className="text-[11px] font-bold text-[#142B46]">Recommended Fix: {d.fix}</p>
               </div>
             ))}
           </div>
@@ -1073,17 +1073,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
       {/* ==================== 3. EXECUTIVE RETENTION, STUDENT & REALISTIC 6–8% REVENUE STRIP ==================== */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-[#d5e3ee] bg-white p-4 space-y-1">
+        <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
             <span>Total Projected Students</span>
-            <Users className="h-4 w-4 text-[#10223a]" />
+            <Users className="h-4 w-4 text-[#142B46]" />
           </div>
-          <div className="font-display text-3xl font-extrabold text-[#10223a]">
+          <div className="font-display text-3xl font-extrabold text-[#142B46]">
             {fmt(R.projTotal)}
           </div>
           <div className="text-xs text-slate-600">
             <strong className="text-emerald-700">{fmt(R.totalRetainedMovingUp)}</strong> retained +{' '}
-            <strong className="text-[#ff7a1a]">{fmt(R.target)}</strong> new targets
+            <strong className="text-[#8A6820]">{fmt(R.target)}</strong> new targets
           </div>
           <div className="text-[11px] text-slate-400">
             Current strength: {fmt(R.totalNow)} students
@@ -1122,7 +1122,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <HeartHandshake className="h-4 w-4 text-rose-700" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-3xl font-extrabold text-[#10223a]">
+            <span className="font-display text-3xl font-extrabold text-[#142B46]">
               {R.effectiveRetentionPct}%
             </span>
             <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
@@ -1157,7 +1157,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
           </div>
           <div className="text-xs text-indigo-900">
             Existing staff absorb <strong>{R.absorbedSections}</strong> · Hire{' '}
-            <strong className="text-[#ff7a1a]">{R.additionalTeachersNeeded}</strong> teacher(s)
+            <strong className="text-[#8A6820]">{R.additionalTeachersNeeded}</strong> teacher(s)
           </div>
           <div className="text-[11px] text-indigo-700">
             Extra buses: <strong>+{R.extraBusesNeeded}</strong> · Free periods:{' '}
@@ -1167,10 +1167,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       </section>
 
       {/* ==================== 4. CUSTOMIZABLE TEACHER ADMISSION TEAM & TARGET ALLOTMENT ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-3">
+      <section className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-xl font-bold text-[#10223a]">
+            <h3 className="font-display text-xl font-bold text-[#142B46]">
               Customizable Admission Team (From School Teachers) &amp; Target Allotment
             </h3>
             <p className="text-xs text-slate-500">
@@ -1181,7 +1181,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <select
               value={teacherToAddId}
               onChange={(e) => setTeacherToAddId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#10223a]"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#142B46]"
             >
               <option value="">+ Select Teacher to Add...</option>
               {availableToAdd.map((t) => (
@@ -1211,7 +1211,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 setTeacherToAddId('');
                 setDirty(true);
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#10223a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1a3354] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3A5F] disabled:opacity-40 cursor-pointer"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Add Teacher
@@ -1225,7 +1225,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 setDirty(true);
                 pushToast(`Auto-allotted ${fmt(R.remain)} remaining admissions across ${team.length} teacher(s).`, 'success');
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#ff7a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#e5680f] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#D6B66D] text-[#0D1E33] px-3 py-1.5 text-xs font-bold text-[#0D1E33] hover:bg-[#C29E4F] disabled:opacity-40 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Auto-Allot Targets Across Team
@@ -1236,7 +1236,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="bg-[#FAF4EC] border-b border-[#E5D7C3] text-[#10223a]">
+              <tr className="bg-[#FAF5EC] border-b border-[#E5D7C3] text-[#142B46]">
                 <th className="px-2.5 py-2 text-left">Teacher</th>
                 <th className="px-2 py-2 text-left">Admission Role</th>
                 <th className="px-2 py-2 text-left">Assigned Route / Class Focus</th>
@@ -1263,7 +1263,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                   return (
                     <tr key={member.teacherId} className="border-b border-slate-100">
                       <td className="px-2.5 py-1.5">
-                        <div className="font-bold text-[#10223a]">{member.teacherName}</div>
+                        <div className="font-bold text-[#142B46]">{member.teacherName}</div>
                         <div className="text-[10px] text-slate-500">{member.designation}</div>
                       </td>
                       <td className="px-2 py-1.5">
@@ -1313,11 +1313,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                               setCfg({ ...cfg, admissionTeam: next });
                               setDirty(true);
                             }}
-                            className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right font-mono text-xs font-bold"
+                            className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right font-mono tabular-nums text-xs font-bold"
                           />
                         </td>
                       ))}
-                      <td className="px-2 py-1.5 text-right font-mono font-bold text-[#10223a]">
+                      <td className="px-2 py-1.5 text-right font-mono tabular-nums font-bold text-[#142B46]">
                         {share}%
                       </td>
                       <td className="px-2 py-1.5 text-right">
@@ -1343,18 +1343,18 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 })
               )}
               {team.length > 0 && (
-                <tr className="bg-[#e6f4fc]/70 font-extrabold text-[#10223a]">
+                <tr className="bg-[#FAF5EC] font-extrabold text-[#142B46]">
                   <td className="px-2.5 py-2" colSpan={3}>
                     Team Total ({team.length} Teachers)
                   </td>
-                  <td className="px-2 py-2 text-right font-mono">
+                  <td className="px-2 py-2 text-right font-mono tabular-nums">
                     {fmt(R.teamAllottedTarget)}{' '}
                     <span className="text-[10px] font-normal text-slate-600">/ {fmt(R.remain)}</span>
                   </td>
-                  <td className="px-2 py-2 text-right font-mono">
+                  <td className="px-2 py-2 text-right font-mono tabular-nums">
                     {fmt(R.teamWeeklyHvCapacity)}/wk
                   </td>
-                  <td className="px-2 py-2 text-right font-mono">
+                  <td className="px-2 py-2 text-right font-mono tabular-nums">
                     {fmt(team.reduce((s, m) => s + (Number(m.weeklyCallsQuota) || 0), 0))}/wk
                   </td>
                   <td colSpan={2} />
@@ -1366,12 +1366,12 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       </section>
 
       {/* ==================== 5. AUTOMATED MULTI-CHANNEL ADMISSION STRATEGY BLUEPRINT ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
+      <section className="rounded-2xl border border-[#E6DAC3] bg-[#FAF5EC] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <Megaphone className="h-4 w-4 text-[#10223a]" />
-              <h3 className="font-display text-xl font-bold text-[#10223a]">
+              <Megaphone className="h-4 w-4 text-[#142B46]" />
+              <h3 className="font-display text-xl font-bold text-[#142B46]">
                 Automated Multi-Channel Admission Strategy Blueprint
               </h3>
             </div>
@@ -1398,11 +1398,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             return (
               <div
                 key={ch.key}
-                className="rounded-xl border border-[#d5e3ee] bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-xs"
+                className="rounded-xl border border-[#E6DAC3] bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-xs"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#10223a] px-2.5 py-0.5 text-[10px] font-bold text-[#F5D68A]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#142B46] px-2.5 py-0.5 text-[10px] font-bold text-[#D6B66D]">
                       <Award className="h-3 w-3" />
                       {ch.sharePct > 0 ? `${ch.sharePct}% Share · ${fmt(ch.targetAdmissions)} Adm` : 'Revenue Shield'}
                     </span>
@@ -1412,7 +1412,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                       </span>
                     )}
                   </div>
-                  <h4 className="font-display text-sm font-extrabold text-[#10223a]">{ch.name}</h4>
+                  <h4 className="font-display text-sm font-extrabold text-[#142B46]">{ch.name}</h4>
                   <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-700">
                     {ch.playbook.map((item, i) => (
                       <li key={i}>{item}</li>
@@ -1427,9 +1427,9 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
       {/* ==================== COLLAPSIBLE SETTINGS & WEIGHTS ==================== */}
       {showSettings && (
-        <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
+        <section className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-4">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#10223a]">
+            <h3 className="font-display text-lg font-bold text-[#142B46]">
               Conversion Rates, Fee Increment (Max 10%), Bad Debt % &amp; Seasonality Weights
             </h3>
             <p className="text-xs text-slate-500">
@@ -1476,14 +1476,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                     }
                     setDirty(true);
                   }}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs font-bold text-[#10223a]"
+                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono tabular-nums text-xs font-bold text-[#142B46]"
                 />
               </label>
             ))}
           </div>
 
           <div>
-            <div className="text-xs font-bold text-[#10223a] mb-2">
+            <div className="text-xs font-bold text-[#142B46] mb-2">
               Monthly Seasonality Weights (Automated Month-Wise Distribution)
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 text-xs">
@@ -1501,7 +1501,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                       });
                       setDirty(true);
                     }}
-                    className="rounded-lg border border-slate-300 px-2 py-1 font-mono text-xs font-bold text-right"
+                    className="rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums text-xs font-bold text-right"
                   />
                 </label>
               ))}
@@ -1511,9 +1511,9 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       )}
 
       {/* ==================== 6. MONTH-BY-MONTH AUTOMATED STRATEGIST PLAN + SVG CHART ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
+      <section className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-4">
         <div>
-          <h3 className="font-display text-xl font-bold text-[#10223a]">
+          <h3 className="font-display text-xl font-bold text-[#142B46]">
             Month-by-Month Automated Target &amp; Funnel Plan
           </h3>
           <p className="text-xs text-slate-500">
@@ -1528,8 +1528,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 const y = 24 + (240 - 54) * (1 - t);
                 return (
                   <g key={t}>
-                    <line x1="42" x2="788" y1={y} y2={y} stroke="#d5e3ee" />
-                    <text x="36" y={y + 4} textAnchor="end" fontSize="11" fill="#4d6077">
+                    <line x1="42" x2="788" y1={y} y2={y} stroke="#E6DAC3" />
+                    <text x="36" y={y + 4} textAnchor="end" fontSize="11" fill="#64748B">
                       {Math.round(maxMonthAdm * t)}
                     </text>
                   </g>
@@ -1557,7 +1557,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                             width={bw * 0.64}
                             height={Math.max(2, h)}
                             rx="4"
-                            fill={i === 0 ? '#ff7a1a' : '#4fb3e8'}
+                            fill={i === 0 ? '#D6B66D' : '#142B46'}
                           />
                           {x.adm > 0 && (
                             <text
@@ -1566,7 +1566,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                               textAnchor="middle"
                               fontSize="11"
                               fontWeight="700"
-                              fill="#10223a"
+                              fill="#142B46"
                             >
                               {x.adm}
                             </text>
@@ -1576,7 +1576,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                             y="228"
                             textAnchor="middle"
                             fontSize="11"
-                            fill="#4d6077"
+                            fill="#64748B"
                           >
                             {MN[x.m - 1]}
                           </text>
@@ -1586,7 +1586,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                     <polyline
                       points={pts.join(' ')}
                       fill="none"
-                      stroke="#10223a"
+                      stroke="#2F7A57"
                       strokeWidth="2"
                       strokeDasharray="4 4"
                     />
@@ -1600,7 +1600,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#d5e3ee] text-slate-500">
+              <tr className="border-b border-[#E6DAC3] text-slate-500">
                 <th className="py-2 text-left">Month</th>
                 <th className="py-2 text-left">Phase</th>
                 <th className="py-2 text-right">Admissions</th>
@@ -1619,39 +1619,39 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 const wks = Math.max(1, (daysInMonth(x.y, x.m) * x.frac) / 7);
                 return (
                   <tr key={`${x.y}-${x.m}`} className="border-b border-slate-100">
-                    <td className="py-1.5 font-semibold text-[#10223a]">
+                    <td className="py-1.5 font-semibold text-[#142B46]">
                       {MN[x.m - 1]} {x.y}
                       {x.frac < 1 ? ' (part)' : ''}
                     </td>
                     <td className="py-1.5 text-slate-600">{phaseLabel(x.m)}</td>
-                    <td className="py-1.5 text-right font-mono font-bold text-[#10223a]">{fmt(x.adm)}</td>
-                    <td className="py-1.5 text-right font-mono">{fmt(x.reg)}</td>
-                    <td className="py-1.5 text-right font-mono">{fmt(x.vis)}</td>
-                    <td className="py-1.5 text-right font-mono text-slate-600">{fmt(x.demo)}</td>
-                    <td className="py-1.5 text-right font-mono">{fmt(x.inq)}</td>
-                    <td className="py-1.5 text-right font-mono">{fmt(x.hv)}</td>
-                    <td className="py-1.5 text-right font-mono font-semibold text-[#ff7a1a]">
+                    <td className="py-1.5 text-right font-mono tabular-nums font-bold text-[#142B46]">{fmt(x.adm)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums">{fmt(x.reg)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums">{fmt(x.vis)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums text-slate-600">{fmt(x.demo)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums">{fmt(x.inq)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums">{fmt(x.hv)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums font-semibold text-[#8A6820]">
                       {fmt(x.hv / wks)}
                     </td>
-                    <td className="py-1.5 text-right font-mono text-slate-600">{fmtInr(x.budgetInr)}</td>
-                    <td className="py-1.5 text-right font-mono font-semibold text-emerald-700">
+                    <td className="py-1.5 text-right font-mono tabular-nums text-slate-600">{fmtInr(x.budgetInr)}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums font-semibold text-emerald-700">
                       {fmtInr(x.newRevenueInr)}
                     </td>
                   </tr>
                 );
               })}
-              <tr className="bg-[#e6f4fc]/70 font-extrabold text-[#10223a]">
+              <tr className="bg-[#FAF5EC] font-extrabold text-[#142B46]">
                 <td className="py-2">Total</td>
                 <td />
-                <td className="py-2 text-right font-mono">{fmt(R.remain)}</td>
-                <td className="py-2 text-right font-mono">{fmt(R.tot.reg)}</td>
-                <td className="py-2 text-right font-mono">{fmt(R.tot.vis)}</td>
-                <td className="py-2 text-right font-mono">{fmt(R.tot.demo)}</td>
-                <td className="py-2 text-right font-mono">{fmt(R.tot.inq)}</td>
-                <td className="py-2 text-right font-mono">{fmt(R.tot.hv)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.remain)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.tot.reg)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.tot.vis)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.tot.demo)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.tot.inq)}</td>
+                <td className="py-2 text-right font-mono tabular-nums">{fmt(R.tot.hv)}</td>
                 <td />
-                <td className="py-2 text-right font-mono">{fmtInr(R.tot.budgetInr)}</td>
-                <td className="py-2 text-right font-mono text-emerald-800">
+                <td className="py-2 text-right font-mono tabular-nums">{fmtInr(R.tot.budgetInr)}</td>
+                <td className="py-2 text-right font-mono tabular-nums text-emerald-800">
                   {fmtInr(R.totalNewAdmRevenueInr)}
                 </td>
               </tr>
@@ -1661,17 +1661,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       </section>
 
       {/* ==================== 7. INTEGRATED CLASS-WISE RETENTION, TARGETS, REVENUE & SECTIONS ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
+      <section className="rounded-2xl border border-[#E6DAC3] bg-[#FAF5EC] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-xl font-bold text-[#10223a]">
+            <h3 className="font-display text-xl font-bold text-[#142B46]">
               Integrated Class-Wise Retention, Targets, Collectible Revenue &amp; Sections
             </h3>
             <p className="text-xs text-slate-600">
               Total Projected = Retained Move-Up + New Targets. Revenue reflects +{R.cappedFeeIncPct}% fee increment &amp; -{R.badDebtPct}% bad debt.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 rounded-lg border border-[#d5e3ee] bg-white px-3 py-1.5 text-xs font-bold text-[#10223a] cursor-pointer">
+          <label className="inline-flex items-center gap-2 rounded-lg border border-[#E6DAC3] bg-white px-3 py-1.5 text-xs font-bold text-[#142B46] cursor-pointer">
             <input
               type="checkbox"
               checked={usePerClassRetention}
@@ -1681,10 +1681,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
           </label>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[#d5e3ee] bg-white">
+        <div className="overflow-x-auto rounded-xl border border-[#E6DAC3] bg-white">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="bg-[#10223a] text-white">
+              <tr className="bg-[#142B46] text-white">
                 <th className="px-2.5 py-2 text-left">Class</th>
                 <th className="px-2 py-2 text-right">Now</th>
                 <th className="px-2 py-2 text-right">At-Risk</th>
@@ -1702,7 +1702,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <tbody>
               {R.cls.map((c, idx) => (
                 <tr key={c.c} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="px-2.5 py-1.5 font-bold text-[#10223a]">{c.c}</td>
+                  <td className="px-2.5 py-1.5 font-bold text-[#142B46]">{c.c}</td>
                   <td className="px-1.5 py-1 text-right">
                     <input
                       type="number"
@@ -1716,10 +1716,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold"
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono tabular-nums text-xs font-semibold"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums">
                     {c.atRisk > 0 ? (
                       <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                         {c.atRisk}
@@ -1744,10 +1744,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-semibold text-emerald-700"
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono tabular-nums text-xs font-semibold text-emerald-700"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono text-slate-600">{fmt(c.up)}</td>
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums text-slate-600">{fmt(c.up)}</td>
                   <td className="px-1.5 py-1 text-right">
                     <input
                       type="number"
@@ -1763,7 +1763,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs font-bold text-[#10223a]"
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono tabular-nums text-xs font-bold text-[#142B46]"
                     />
                   </td>
                   <td className="px-1.5 py-1 text-right">
@@ -1779,17 +1779,17 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs"
+                      className="w-14 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono tabular-nums text-xs"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono font-bold">
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums font-bold">
                     {c.rem > 0 ? (
-                      <span className="text-[#ff7a1a]">{fmt(c.rem)}</span>
+                      <span className="text-[#8A6820]">{fmt(c.rem)}</span>
                     ) : (
                       <span className="text-emerald-700">Done</span>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono font-extrabold text-[#10223a]">
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums font-extrabold text-[#142B46]">
                     {fmt(c.proj)}
                   </td>
                   <td className="px-1.5 py-1 text-right">
@@ -1808,37 +1808,37 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-20 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono text-xs"
+                      className="w-20 rounded border border-slate-200 bg-white px-1.5 py-1 text-right font-mono tabular-nums text-xs"
                     />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono font-bold text-emerald-700">
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums font-bold text-emerald-700">
                     {fmtInr(c.totalProjRevInr)}
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono">
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums">
                     {c.sec}→{c.need}{' '}
-                    {c.add > 0 && <strong className="text-[#ff7a1a]">(+{c.add})</strong>}
+                    {c.add > 0 && <strong className="text-[#8A6820]">(+{c.add})</strong>}
                   </td>
                 </tr>
               ))}
-              <tr className="bg-[#FAF4EC] font-extrabold text-[#10223a]">
+              <tr className="bg-[#FAF5EC] font-extrabold text-[#142B46]">
                 <td className="px-2.5 py-2">Total</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.totalNow)}</td>
-                <td className="px-2 py-2 text-right font-mono text-rose-700">{R.totalAtRisk}</td>
-                <td className="px-2 py-2 text-right font-mono text-emerald-700">
+                <td className="px-2 py-2 text-right font-mono tabular-nums">{fmt(R.totalNow)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums text-rose-700">{R.totalAtRisk}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums text-emerald-700">
                   {R.effectiveRetentionPct}%
                 </td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.totalRetainedMovingUp)}</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.target)}</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.admitted)}</td>
-                <td className="px-2 py-2 text-right font-mono text-[#ff7a1a]">{fmt(R.remain)}</td>
-                <td className="px-2 py-2 text-right font-mono">{fmt(R.projTotal)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums">{fmt(R.totalRetainedMovingUp)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums">{fmt(R.target)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums">{fmt(R.admitted)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums text-[#8A6820]">{fmt(R.remain)}</td>
+                <td className="px-2 py-2 text-right font-mono tabular-nums">{fmt(R.projTotal)}</td>
                 <td />
-                <td className="px-2 py-2 text-right font-mono text-emerald-800">
+                <td className="px-2 py-2 text-right font-mono tabular-nums text-emerald-800">
                   {fmtInr(R.totalProjectedCollectibleInr)}
                 </td>
-                <td className="px-2 py-2 text-right font-mono">
+                <td className="px-2 py-2 text-right font-mono tabular-nums">
                   {R.curSec}→{R.curSec + R.newSec}{' '}
-                  <span className="text-[#ff7a1a]">(+{R.newSec})</span>
+                  <span className="text-[#8A6820]">(+{R.newSec})</span>
                 </td>
               </tr>
             </tbody>
@@ -1847,10 +1847,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       </section>
 
       {/* ==================== 8. ROUTE-WISE FIELD & BUS NEEDS ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-3">
+      <section className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-xl font-bold text-[#10223a]">
+            <h3 className="font-display text-xl font-bold text-[#142B46]">
               Route-Wise Field Work &amp; Bus Capacity
             </h3>
             <p className="text-xs text-slate-500">
@@ -1876,7 +1876,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               });
               setDirty(true);
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#10223a] hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#142B46] hover:bg-slate-50 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Route
@@ -1886,7 +1886,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#d5e3ee] text-slate-500">
+              <tr className="border-b border-[#E6DAC3] text-slate-500">
                 <th className="py-2 text-left">Route</th>
                 <th className="py-2 text-left">Villages / Stops</th>
                 <th className="py-2 text-right">Share %</th>
@@ -1951,13 +1951,13 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                         });
                         setDirty(true);
                       }}
-                      className="w-14 rounded border border-slate-200 px-1.5 py-1 text-right font-mono text-xs"
+                      className="w-14 rounded border border-slate-200 px-1.5 py-1 text-right font-mono tabular-nums text-xs"
                     />
                   </td>
-                  <td className="py-1.5 text-right font-mono font-bold text-[#10223a]">{fmt(rt.f.adm)}</td>
-                  <td className="py-1.5 text-right font-mono">{fmt(rt.f.inq)}</td>
-                  <td className="py-1.5 text-right font-mono">{fmt(rt.f.hv)}</td>
-                  <td className="py-1.5 text-right font-mono font-semibold text-[#ff7a1a]">
+                  <td className="py-1.5 text-right font-mono tabular-nums font-bold text-[#142B46]">{fmt(rt.f.adm)}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums">{fmt(rt.f.inq)}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums">{fmt(rt.f.hv)}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums font-semibold text-[#8A6820]">
                     {fmt(rt.hvWeek)}
                   </td>
                   {(['riders', 'buses', 'seats'] as const).map((field) => (
@@ -1975,15 +1975,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                           });
                           setDirty(true);
                         }}
-                        className="w-14 rounded border border-slate-200 px-1.5 py-1 text-right font-mono text-xs"
+                        className="w-14 rounded border border-slate-200 px-1.5 py-1 text-right font-mono tabular-nums text-xs"
                       />
                     </td>
                   ))}
-                  <td className="py-1.5 text-right font-mono">
+                  <td className="py-1.5 text-right font-mono tabular-nums">
                     {fmt(rt.ridersNext)} / {fmt(rt.seats)}
                   </td>
-                  <td className="py-1.5 text-right font-mono font-bold">
-                    {rt.extra > 0 ? <span className="text-[#ff7a1a]">+{rt.extra}</span> : '—'}
+                  <td className="py-1.5 text-right font-mono tabular-nums font-bold">
+                    {rt.extra > 0 ? <span className="text-[#8A6820]">+{rt.extra}</span> : '—'}
                   </td>
                   <td className="py-1.5 pl-1">
                     <button

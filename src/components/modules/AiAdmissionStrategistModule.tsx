@@ -11,6 +11,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UserPlus,
 } from 'lucide-react';
 import {
   CONTINUATION_STAGES,
@@ -23,6 +24,7 @@ import {
 import type { WorkspaceData } from '../../types/workspace';
 import { apiRequest } from '../../utils/api';
 import { AutomatedAdmissionControlRoom } from '../AutomatedAdmissionControlRoom';
+import { AdmissionsAndCareerModule } from './AdmissionsAndCareerModule';
 
 interface AiAdmissionStrategistModuleProps {
   data: WorkspaceData;
@@ -148,7 +150,7 @@ interface StrategistOverview {
 const INR = new Intl.NumberFormat('en-IN');
 const fmtInr = (n: number) => `₹${INR.format(Math.round(n || 0))}`;
 
-type StrategistTab = 'control_room' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
+type StrategistTab = 'control_room' | 'crm' | 'predictions' | 'retention' | 'continuation' | 'capacity' | 'campaigns';
 
 interface ContinuationOverview {
   stages: ContinuationStage[];
@@ -166,6 +168,7 @@ interface ContinuationOverview {
 export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModuleProps> = ({
   data,
   token,
+  onRefresh,
 }) => {
   const canEditTargets = ['super_admin', 'school_admin', 'principal'].includes(data.user.role);
   const [subTab, setSubTab] = useState<StrategistTab>('control_room');
@@ -263,54 +266,59 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
   }
 
   return (
-    <div className="space-y-5" data-testid="ai-admission-strategist-module">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-700 text-white">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <h1 className="text-lg font-extrabold text-slate-900">
-                AI Smart Admission Strategist &amp; Capacity Intelligence
+    <div className="space-y-5 font-sans" data-testid="ai-admission-strategist-module">
+      {/* Official Rai Plus Executive Header & Unified Navigation */}
+      <div className="rounded-2xl border border-[#E6DAC3] bg-white shadow-xs overflow-hidden">
+        <div className="bg-gradient-to-r from-[#0D1E33] via-[#142B46] to-[#1E3A5F] px-5 py-5 text-white">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B66D]/40 bg-[#D6B66D]/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#D6B66D]">
+                <Sparkles className="h-3 w-3" />
+                Rai Plus Growth &amp; Enrollment Command Center
+              </div>
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                Admission Strategist, CRM &amp; Capacity Intelligence
               </h1>
+              <p className="text-xs text-[#E6DAC3]/85 max-w-3xl">
+                Unified admission funnel, live Admission CRM &amp; home visits, teacher team target allotment,
+                realistic 6–8% net revenue modeling, student retention intelligence, and teacher-aware campus capacity.
+              </p>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Target-based admission funnel, explainable lead probability estimates, student retention intelligence
-              (with human-review safeguard), and class/section/bus-route capacity forecasting.
-            </p>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6B66D]/40 bg-[#D6B66D] px-3.5 py-2 text-xs font-bold text-[#0D1E33] hover:bg-[#C29E4F] transition shadow-xs cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Recalculate Live
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#142B46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Recalculate Live
-          </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+        {/* Executive Tab Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#FAF5EC] px-4 py-3 border-t border-[#E6DAC3]">
           {(
             [
               { id: 'control_room', label: 'Control Room & Target Funnel', icon: Compass },
+              { id: 'crm', label: `Admission CRM & Visits (${data.admissionLeads?.length || 0})`, icon: UserPlus },
               { id: 'predictions', label: `AI Lead Predictions (${overview?.leadPredictions.length || 0})`, icon: TrendingUp },
               { id: 'retention', label: `Retention Intelligence (${(overview?.retentionSummary.criticalCount || 0) + (overview?.retentionSummary.highCount || 0)} Flagged)`, icon: HeartHandshake },
-              { id: 'continuation', label: `Annual Continuation (${continuation?.summary.continuationRatePct || 0}% Confirmed)`, icon: CheckCircle2 },
-              { id: 'capacity', label: 'Class, Section & Route Capacity', icon: Bus },
+              { id: 'continuation', label: `Annual Continuation (${continuation?.summary.continuationRatePct || 0}%)`, icon: CheckCircle2 },
+              { id: 'capacity', label: 'Section & Route Capacity', icon: Bus },
               { id: 'campaigns', label: 'Smart Campaigns', icon: Megaphone },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
+            const active = subTab === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  subTab === t.id
-                    ? 'bg-indigo-700 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#142B46] text-[#D6B66D] shadow-xs'
+                    : 'bg-white text-[#142B46]/80 border border-[#E6DAC3] hover:bg-[#FAF8F4] hover:text-[#142B46]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -322,9 +330,9 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900 flex items-center justify-between">
+        <div className="rounded-xl border border-[#2F7A57]/30 bg-[#ECFDF5] px-4 py-2.5 text-xs font-semibold text-[#1E5C3E] flex items-center justify-between">
           <span>{feedback}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="underline text-[11px]">
+          <button type="button" onClick={() => setFeedback(null)} className="underline text-[11px] cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -336,6 +344,15 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
           onSynced={loadData}
           onJumpToTab={(tab) => setSubTab(tab)}
         />
+      ) : subTab === 'crm' ? (
+        <AdmissionsAndCareerModule
+          data={data}
+          token={token}
+          onRefresh={async () => {
+            await onRefresh();
+            await loadData();
+          }}
+        />
       ) : loading && !overview ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
           Running AI Admission &amp; Capacity Intelligence Engine...
@@ -345,7 +362,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
           <>
             {/* SUB-TAB 2: AI LEAD PREDICTIONS */}
             {subTab === 'predictions' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-slate-600">
                     <strong>Explainable Estimates:</strong> Probabilities are transparent rule/data estimates, not guarantees.
@@ -436,7 +453,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+                <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 space-y-2.5">
                   {overview.retentionAlerts.slice(0, 15).map((r) => (
                     <div
                       key={r.studentId}
@@ -518,7 +535,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
                     <p className="text-lg font-extrabold text-slate-900">{continuation.summary.totalStudents}</p>
                   </div>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 overflow-x-auto">
+                <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600">
@@ -625,7 +642,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
                 </div>
 
                 {/* Class & Section Table */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 overflow-x-auto">
+                <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 overflow-x-auto">
                   <h3 className="text-xs font-extrabold text-slate-900 mb-2">
                     Class &amp; Section Capacity Analytics (Max {overview.targetPlan.maxStudentsPerSection}/Section)
                   </h3>
@@ -669,7 +686,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
                 </div>
 
                 {/* Bus Route Capacity */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 overflow-x-auto">
+                <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 overflow-x-auto">
                   <h3 className="text-xs font-extrabold text-slate-900 mb-2">
                     Route-Wise Transport Capacity Intelligence
                   </h3>
@@ -719,7 +736,7 @@ export const AiAdmissionStrategistModule: React.FC<AiAdmissionStrategistModulePr
             {subTab === 'campaigns' && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {overview.smartCampaigns.map((camp) => (
-                  <div key={camp.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs">
+                  <div key={camp.id} className="rounded-2xl border border-[#E6DAC3] bg-white p-4 space-y-2 text-xs">
                     <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800">
                       {camp.channel}
                     </span>

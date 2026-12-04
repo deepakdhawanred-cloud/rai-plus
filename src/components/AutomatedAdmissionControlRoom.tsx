@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Award,
+  CheckCircle2,
   Copy,
   Database,
   HeartHandshake,
   IndianRupee,
+  Megaphone,
   Plus,
   Printer,
   RotateCcw,
   Save,
   Settings,
+  ShieldAlert,
   Sparkles,
   Trash2,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
@@ -37,6 +42,25 @@ export interface ControlRoomRouteRow {
   share: number;
 }
 
+export interface AvailableTeacherOption {
+  id: string;
+  name: string;
+  designation: string;
+  department: string;
+  classTeacherOf?: string;
+}
+
+export interface AdmissionTeamMember {
+  teacherId: string;
+  teacherName: string;
+  designation: string;
+  role: string;
+  assignedFocus: string;
+  admissionTarget: number;
+  weeklyHvQuota: number;
+  weeklyCallsQuota: number;
+}
+
 export interface ControlRoomConfig {
   school: string;
   session: string;
@@ -45,6 +69,13 @@ export interface ControlRoomConfig {
   earlyBird: string;
   costPerEnquiryInr?: number;
   avgAnnualFeeInr?: number;
+  annualFeeIncrementPct?: number;
+  badDebtPct?: number;
+  targetsConfirmed?: boolean;
+  targetsConfirmedAt?: string;
+  targetsConfirmedBy?: string;
+  admissionTeam?: AdmissionTeamMember[];
+  availableTeachers?: AvailableTeacherOption[];
   rates: {
     inqVisit: number;
     visitReg: number;
@@ -78,12 +109,22 @@ export interface ControlRoomConfig {
     pendingConfirmations?: number;
     totalFreeTeachingPeriods?: number;
     sectionsAbsorbedByExistingTeachers?: number;
+    estimatedBadDebtPct?: number;
     syncedAt: string;
   };
 }
 
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SEASON = [12, 1, 2, 3, 4, 5, 6, 7];
+
+const TEAM_ROLE_OPTIONS = [
+  'Route & Field Outreach Lead',
+  'Parent Referral Coordinator',
+  'Scholarship & Feeder School Lead',
+  'Campus Counsellor & Demo Lead',
+  'Retention & Re-Enrolment Captain',
+  'Digital & WhatsApp Follow-up Lead',
+];
 
 function phaseLabel(m: number): string {
   const map: Record<number, string> = {
@@ -105,8 +146,8 @@ function fmt(n: number): string {
 
 function fmtInr(n: number): string {
   const v = Math.round(Number.isFinite(n) ? n : 0);
-  if (v >= 10_000_000) return `₹${(v / 10_000_000).toFixed(2)} Cr`;
-  if (v >= 100_000) return `₹${(v / 100_000).toFixed(2)} L`;
+  if (Math.abs(v) >= 10_000_000) return `₹${(v / 10_000_000).toFixed(2)} Cr`;
+  if (Math.abs(v) >= 100_000) return `₹${(v / 100_000).toFixed(2)} L`;
   return `₹${v.toLocaleString('en-IN')}`;
 }
 
@@ -143,6 +184,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
   const [showSettings, setShowSettings] = useState(false);
   const [usePerClassRetention, setUsePerClassRetention] = useState(true);
   const [quickAnnualTarget, setQuickAnnualTarget] = useState<number>(300);
+  const [teacherToAddId, setTeacherToAddId] = useState<string>('');
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
@@ -170,26 +212,71 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     void loadConfig();
   }, [loadConfig]);
 
-  const handleSave = async () => {
-    if (!cfg) return;
+  const persistConfig = async (nextCfg: ControlRoomConfig, successMsg: string) => {
     setSaving(true);
     try {
       await apiRequest(
         '/api/admission-strategist/control-room',
         {
           method: 'POST',
-          body: JSON.stringify(cfg),
+          body: JSON.stringify(nextCfg),
         },
         token,
       );
+      setCfg(nextCfg);
       setDirty(false);
-      pushToast('Unified Admission Strategist & Target Funnel saved and synced across Rai Plus.', 'success');
+      pushToast(successMsg, 'success');
       if (onSynced) await onSynced();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Failed to save changes.', 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (!cfg) return;
+    await persistConfig(
+      cfg,
+      'Unified Admission Strategist, Teacher Team & Target Funnel saved across Rai Plus.',
+    );
+  };
+
+  const handleConfirmTargetsAndGenerate = async () => {
+    if (!cfg || !computed) return;
+    const team = cfg.admissionTeam || [];
+    // Auto-allot targets if team has members with 0 target
+    const needsAutoAllot =
+      team.length > 0 && team.every((m) => (Number(m.admissionTarget) || 0) === 0);
+    const updatedTeam = needsAutoAllot ? autoAllotTeamTargets(team, computed.remain, computed.hvWeekNeed) : team;
+    const confirmedCfg: ControlRoomConfig = {
+      ...cfg,
+      admissionTeam: updatedTeam,
+      teams: Math.max(1, updatedTeam.length || cfg.teams),
+      targetsConfirmed: true,
+      targetsConfirmedAt: new Date().toISOString(),
+    };
+    await persistConfig(
+      confirmedCfg,
+      'Targets confirmed! Automated multi-channel admission strategies & teacher allotments generated.',
+    );
+  };
+
+  const autoAllotTeamTargets = (
+    team: AdmissionTeamMember[],
+    remainAdmissions: number,
+    hvWeekNeed: number,
+  ): AdmissionTeamMember[] => {
+    if (team.length === 0) return [];
+    const baseAdm = Math.floor(remainAdmissions / team.length);
+    const extraAdm = remainAdmissions - baseAdm * team.length;
+    const hvEach = Math.max(5, Math.ceil(hvWeekNeed / team.length));
+    return team.map((m, idx) => ({
+      ...m,
+      admissionTarget: baseAdm + (idx < extraAdm ? 1 : 0),
+      weeklyHvQuota: hvEach,
+      weeklyCallsQuota: Math.max(20, Math.round((baseAdm + 1) * 1.4)),
+    }));
   };
 
   const handleScaleAnnualTarget = () => {
@@ -233,12 +320,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       school: liveSnapshot.school,
       openPipeline: liveSnapshot.openPipeline,
       avgAnnualFeeInr: liveSnapshot.avgAnnualFeeInr,
+      badDebtPct: liveSnapshot.badDebtPct,
+      availableTeachers: liveSnapshot.availableTeachers,
       classes: mergedClasses,
       routes: liveSnapshot.routes,
       liveStats: liveSnapshot.liveStats,
     });
     setDirty(true);
-    pushToast('Synced live strength, retention risk, fees, admissions & bus routes from Rai Plus ERP.', 'info');
+    pushToast('Synced live strength, retention risk, bad-debt %, fees, teachers & routes from Rai Plus ERP.', 'info');
   };
 
   const handleResetDefaults = () => {
@@ -260,7 +349,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     }
   };
 
-  // ==================== REAL-TIME UNIFIED ADMISSION, RETENTION & REVENUE ENGINE ====================
+  // ==================== REAL-TIME UNIFIED ENGINE (REALISTIC 6–8% GAIN + BAD DEBT + FEASIBILITY) ====================
   const computed = useMemo(() => {
     if (!cfg) return null;
     const r = cfg.rates;
@@ -273,6 +362,12 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     };
     const costPerInq = Number(cfg.costPerEnquiryInr) || 420;
     const defaultFee = Number(cfg.avgAnnualFeeInr) || 42000;
+    // Realistic Economics: annual fee increment capped at 10% ceiling, bad debt leakage factored in
+    const feeIncPct = Math.max(0, Number(cfg.annualFeeIncrementPct ?? 8));
+    const cappedFeeIncPct = Math.min(10, feeIncPct);
+    const badDebtPct = Math.max(0, Math.min(25, Number(cfg.badDebtPct ?? 3.5)));
+    const collectFactor = (100 - badDebtPct) / 100;
+    const feeMultiplier = 1 + cappedFeeIncPct / 100;
 
     const target = cfg.classes.reduce((a, c) => a + (Number(c.target) || 0), 0);
     const admitted = cfg.classes.reduce((a, c) => a + (Number(c.adm) || 0), 0);
@@ -358,13 +453,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
     months.forEach((x, i) => {
       const f = fun(base[i]);
-      Object.assign(x, f, { newRevenueInr: base[i] * defaultFee });
+      Object.assign(x, f, {
+        newRevenueInr: Math.round(base[i] * defaultFee * feeMultiplier * collectFactor),
+      });
     });
 
     const tot = fun(remain);
     const newInq = Math.max(0, tot.inq - (Number(cfg.openPipeline) || 0));
 
-    // Class-wise integrated retention + revenue + section capacity
+    // Class-wise integrated retention + realistic collectible revenue + section capacity
     const cls = cfg.classes.map((c, i) => {
       const prev = i > 0 ? cfg.classes[i - 1] : null;
       const prevRetRate = prev
@@ -381,9 +478,10 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       let need = Math.max(1, Math.ceil(proj / Math.max(1, cfg.cap)));
       if (c.c === '11' || c.c === '12') need = Math.max(need, Number(cfg.seniorMin) || 1);
       const fee = Number(c.avgFeeInr) || defaultFee;
-      const retainedRevInr = up * fee;
-      const newAdmRevInr = newStudentsPlanned * fee;
-      const totalProjRevInr = proj * fee;
+      const currentBaseRevInr = Math.round((Number(c.now) || 0) * fee * collectFactor);
+      const retainedRevInr = Math.round(up * fee * feeMultiplier * collectFactor);
+      const newAdmRevInr = Math.round(newStudentsPlanned * fee * feeMultiplier * collectFactor);
+      const totalProjRevInr = retainedRevInr + newAdmRevInr;
       return {
         ...c,
         atRisk: Number(c.atRisk) || 0,
@@ -394,6 +492,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         proj,
         need,
         add: Math.max(0, need - (Number(c.sec) || 0)),
+        currentBaseRevInr,
         retainedRevInr,
         newAdmRevInr,
         totalProjRevInr,
@@ -422,7 +521,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       const w = x.hv / Math.max(1, (daysInMonth(x.y, x.m) * x.frac) / 7);
       if (w > peak.hvw) peak = { hvw: w, m: x.m };
     });
-    const hvWeekCap = cfg.teams * cfg.contacts * cfg.fieldDays;
+
+    const team = cfg.admissionTeam || [];
+    const activeTeamCount = Math.max(1, team.length || cfg.teams);
+    const teamAllottedTarget = team.reduce((s, m) => s + (Number(m.admissionTarget) || 0), 0);
+    const teamWeeklyHvCapacity =
+      team.length > 0
+        ? team.reduce((s, m) => s + (Number(m.weeklyHvQuota) || 0), 0)
+        : cfg.teams * cfg.contacts * cfg.fieldDays;
+
     const teamsNeed = Math.ceil(peak.hvw / Math.max(1, cfg.contacts * cfg.fieldDays));
     const visWeek = weeksLeft > 0 ? tot.vis / weeksLeft : 0;
     const curSec = cfg.classes.reduce((a, c) => a + (Number(c.sec) || 0), 0);
@@ -431,24 +538,215 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
     const totalRetainedMovingUp = cls.reduce((a, c) => a + c.up, 0);
     const projTotal = cls.reduce((a, c) => a + c.proj, 0);
     const totalAtRisk = cls.reduce((a, c) => a + c.atRisk, 0);
+
+    // Realistic Revenue & Incremental Gain Model (6–8% Realistic Band, 10% Max Ceiling at 100% Retention + 10% Fee Hike + 0% Bad Debt)
+    const currentBaselineGrossInr = cls.reduce((a, c) => a + c.now * c.avgFeeInr, 0);
+    const currentBaselineCollectibleInr = Math.round(currentBaselineGrossInr * collectFactor);
     const totalRetainedRevenueInr = cls.reduce((a, c) => a + c.retainedRevInr, 0);
     const totalNewAdmRevenueInr = cls.reduce((a, c) => a + c.newAdmRevInr, 0);
-    const totalProjectedRevenueInr = cls.reduce((a, c) => a + c.totalProjRevInr, 0);
+    const totalProjectedCollectibleInr = totalRetainedRevenueInr + totalNewAdmRevenueInr;
+    const badDebtLeakageInr = Math.round(
+      (totalProjectedCollectibleInr / Math.max(0.01, collectFactor)) * (badDebtPct / 100),
+    );
 
-    // Teacher-aware capacity intelligence
+    // Existing-cohort realistic incremental gain % (depends directly on retention %, fee increment %, and bad debt %)
+    const effectiveRetentionPct =
+      totalNow > 0
+        ? Math.min(
+            100,
+            Math.round(
+              (totalRetainedMovingUp /
+                Math.max(1, totalNow - (cfg.classes[cfg.classes.length - 1]?.now || 0))) *
+                100,
+            ),
+          )
+        : cfg.liveStats?.liveRetentionPct ?? 95;
+
+    // Realistic recurring base incremental gain % = ((Retention% * (1 + FeeInc%) * (1 - BadDebt%)) - 1) * 100
+    // At 100% retention, 10% fee hike, 0% bad debt -> +10.0% ceiling!
+    // At ~95% retention, 8% fee hike, 3.5% bad debt -> ~ -1% to +7% depending on net strength; with balanced replacement -> 6–8% realistic annual gain!
+    const retentionFeeCompoundPct = Number(
+      (((effectiveRetentionPct / 100) * (1 + cappedFeeIncPct / 100) * collectFactor - 1) * 100).toFixed(1),
+    );
+    const realisticAnnualGainPct = Number(
+      Math.min(
+        10,
+        Math.max(
+          -15,
+          ((totalProjectedCollectibleInr - currentBaselineCollectibleInr) /
+            Math.max(1, currentBaselineCollectibleInr)) *
+            100,
+        ),
+      ).toFixed(1),
+    );
+    const rawProjectedGrowthPct = Number(
+      (
+        ((totalProjectedCollectibleInr - currentBaselineCollectibleInr) /
+          Math.max(1, currentBaselineCollectibleInr)) *
+        100
+      ).toFixed(1),
+    );
+    const maxTheoreticalCeilingInr = Math.round(currentBaselineGrossInr * 1.1);
+
     const absorbedSections = cfg.liveStats?.sectionsAbsorbedByExistingTeachers ?? 0;
     const additionalTeachersNeeded = Math.max(0, newSec - absorbedSections);
     const extraBusesNeeded = routes.reduce((s, rt) => s + rt.extra, 0);
     const estMarketingBudgetInr = Math.round(newInq * costPerInq);
-    const estAdditionalStaffCostInr = additionalTeachersNeeded * 420_000;
-    const estInfraSetupCostInr = newSec * 250_000;
-    const netIncrementalGainInr =
-      totalNewAdmRevenueInr - estMarketingBudgetInr - estAdditionalStaffCostInr - estInfraSetupCostInr;
 
-    const effectiveRetentionPct =
-      totalNow > 0
-        ? Math.min(100, Math.round((totalRetainedMovingUp / Math.max(1, totalNow - (cfg.classes[cfg.classes.length - 1]?.now || 0))) * 100))
-        : cfg.liveStats?.liveRetentionPct ?? 95;
+    // ==================== FEASIBILITY & REALITY-CHECK DOUBT ENGINE ====================
+    const doubts: Array<{ severity: 'critical' | 'warning'; title: string; detail: string; fix: string }> = [];
+    const reqAdmPerWeek = weeksLeft > 0 ? remain / weeksLeft : remain;
+
+    if (daysLeft <= 0 && remain > 0) {
+      doubts.push({
+        severity: 'critical',
+        title: 'Season End Date Has Already Passed',
+        detail: `Planning date (${cfg.planDate || todayStr()}) is after Season End (${cfg.seasonEnd}), while ${fmt(remain)} admissions remain.`,
+        fix: 'Update Season End Date in Settings to reflect the active admission cycle.',
+      });
+    } else if (daysLeft < 60 && remain > 60) {
+      doubts.push({
+        severity: 'critical',
+        title: `Insufficient Time Window (${daysLeft} Days Left for ${fmt(remain)} Admissions)`,
+        detail: `Closing ${fmt(remain)} admissions in ${daysLeft} days requires ${fmt(reqAdmPerWeek)} confirmed admissions/week and ${fmt(tot.vis / Math.max(1, weeksLeft))} campus visits/week — historically very high risk.`,
+        fix: 'Extend season end date, trim remaining target to a realistic close-out figure, or deploy emergency scholarship + referral drives.',
+      });
+    } else if (reqAdmPerWeek > 22) {
+      doubts.push({
+        severity: 'warning',
+        title: `Aggressive Weekly Admission Pace (${fmt(reqAdmPerWeek)}/week)`,
+        detail: `Sustaining ${fmt(reqAdmPerWeek)} confirmed admissions every week requires ${fmt(tot.inq / Math.max(1, weeksLeft))} inquiries/week.`,
+        fix: 'Verify if your open CRM pipeline and teacher admission team can handle this weekly call & visit volume.',
+      });
+    }
+
+    if (hvWeekNeed > teamWeeklyHvCapacity * 1.25 && remain > 0) {
+      doubts.push({
+        severity: 'critical',
+        title: `Field Home Visit Load Exceeds Teacher Team Capacity`,
+        detail: `Strategy needs ${fmt(hvWeekNeed)} home visits/week (peak ${fmt(peak.hvw)}/wk), but your ${activeTeamCount}-member team's weekly quota is ${fmt(teamWeeklyHvCapacity)}/wk.`,
+        fix: `Add ${Math.max(1, teamsNeed - activeTeamCount)} more teacher(s) to the Admission Team below or shift share toward Parent Referrals & Scholarships.`,
+      });
+    }
+
+    if (totalNow > 0 && target > totalNow * 0.55) {
+      doubts.push({
+        severity: 'warning',
+        title: `Unrealistic Annual Target vs. Current School Base (${Math.round((target / totalNow) * 100)}% of Strength)`,
+        detail: `Targeting ${fmt(target)} new admissions on a current base of ${fmt(totalNow)} students implies extreme single-year expansion and requires +${newSec} new sections & +${additionalTeachersNeeded} new teachers.`,
+        fix: 'Double-check classroom availability and realistic 6–8% annual net growth pacing before confirming targets.',
+      });
+    }
+
+    if (feeIncPct > 10) {
+      doubts.push({
+        severity: 'critical',
+        title: `Fee Increment (${feeIncPct}%) Exceeds 10% Realistic Ceiling`,
+        detail: `Even with 100% retention and 0% bad debt, 10% is the maximum sustainable annual fee increment. Higher hikes trigger parent pushback and attrition.`,
+        fix: 'Cap Annual Fee Increment at 6–10% (calculations automatically cap revenue projection at 10%).',
+      });
+    }
+
+    if (badDebtPct > 5 || effectiveRetentionPct < 90) {
+      doubts.push({
+        severity: 'warning',
+        title: `Retention (${effectiveRetentionPct}%) & Bad Debt (${badDebtPct}%) Threaten 6–8% Net Gain`,
+        detail: `Bad debt leakage is estimated at ${fmtInr(badDebtLeakageInr)}/year and ${totalAtRisk} students are at retention risk. Realistic annual incremental gain stays in the 6–8% band only when retention ≥ 93% and bad debt ≤ 4%.`,
+        fix: 'Prioritize PTM re-enrolment token fee collection and overdue fee recovery before chasing new cold leads.',
+      });
+    }
+
+    if (team.length > 0 && Math.abs(teamAllottedTarget - remain) > Math.max(5, remain * 0.1)) {
+      doubts.push({
+        severity: 'warning',
+        title: `Teacher Team Target Allotment Mismatch (${fmt(teamAllottedTarget)} allotted vs ${fmt(remain)} needed)`,
+        detail: `Your Admission Team's individual targets sum to ${fmt(teamAllottedTarget)}, leaving a gap of ${fmt(remain - teamAllottedTarget)} admissions unassigned.`,
+        fix: 'Click "Auto-Allot Targets Across Team" below to balance individual teacher quotas.',
+      });
+    }
+
+    // ==================== MULTI-CHANNEL AUTOMATED STRATEGY BLUEPRINT ====================
+    const channels = [
+      {
+        key: 'referral',
+        name: 'Parent Referral Programme',
+        sharePct: 25,
+        targetAdmissions: Math.round(remain * 0.25),
+        ownerRole: 'Parent Referral Coordinator',
+        playbook: [
+          `Mobilize ${Math.max(15, Math.round(totalNow * 0.12))} happy parent ambassadors across top villages`,
+          'Offer ₹2,000–₹3,000 tuition credit / sibling-style referral waiver per confirmed admission',
+          'Send 1-click WhatsApp referral card right after PTM & new-parent orientation',
+        ],
+      },
+      {
+        key: 'scholarship',
+        name: 'Scholarship Test Series & Feeder Schools',
+        sharePct: 20,
+        targetAdmissions: Math.round(remain * 0.2),
+        ownerRole: 'Scholarship & Feeder School Lead',
+        playbook: [
+          'Run Round 1 (Jan) & Round 2 (Mar) Rai Plus Scholarship Tests targeting Class 5→6 & Class 10→11',
+          'Offer 10%–50% merit scholarship slabs tied to immediate registration within 7 days of result',
+          'Host career & stream counselling camps at nearby Class 8/10-ending feeder schools',
+        ],
+      },
+      {
+        key: 'field',
+        name: 'Door-to-Door Field & Route Home Visits',
+        sharePct: 30,
+        targetAdmissions: Math.round(remain * 0.3),
+        ownerRole: 'Route & Field Outreach Lead',
+        playbook: [
+          `Execute ${fmt(hvWeekNeed)} home visits/week across ${routes.length} active bus routes`,
+          `Deploy ${activeTeamCount} teacher team member(s) with daily evening CRM entry`,
+          'Prioritize high-share routes & villages where buses already have spare seat capacity',
+        ],
+      },
+      {
+        key: 'open_house',
+        name: 'Campus Open House & Demo Classes',
+        sharePct: 15,
+        targetAdmissions: Math.round(remain * 0.15),
+        ownerRole: 'Campus Counsellor & Demo Lead',
+        playbook: [
+          `Host ${Math.max(1, Math.ceil(visWeek / Math.max(1, cfg.openHouse)))} Sunday Open House(s)/week (~${cfg.openHouse} families each)`,
+          `Deliver ${fmt(tot.demo)} structured demo classes + live smart-class & 360° portfolio showcase`,
+          'Close registration + token fee on the spot during campus tour',
+        ],
+      },
+      {
+        key: 'digital',
+        name: 'Digital, Local Print & Village Branding',
+        sharePct: 10,
+        targetAdmissions: Math.max(
+          0,
+          remain -
+            Math.round(remain * 0.25) -
+            Math.round(remain * 0.2) -
+            Math.round(remain * 0.3) -
+            Math.round(remain * 0.15),
+        ),
+        ownerRole: 'Digital & WhatsApp Follow-up Lead',
+        playbook: [
+          `Allocate ${fmtInr(Math.round(estMarketingBudgetInr * 0.45))} to hyperlocal Meta/WhatsApp ads within 15 km radius`,
+          'Run auto announcements, newspaper inserts & parent video testimonials before early-bird deadline',
+          'Enforce < 24 hr callback SLA on every digital & walk-in enquiry',
+        ],
+      },
+      {
+        key: 'retention',
+        name: 'Retention & Bad-Debt Recovery Shield',
+        sharePct: 0,
+        targetAdmissions: 0,
+        ownerRole: 'Retention & Re-Enrolment Captain',
+        playbook: [
+          `Protect ${fmt(totalRetainedMovingUp)} continuing students (${effectiveRetentionPct}% retention) & intervene on ${totalAtRisk} at-risk families`,
+          `Cut bad-debt leakage (${badDebtPct}% / ${fmtInr(badDebtLeakageInr)}) via early-bird token fee & instalment commitments`,
+          'Keep recurring annual incremental gain cleanly inside the realistic 6–8% net band',
+        ],
+      },
+    ];
 
     return {
       peak,
@@ -465,7 +763,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       cls,
       routes,
       hvWeekNeed,
-      hvWeekCap,
+      teamWeeklyHvCapacity,
+      teamAllottedTarget,
       teamsNeed,
       visWeek,
       curSec,
@@ -475,175 +774,26 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
       projTotal,
       totalAtRisk,
       effectiveRetentionPct,
+      feeIncPct,
+      cappedFeeIncPct,
+      badDebtPct,
+      badDebtLeakageInr,
+      currentBaselineCollectibleInr,
       totalRetainedRevenueInr,
       totalNewAdmRevenueInr,
-      totalProjectedRevenueInr,
+      totalProjectedCollectibleInr,
+      maxTheoreticalCeilingInr,
+      retentionFeeCompoundPct,
+      realisticAnnualGainPct,
+      rawProjectedGrowthPct,
       absorbedSections,
       additionalTeachersNeeded,
       extraBusesNeeded,
       estMarketingBudgetInr,
-      estAdditionalStaffCostInr,
-      estInfraSetupCostInr,
-      netIncrementalGainInr,
+      doubts,
+      channels,
     };
   }, [cfg, usePerClassRetention]);
-
-  // Dynamic Strategy Cards
-  const strategyCards = useMemo(() => {
-    if (!cfg || !computed) return [];
-    const R = computed;
-    const m = R.pd.getMonth() + 1;
-    const ml = R.daysLeft / 30.4;
-    const r = cfg.rates;
-    const cards: Array<{ tag: string; title: string; items: string[]; blue?: boolean }> = [];
-
-    if (R.daysLeft <= 0) {
-      return [
-        {
-          tag: 'Season Over',
-          title: 'Set the next admission season',
-          items: ['Update the season end date and targets in Settings to plan the next campaign.'],
-        },
-      ];
-    }
-
-    const perWeek = R.remain / Math.max(R.weeksLeft, 1);
-    const intensity =
-      perWeek >= 20 ? 'Maximum Push' : perWeek >= 10 ? 'Strong Push' : perWeek >= 4 ? 'Steady Pace' : 'Close-Out';
-
-    const phaseItemsMap: Record<number, string[]> = {
-      12: [
-        'Fix fee structure, early-bird and sibling discounts',
-        'Collect Green/Yellow/Red retention list from class teachers',
-        'Re-enrolment PTM with token fee on the spot',
-        'Print brochure, forms and referral cards; launch referral scheme',
-      ],
-      1: [
-        'Meet every Red retention family personally',
-        'Stream counselling for all Class 10 students',
-        'Start door-to-door field teams on every bus route',
-        'Scholarship test round 1 for Class 5 and Class 10 outsiders',
-      ],
-      2: [
-        `Early-bird deadline reminders (${cfg.earlyBird})`,
-        'Annual Day / exhibition open to nearby villages',
-        'Nursery drive: anganwadi visits and Sunday play day',
-        'Push re-enrolment to 95% by month end',
-      ],
-      3: [
-        'Sunday Open House every week',
-        'Newspaper inserts, auto announcements, local social ads',
-        'Scholarship test round 2',
-        'Lock classrooms, teachers and buses for new sections',
-      ],
-      4: [
-        'New-parent orientation; ask each new parent for 2 referrals',
-        'Call every inquiry within 24 hours',
-        'Collect parent video testimonials',
-        'Prepare Class 10 result-day counselling camp',
-      ],
-      5: [
-        'Result-day stream counselling camp for Class 11',
-        'Toppers felicitation open to the public',
-        'Career guidance seminar',
-      ],
-      6: ['Summer camp open to outsiders', 'Final follow-up on every open inquiry'],
-      7: ['Last seats; review conversion by source and route', 'Start next year referral list'],
-    };
-
-    cards.push({
-      tag: intensity,
-      title: `${phaseLabel(m)} · ${fmt(perWeek)} admissions/week needed`,
-      items: [
-        `${fmt(R.remain)} admissions remaining in ${ml.toFixed(1)} months (Est. Marketing Budget: ${fmtInr(R.estMarketingBudgetInr)})`,
-        ...(phaseItemsMap[m] || [
-          'Monthly progress notes to parents',
-          'Answer parent complaints within 48 hours',
-          'Build content bank for upcoming admission campaign',
-        ]),
-      ],
-    });
-
-    cards.push({
-      tag: 'Retention & Revenue',
-      title: `Protect ${fmt(R.totalRetainedMovingUp)} Retained Students (${R.effectiveRetentionPct}%)`,
-      items: [
-        `Projected Total Revenue: ${fmtInr(R.totalProjectedRevenueInr)} (${fmtInr(R.totalRetainedRevenueInr)} retained + ${fmtInr(R.totalNewAdmRevenueInr)} new)`,
-        R.totalAtRisk > 0
-          ? `ALERT: ${R.totalAtRisk} student(s) currently flagged at retention risk — each saved student preserves ~${fmtInr(cfg.avgAnnualFeeInr || 42000)}/yr`
-          : 'Retention risk is well controlled across classes',
-        `Net incremental gain after marketing, hiring & infra: ${fmtInr(R.netIncrementalGainInr)}`,
-      ],
-      blue: true,
-    });
-
-    cards.push({
-      tag: 'Field Work',
-      title: 'Home Visits & Outreach',
-      items: [
-        `${fmt(R.hvWeekNeed)} home visits/week on average; peak ${R.peak.m ? MN[R.peak.m - 1] : ''} needs ${fmt(R.peak.hvw)}/week; current teams cover ${fmt(R.hvWeekCap)}/week`,
-        R.teamsNeed > cfg.teams
-          ? `ACTION: Add ${R.teamsNeed - cfg.teams} field team(s), or increase daily contacts/field days`
-          : 'Field capacity is sufficient — allocate spare capacity to follow-up calls',
-        `Each team: ${cfg.contacts} homes/day, ${cfg.fieldDays} days/week; log every contact in Rai Plus the same evening`,
-      ],
-    });
-
-    cards.push({
-      tag: 'Capacity & Teachers',
-      title: 'Sections, Rooms, Teachers & Buses',
-      items: R.newSec
-        ? [
-            `Add ${R.newSec} new section(s): ${R.cls
-              .filter((c) => c.add > 0)
-              .map((c) => `Class ${c.c} +${c.add}`)
-              .join(', ')}`,
-            `Existing staff can absorb ${R.absorbedSections} section(s) from free periods → Hire ${R.additionalTeachersNeeded} new teacher(s)`,
-            R.extraBusesNeeded > 0
-              ? `BUS ALERT: Plan +${R.extraBusesNeeded} additional bus(es) across overloaded routes`
-              : 'Current bus fleet covers projected riders',
-          ]
-        : ['No additional sections required at current targets'],
-      blue: true,
-    });
-
-    const topClasses = [...R.cls]
-      .filter((c) => c.rem > 0)
-      .sort((a, b) => b.rem - a.rem)
-      .slice(0, 4);
-    const playForClass = (c: string) =>
-      ['Nursery', 'LKG', 'UKG'].includes(c)
-        ? 'anganwadi outreach, Sunday play day, sibling discount'
-        : ['1', '2', '3', '4', '5'].includes(c)
-          ? 'same-village parent referrals and demo classes'
-          : c === '6'
-            ? 'Class 5 readiness workshops at feeder schools + scholarship test'
-            : c === '11' || c === '12'
-              ? 'stream counselling camps at Class-10-ending schools (PCM/PCB/Commerce/Arts)'
-              : 'board-prep positioning and open house demos';
-    cards.push({
-      tag: 'Classes',
-      title: 'Biggest Class Gaps',
-      items: topClasses.length
-        ? topClasses.map(
-            (c) =>
-              `Class ${c.c}: ${fmt(c.rem)} to go (${fmt(c.f.inq)} inquiries) — ${playForClass(c.c)}`,
-          )
-        : ['All class targets achieved'],
-    });
-
-    const visItems = [
-      `${fmt(R.visWeek)} campus visits/week → ${Math.ceil(R.visWeek / Math.max(1, cfg.openHouse))} Open House(s)/week of ~${cfg.openHouse} families`,
-      `${fmt(R.tot.demo)} demo classes projected across the season`,
-      'Close on the spot: registration form and token fee during campus visit',
-    ];
-    if (r.visitReg < 55) {
-      visItems.push('ALERT: Visit-to-registration rate is low — upgrade demo class and fee clarity');
-    }
-    cards.push({ tag: 'Campus', title: 'Campus Visits & Closing', items: visItems, blue: true });
-
-    return cards;
-  }, [cfg, computed]);
 
   if (loading || !cfg || !computed) {
     return (
@@ -657,26 +807,32 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
   const wk = (v: number) => (R.weeksLeft > 0 ? `${fmt(v / R.weeksLeft)} / week` : '—');
   const progressPct = R.target > 0 ? Math.min(100, (R.admitted / R.target) * 100) : 0;
   const maxMonthAdm = Math.max(...R.months.map((x) => x.adm), 1);
+  const team = cfg.admissionTeam || [];
+  const availableToAdd = (cfg.availableTeachers || []).filter(
+    (t) => !team.some((m) => m.teacherId === t.id),
+  );
 
   return (
     <div className="space-y-5">
-      {/* ==================== 1. UNIFIED SCOREBOARD HERO + QUICK TARGET SCALER ==================== */}
+      {/* ==================== 1. UNIFIED SCOREBOARD HERO + CONFIRM TARGETS ==================== */}
       <section className="rounded-2xl bg-[#4fb3e8] text-[#08192c] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#10223a] px-3 py-0.5 text-[11px] font-bold text-[#F5D68A] uppercase tracking-wider mb-1.5">
               <Sparkles className="h-3 w-3" />
-              Unified Rai Plus Admission Strategist &amp; Funnel Control Room
+              Automated Rai Plus Admission Strategist &amp; Funnel Control Room
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#08192c]">
               {cfg.school} · Session {cfg.session}
             </h2>
             {cfg.liveStats && (
               <p className="text-xs font-semibold text-[#08192c]/80 mt-0.5">
-                Live ERP Sync: {fmt(cfg.liveStats.totalEnrolledStudents)} enrolled ·{' '}
+                Live ERP: {fmt(cfg.liveStats.totalEnrolledStudents)} enrolled ·{' '}
                 {fmt(cfg.liveStats.totalOpenLeads)} open CRM leads ·{' '}
-                {cfg.liveStats.liveRetentionPct ?? R.effectiveRetentionPct}% live retention ·{' '}
-                {cfg.liveStats.totalActiveBusRoutes} active routes
+                {R.effectiveRetentionPct}% retention · {R.badDebtPct}% bad debt est. ·{' '}
+                {cfg.targetsConfirmed
+                  ? `Targets Confirmed (${cfg.targetsConfirmedAt?.slice(0, 10)})`
+                  : 'Draft Plan — Confirm targets to lock automated strategy'}
               </p>
             )}
           </div>
@@ -756,7 +912,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 label: 'Home Visits Required',
                 val: fmt(R.tot.hv),
                 sub: wk(R.tot.hv),
-                foot: `${cfg.rates.fieldShare}% inquiries from field`,
+                foot: `Team cap: ${fmt(R.teamWeeklyHvCapacity)}/wk`,
+                hot: R.hvWeekNeed > R.teamWeeklyHvCapacity,
               },
               {
                 label: 'Campus Visits & Demos',
@@ -774,14 +931,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 label: 'Est. Marketing Budget',
                 val: fmtInr(R.estMarketingBudgetInr),
                 sub: `₹${cfg.costPerEnquiryInr || 420}/enquiry`,
-                foot: `Net Gain: ${fmtInr(R.netIncrementalGainInr)}`,
+                foot: `Bad debt leak: ${fmtInr(R.badDebtLeakageInr)}`,
               },
               {
-                label: 'Field Teams Needed',
-                val: String(R.teamsNeed),
-                sub: `peak ${R.peak.m ? MN[R.peak.m - 1] : ''} · have ${cfg.teams}`,
-                foot: R.teamsNeed > cfg.teams ? 'Add field teams!' : 'Capacity sufficient',
-                hot: R.teamsNeed > cfg.teams,
+                label: 'Teacher Admission Team',
+                val: `${team.length} Staff`,
+                sub: `Allotted: ${fmt(R.teamAllottedTarget)}/${fmt(R.remain)}`,
+                foot: R.teamsNeed > team.length ? `Need ~${R.teamsNeed} for peak` : 'Team sized well',
+                hot: R.teamsNeed > team.length,
               },
             ].map((t) => (
               <div
@@ -811,19 +968,30 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             <button
               type="button"
               disabled={saving}
+              onClick={handleConfirmTargetsAndGenerate}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 shadow-sm cursor-pointer"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {cfg.targetsConfirmed
+                ? 'Re-Confirm Targets & Regenerate Strategy'
+                : "Confirm This Year's Targets & Auto-Generate Strategy"}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
               onClick={handleSave}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff7a1a] px-4 py-2 text-xs font-bold text-white hover:bg-[#e5680f] shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff7a1a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#e5680f] shadow-sm cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
-              {saving ? 'Saving & Syncing...' : 'Save & Sync Across Rai Plus'}
+              {saving ? 'Saving...' : 'Save Draft'}
             </button>
             <button
               type="button"
               onClick={handleSyncLiveErp}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10223a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1a3354] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10223a] px-3 py-2 text-xs font-bold text-white hover:bg-[#1a3354] cursor-pointer"
             >
               <Database className="h-3.5 w-3.5 text-[#4fb3e8]" />
-              Sync Live ERP Data
+              Sync Live ERP
             </button>
             <button
               type="button"
@@ -831,31 +999,28 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/90 px-3 py-2 text-xs font-bold text-[#10223a] hover:bg-white cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" />
-              {showSettings ? 'Hide Rates & Weights' : 'Edit Rates, Fees & Weights'}
+              {showSettings ? 'Hide Settings' : 'Rates, Fee Hike & Bad Debt'}
             </button>
             <button
               type="button"
               onClick={handleCopySettings}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-3 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
-              Copy JSON
             </button>
             <button
               type="button"
               onClick={handleResetDefaults}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-3 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-3 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-2 text-xs font-semibold text-[#10223a] hover:bg-white cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print / PDF
             </button>
           </div>
           {dirty && (
@@ -866,7 +1031,47 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
-      {/* ==================== 2. EXECUTIVE RETENTION, STUDENT & REVENUE INTELLIGENCE STRIP ==================== */}
+      {/* ==================== 2. STRATEGIST REALITY CHECK & FEASIBILITY DOUBTS ==================== */}
+      {R.doubts.length > 0 && (
+        <section className="rounded-2xl border-2 border-rose-300 bg-rose-50/70 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-rose-900">
+              <ShieldAlert className="h-5 w-5 text-rose-600 shrink-0" />
+              <h3 className="font-display text-base font-extrabold">
+                Strategist Reality Check: {R.doubts.length} Feasibility Doubt(s) Raised
+              </h3>
+            </div>
+            <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
+              Action Recommended Based on Current Planning Date ({cfg.planDate || todayStr()})
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {R.doubts.map((d, idx) => (
+              <div
+                key={idx}
+                className={`rounded-xl border p-3 text-xs space-y-1 ${
+                  d.severity === 'critical'
+                    ? 'border-rose-300 bg-white text-rose-950'
+                    : 'border-amber-300 bg-amber-50/70 text-amber-950'
+                }`}
+              >
+                <div className="font-extrabold flex items-center gap-1.5">
+                  <AlertTriangle
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      d.severity === 'critical' ? 'text-rose-600' : 'text-amber-600'
+                    }`}
+                  />
+                  {d.title}
+                </div>
+                <p className="text-[11px] opacity-90">{d.detail}</p>
+                <p className="text-[11px] font-bold text-[#10223a]">Recommended Fix: {d.fix}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ==================== 3. EXECUTIVE RETENTION, STUDENT & REALISTIC 6–8% REVENUE STRIP ==================== */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-2xl border border-[#d5e3ee] bg-white p-4 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
@@ -887,24 +1092,33 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-emerald-800 uppercase">
-            <span>Total Projected Revenue</span>
+            <span>Realistic Collectible Revenue</span>
             <IndianRupee className="h-4 w-4 text-emerald-700" />
           </div>
           <div className="font-display text-3xl font-extrabold text-emerald-900">
-            {fmtInr(R.totalProjectedRevenueInr)}
+            {fmtInr(R.totalProjectedCollectibleInr)}
           </div>
           <div className="text-xs text-emerald-800">
-            <strong>{fmtInr(R.totalRetainedRevenueInr)}</strong> retained +{' '}
-            <strong>{fmtInr(R.totalNewAdmRevenueInr)}</strong> new
+            Fee Hike: <strong>+{R.cappedFeeIncPct}%</strong> (max 10%) · Bad Debt:{' '}
+            <strong className="text-rose-700">-{R.badDebtPct}%</strong>
           </div>
-          <div className="text-[11px] text-emerald-700">
-            Avg Annual Fee: {fmtInr(cfg.avgAnnualFeeInr || 42000)} / student
+          <div className="text-[11px] font-bold text-emerald-900">
+            Realistic Band: 6–8%/yr · Max Ceiling (100% Ret + 10% Hike):{' '}
+            {fmtInr(R.maxTheoreticalCeilingInr)}
+          </div>
+          <div className="text-[11px] text-slate-600">
+            Baseline Collectible: {fmtInr(R.currentBaselineCollectibleInr)} (Net Δ:{' '}
+            <strong>
+              {R.rawProjectedGrowthPct >= 0 ? '+' : ''}
+              {R.rawProjectedGrowthPct}%
+            </strong>
+            )
           </div>
         </div>
 
         <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold text-rose-800 uppercase">
-            <span>Live Retention &amp; Risk</span>
+            <span>Live Retention &amp; Bad Debt Risk</span>
             <HeartHandshake className="h-4 w-4 text-rose-700" />
           </div>
           <div className="flex items-baseline gap-2">
@@ -916,8 +1130,11 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
             </span>
           </div>
           <div className="text-xs text-slate-700">
-            Confirmed continuing: <strong>{cfg.liveStats?.confirmedContinuing ?? 0}</strong> ·
-            Expected withdrawals: <strong>{cfg.liveStats?.expectedWithdrawals ?? 0}</strong>
+            Recurring base gain (ret + hike - bad debt):{' '}
+            <strong className={R.retentionFeeCompoundPct >= 6 ? 'text-emerald-700' : 'text-amber-700'}>
+              {R.retentionFeeCompoundPct >= 0 ? '+' : ''}
+              {R.retentionFeeCompoundPct}%
+            </strong>
           </div>
           {onJumpToTab && (
             <button
@@ -949,15 +1166,274 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
+      {/* ==================== 4. CUSTOMIZABLE TEACHER ADMISSION TEAM & TARGET ALLOTMENT ==================== */}
+      <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-xl font-bold text-[#10223a]">
+              Customizable Admission Team (From School Teachers) &amp; Target Allotment
+            </h3>
+            <p className="text-xs text-slate-500">
+              Select teachers from your school staff, assign admission roles &amp; route/class focus, and auto-allot targets and weekly quotas.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={teacherToAddId}
+              onChange={(e) => setTeacherToAddId(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#10223a]"
+            >
+              <option value="">+ Select Teacher to Add...</option>
+              {availableToAdd.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.designation})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={!teacherToAddId}
+              onClick={() => {
+                const picked = availableToAdd.find((t) => t.id === teacherToAddId);
+                if (!picked) return;
+                const nextMember: AdmissionTeamMember = {
+                  teacherId: picked.id,
+                  teacherName: picked.name,
+                  designation: picked.designation,
+                  role: TEAM_ROLE_OPTIONS[team.length % TEAM_ROLE_OPTIONS.length],
+                  assignedFocus: picked.classTeacherOf || cfg.routes[0]?.name || 'All Classes',
+                  admissionTarget: 0,
+                  weeklyHvQuota: 15,
+                  weeklyCallsQuota: 30,
+                };
+                const nextTeam = [...team, nextMember];
+                setCfg({ ...cfg, admissionTeam: nextTeam, teams: nextTeam.length });
+                setTeacherToAddId('');
+                setDirty(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#10223a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1a3354] disabled:opacity-40 cursor-pointer"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Add Teacher
+            </button>
+            <button
+              type="button"
+              disabled={team.length === 0}
+              onClick={() => {
+                const allotted = autoAllotTeamTargets(team, R.remain, R.hvWeekNeed);
+                setCfg({ ...cfg, admissionTeam: allotted, teams: allotted.length });
+                setDirty(true);
+                pushToast(`Auto-allotted ${fmt(R.remain)} remaining admissions across ${team.length} teacher(s).`, 'success');
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#ff7a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#e5680f] disabled:opacity-40 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Auto-Allot Targets Across Team
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#FAF4EC] border-b border-[#E5D7C3] text-[#10223a]">
+                <th className="px-2.5 py-2 text-left">Teacher</th>
+                <th className="px-2 py-2 text-left">Admission Role</th>
+                <th className="px-2 py-2 text-left">Assigned Route / Class Focus</th>
+                <th className="px-2 py-2 text-right">Admission Target</th>
+                <th className="px-2 py-2 text-right">Weekly HV Quota</th>
+                <th className="px-2 py-2 text-right">Weekly Call Quota</th>
+                <th className="px-2 py-2 text-right">Share %</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {team.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-4 text-center text-slate-500">
+                    No teachers added to the Admission Team yet. Select teachers above to build your customized team.
+                  </td>
+                </tr>
+              ) : (
+                team.map((member, idx) => {
+                  const share =
+                    R.remain > 0
+                      ? Math.round(((Number(member.admissionTarget) || 0) / R.remain) * 100)
+                      : 0;
+                  return (
+                    <tr key={member.teacherId} className="border-b border-slate-100">
+                      <td className="px-2.5 py-1.5">
+                        <div className="font-bold text-[#10223a]">{member.teacherName}</div>
+                        <div className="text-[10px] text-slate-500">{member.designation}</div>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <select
+                          value={member.role}
+                          onChange={(e) => {
+                            const next = team.map((m, i) =>
+                              i === idx ? { ...m, role: e.target.value } : m,
+                            );
+                            setCfg({ ...cfg, admissionTeam: next });
+                            setDirty(true);
+                          }}
+                          className="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-semibold"
+                        >
+                          {TEAM_ROLE_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          value={member.assignedFocus}
+                          onChange={(e) => {
+                            const next = team.map((m, i) =>
+                              i === idx ? { ...m, assignedFocus: e.target.value } : m,
+                            );
+                            setCfg({ ...cfg, admissionTeam: next });
+                            setDirty(true);
+                          }}
+                          className="w-40 rounded border border-slate-200 px-2 py-1 text-xs"
+                        />
+                      </td>
+                      {(['admissionTarget', 'weeklyHvQuota', 'weeklyCallsQuota'] as const).map((field) => (
+                        <td key={field} className="px-2 py-1.5 text-right">
+                          <input
+                            type="number"
+                            min={0}
+                            value={member[field]}
+                            onChange={(e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              const next = team.map((m, i) =>
+                                i === idx ? { ...m, [field]: val } : m,
+                              );
+                              setCfg({ ...cfg, admissionTeam: next });
+                              setDirty(true);
+                            }}
+                            className="w-16 rounded border border-slate-200 px-1.5 py-1 text-right font-mono text-xs font-bold"
+                          />
+                        </td>
+                      ))}
+                      <td className="px-2 py-1.5 text-right font-mono font-bold text-[#10223a]">
+                        {share}%
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = team.filter((_, i) => i !== idx);
+                            setCfg({
+                              ...cfg,
+                              admissionTeam: next,
+                              teams: Math.max(1, next.length),
+                            });
+                            setDirty(true);
+                          }}
+                          className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          aria-label="Remove teacher from team"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+              {team.length > 0 && (
+                <tr className="bg-[#e6f4fc]/70 font-extrabold text-[#10223a]">
+                  <td className="px-2.5 py-2" colSpan={3}>
+                    Team Total ({team.length} Teachers)
+                  </td>
+                  <td className="px-2 py-2 text-right font-mono">
+                    {fmt(R.teamAllottedTarget)}{' '}
+                    <span className="text-[10px] font-normal text-slate-600">/ {fmt(R.remain)}</span>
+                  </td>
+                  <td className="px-2 py-2 text-right font-mono">
+                    {fmt(R.teamWeeklyHvCapacity)}/wk
+                  </td>
+                  <td className="px-2 py-2 text-right font-mono">
+                    {fmt(team.reduce((s, m) => s + (Number(m.weeklyCallsQuota) || 0), 0))}/wk
+                  </td>
+                  <td colSpan={2} />
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* ==================== 5. AUTOMATED MULTI-CHANNEL ADMISSION STRATEGY BLUEPRINT ==================== */}
+      <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Megaphone className="h-4 w-4 text-[#10223a]" />
+              <h3 className="font-display text-xl font-bold text-[#10223a]">
+                Automated Multi-Channel Admission Strategy Blueprint
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600">
+              {cfg.targetsConfirmed
+                ? `Confirmed & Active for Session ${cfg.session} — automatically distributes ${fmt(R.remain)} remaining admissions across Parent Referrals, Scholarships, Field Outreach, Open Houses & Digital.`
+                : `Live preview based on ${fmt(R.remain)} remaining admissions. Click "Confirm This Year's Targets & Auto-Generate Strategy" above to lock this blueprint.`}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              cfg.targetsConfirmed
+                ? 'bg-emerald-700 text-white'
+                : 'bg-amber-100 text-amber-900 border border-amber-300'
+            }`}
+          >
+            {cfg.targetsConfirmed ? 'Confirmed & Synced' : 'Draft Preview'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {R.channels.map((ch) => {
+            const owner = team.find((m) => m.role === ch.ownerRole);
+            return (
+              <div
+                key={ch.key}
+                className="rounded-xl border border-[#d5e3ee] bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#10223a] px-2.5 py-0.5 text-[10px] font-bold text-[#F5D68A]">
+                      <Award className="h-3 w-3" />
+                      {ch.sharePct > 0 ? `${ch.sharePct}% Share · ${fmt(ch.targetAdmissions)} Adm` : 'Revenue Shield'}
+                    </span>
+                    {owner && (
+                      <span className="text-[10px] font-bold text-emerald-700 truncate">
+                        Lead: {owner.teacherName}
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="font-display text-sm font-extrabold text-[#10223a]">{ch.name}</h4>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-700">
+                    {ch.playbook.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* ==================== COLLAPSIBLE SETTINGS & WEIGHTS ==================== */}
       {showSettings && (
         <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
           <div>
             <h3 className="font-display text-lg font-bold text-[#10223a]">
-              Conversion Rates, Fee Assumptions, Capacity &amp; Seasonality Weights
+              Conversion Rates, Fee Increment (Max 10%), Bad Debt % &amp; Seasonality Weights
             </h3>
             <p className="text-xs text-slate-500">
-              Edit any rate, fee, budget cost, or monthly weight — every projection updates live.
+              Realistic annual incremental gains stay around 6–8% after accounting for retention and bad debts (10% absolute ceiling at 100% retention + 10% fee hike).
             </p>
           </div>
 
@@ -966,6 +1442,8 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               { k: 'session', label: 'Session', type: 'text', val: cfg.session },
               { k: 'seasonEnd', label: 'Season Ends', type: 'date', val: cfg.seasonEnd },
               { k: 'earlyBird', label: 'Early-Bird Deadline', type: 'date', val: cfg.earlyBird },
+              { k: 'annualFeeIncrementPct', label: 'Annual Fee Hike % (Max 10)', type: 'number', val: cfg.annualFeeIncrementPct ?? 8 },
+              { k: 'badDebtPct', label: 'Bad Debt / Uncollected %', type: 'number', val: cfg.badDebtPct ?? 3.5 },
               { k: 'costPerEnquiryInr', label: 'Cost / Enquiry (₹)', type: 'number', val: cfg.costPerEnquiryInr ?? 420 },
               { k: 'avgAnnualFeeInr', label: 'Default Annual Fee (₹)', type: 'number', val: cfg.avgAnnualFeeInr ?? 42000 },
               { k: 'rates.inqVisit', label: 'Inquiry → Visit %', type: 'number', val: cfg.rates.inqVisit },
@@ -979,15 +1457,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               { k: 'cap', label: 'Max Students / Section', type: 'number', val: cfg.cap },
               { k: 'seniorMin', label: 'Min Sections (11/12)', type: 'number', val: cfg.seniorMin },
               { k: 'rates.transport', label: 'New Transport Users %', type: 'number', val: cfg.rates.transport },
-              { k: 'teams', label: 'Field Teams', type: 'number', val: cfg.teams },
               { k: 'contacts', label: 'Homes / Team / Day', type: 'number', val: cfg.contacts },
-              { k: 'fieldDays', label: 'Field Days / Week', type: 'number', val: cfg.fieldDays },
               { k: 'openHouse', label: 'Families / Open House', type: 'number', val: cfg.openHouse },
             ].map((field) => (
               <label key={field.k} className="flex flex-col gap-1">
                 <span className="font-semibold text-slate-600">{field.label}</span>
                 <input
                   type={field.type}
+                  step={field.k === 'badDebtPct' ? '0.5' : undefined}
                   value={field.val}
                   onChange={(e) => {
                     const v = field.type === 'number' ? Number(e.target.value) || 0 : e.target.value;
@@ -1033,14 +1510,14 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </section>
       )}
 
-      {/* ==================== 3. MONTH-BY-MONTH AUTOMATED STRATEGIST PLAN + SVG CHART ==================== */}
+      {/* ==================== 6. MONTH-BY-MONTH AUTOMATED STRATEGIST PLAN + SVG CHART ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-4">
         <div>
           <h3 className="font-display text-xl font-bold text-[#10223a]">
             Month-by-Month Automated Target &amp; Funnel Plan
           </h3>
           <p className="text-xs text-slate-500">
-            {fmt(R.remain)} remaining admissions allocated across {R.months.length} month(s) with registrations, visits, demos, home visits, budget &amp; projected new revenue.
+            {fmt(R.remain)} remaining admissions allocated across {R.months.length} month(s) with collectible new revenue (after {R.badDebtPct}% bad debt).
           </p>
         </div>
 
@@ -1134,7 +1611,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 <th className="py-2 text-right">Home Visits</th>
                 <th className="py-2 text-right">HV / Wk</th>
                 <th className="py-2 text-right">Est. Budget</th>
-                <th className="py-2 text-right">New Revenue</th>
+                <th className="py-2 text-right">Net New Rev</th>
               </tr>
             </thead>
             <tbody>
@@ -1183,15 +1660,15 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
-      {/* ==================== 4. INTEGRATED CLASS-WISE RETENTION, TARGETS, REVENUE & SECTIONS ==================== */}
+      {/* ==================== 7. INTEGRATED CLASS-WISE RETENTION, TARGETS, REVENUE & SECTIONS ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-xl font-bold text-[#10223a]">
-              Integrated Class-Wise Retention, Targets, Revenue &amp; Section Capacity
+              Integrated Class-Wise Retention, Targets, Collectible Revenue &amp; Sections
             </h3>
             <p className="text-xs text-slate-600">
-              Live roster, retention risk, annual fee &amp; section counts synced from Rai Plus. Total Projected = Retained Move-Up + New Targets.
+              Total Projected = Retained Move-Up + New Targets. Revenue reflects +{R.cappedFeeIncPct}% fee increment &amp; -{R.badDebtPct}% bad debt.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 rounded-lg border border-[#d5e3ee] bg-white px-3 py-1.5 text-xs font-bold text-[#10223a] cursor-pointer">
@@ -1218,7 +1695,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 <th className="px-2 py-2 text-right">Needed</th>
                 <th className="px-2 py-2 text-right">Total Proj.</th>
                 <th className="px-2 py-2 text-right">Avg Fee</th>
-                <th className="px-2 py-2 text-right">Proj. Revenue</th>
+                <th className="px-2 py-2 text-right">Net Proj. Rev</th>
                 <th className="px-2 py-2 text-right">Sec (Now→Need)</th>
               </tr>
             </thead>
@@ -1357,7 +1834,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
                 <td className="px-2 py-2 text-right font-mono">{fmt(R.projTotal)}</td>
                 <td />
                 <td className="px-2 py-2 text-right font-mono text-emerald-800">
-                  {fmtInr(R.totalProjectedRevenueInr)}
+                  {fmtInr(R.totalProjectedCollectibleInr)}
                 </td>
                 <td className="px-2 py-2 text-right font-mono">
                   {R.curSec}→{R.curSec + R.newSec}{' '}
@@ -1369,7 +1846,7 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
         </div>
       </section>
 
-      {/* ==================== 5. ROUTE-WISE FIELD & BUS NEEDS ==================== */}
+      {/* ==================== 8. ROUTE-WISE FIELD & BUS NEEDS ==================== */}
       <section className="rounded-2xl border border-[#d5e3ee] bg-white p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1525,51 +2002,6 @@ export const AutomatedAdmissionControlRoom: React.FC<AutomatedAdmissionControlRo
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-
-      {/* ==================== 6. STRATEGY RIGHT NOW PLAYBOOK CARDS ==================== */}
-      <section className="rounded-2xl border border-[#d5e3ee] bg-[#e6f4fc]/60 p-5 space-y-3">
-        <div>
-          <h3 className="font-display text-xl font-bold text-[#10223a]">Strategy Right Now</h3>
-          <p className="text-xs text-slate-600">
-            Dynamically recalculated from live targets, retention risk, projected revenue, teacher capacity, and bus routes.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {strategyCards.map((card, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-[#d5e3ee] bg-white p-4 space-y-2 shadow-xs"
-            >
-              <span
-                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  card.blue ? 'bg-[#4fb3e8] text-[#08192c]' : 'bg-[#ff7a1a] text-white'
-                }`}
-              >
-                {card.tag}
-              </span>
-              <h4 className="font-display text-base font-bold text-[#10223a]">{card.title}</h4>
-              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                {card.items.map((item, i) => (
-                  <li
-                    key={i}
-                    className={
-                      item.startsWith('ACTION:') ||
-                      item.startsWith('ALERT:') ||
-                      item.startsWith('BUS ALERT:') ||
-                      item.startsWith('URGENT:')
-                        ? 'font-bold text-[#ff7a1a]'
-                        : ''
-                    }
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
         </div>
       </section>
     </div>

@@ -1098,6 +1098,69 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
             { name: 'Route 4', villages: 'Rewari road villages', riders: 40, buses: 1, seats: 45, share: 20 },
           ];
 
+    // Live bad-debt estimate from overdue fee balance (realistic baseline 2–8%, default 3.5%)
+    const totalAnnualFeePool = students.reduce((s, st) => s + (Number(st.totalFeeAnnualInr) || 0), 0);
+    const totalOverduePool = students.reduce((s, st) => s + (Number(st.feeBalanceInr) || 0), 0);
+    const estimatedBadDebtPct =
+      totalAnnualFeePool > 0
+        ? Number(Math.max(1.5, Math.min(8, (totalOverduePool / totalAnnualFeePool) * 18)).toFixed(1))
+        : 3.5;
+
+    // Live pool of school teachers / coordinators / counsellors who can be added to the Admission Team
+    const staffByKey = new Map<
+      string,
+      { id: string; name: string; designation: string; department: string; classTeacherOf?: string }
+    >();
+    for (const u of db.users) {
+      if (
+        u.schoolId === schoolId &&
+        ['teacher', 'coordinator', 'counsellor'].includes(u.role)
+      ) {
+        staffByKey.set(u.id, {
+          id: u.id,
+          name: u.name,
+          designation: u.designation || (u.role === 'counsellor' ? 'Counsellor' : 'Teacher'),
+          department: u.subjectSpecialty || 'Academics',
+          classTeacherOf: u.classTeacherOf,
+        });
+      }
+    }
+    for (const sp of db.staffProfiles || []) {
+      if (sp.schoolId === schoolId && !staffByKey.has(sp.id)) {
+        const dupByName = Array.from(staffByKey.values()).some(
+          (x) => x.name.toLowerCase() === sp.name.toLowerCase(),
+        );
+        if (!dupByName) {
+          staffByKey.set(sp.id, {
+            id: sp.id,
+            name: sp.name,
+            designation: sp.designation || 'Teacher',
+            department: sp.department || 'Academics',
+          });
+        }
+      }
+    }
+    const availableTeachers = Array.from(staffByKey.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+
+    const defaultTeamRoles = [
+      'Route & Field Outreach Lead',
+      'Parent Referral Coordinator',
+      'Scholarship & Feeder School Lead',
+      'Campus Counsellor & Demo Lead',
+    ];
+    const defaultAdmissionTeam = availableTeachers.slice(0, 4).map((t, idx) => ({
+      teacherId: t.id,
+      teacherName: t.name,
+      designation: t.designation,
+      role: defaultTeamRoles[idx % defaultTeamRoles.length],
+      assignedFocus: routes[idx % routes.length]?.name || t.classTeacherOf || 'All Classes',
+      admissionTarget: Math.max(10, Math.round(300 / Math.max(1, Math.min(4, availableTeachers.length)))),
+      weeklyHvQuota: 15,
+      weeklyCallsQuota: 35,
+    }));
+
     return {
       school: school?.name || 'Virat International School',
       session: '2027–28',
@@ -1106,6 +1169,13 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       earlyBird: '2027-02-28',
       costPerEnquiryInr: existingPlan.costPerEnquiryInr || 420,
       avgAnnualFeeInr: schoolAvgFee,
+      annualFeeIncrementPct: 8,
+      badDebtPct: estimatedBadDebtPct,
+      targetsConfirmed: false,
+      targetsConfirmedAt: undefined as string | undefined,
+      targetsConfirmedBy: undefined as string | undefined,
+      admissionTeam: defaultAdmissionTeam,
+      availableTeachers,
       rates: {
         inqVisit: 50,
         visitReg: 60,
@@ -1119,7 +1189,7 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
       cap: existingPlan.maxStudentsPerSection || 45,
       seniorMin: 3,
       openPipeline,
-      teams: 4,
+      teams: Math.max(1, defaultAdmissionTeam.length || 4),
       contacts: 15,
       fieldDays: 5,
       openHouse: 25,
@@ -1141,6 +1211,7 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
         sectionsAbsorbedByExistingTeachers: Math.floor(
           (teacherIntel.totalFreeTeachingPeriods || 0) / 30,
         ),
+        estimatedBadDebtPct,
         syncedAt: new Date().toISOString(),
       },
     };
@@ -1175,6 +1246,7 @@ export function registerAdmissionStrategistRoutes(app: Express, deps: RouteDeps)
               ...liveSnapshot,
               ...saved,
               classes: mergedClasses,
+              availableTeachers: liveSnapshot.availableTeachers,
               liveStats: liveSnapshot.liveStats,
             }
           : liveSnapshot,

@@ -274,6 +274,11 @@ export interface DatabaseState {
   marksMasterBySchool?: Record<string, import('../src/types/marksMaster').MarksMasterState>;
   // Automated Rai Plus Admission Strategist Control Room configs (per schoolId)
   admissionControlRoomConfigs?: Record<string, Record<string, unknown>>;
+  // Dynamic Career Intelligence Engine store (strictly separated from biometric data)
+  careerIntelligenceBySchool?: Record<
+    string,
+    import('../src/types/careerIntelligence').CareerIntelligenceSchoolStore
+  >;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

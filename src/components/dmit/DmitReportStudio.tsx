@@ -17,10 +17,25 @@ import {
   Star,
   Trash2,
   UserPlus,
+  Globe,
+  Scale,
 } from 'lucide-react';
 import type { WorkspaceData } from '../../types/workspace';
+import type {
+  PersonalizedCareerActionPlan,
+  StudentCareerExploration,
+  StudentCareerRecommendation,
+} from '../../types/careerIntelligence';
 import { apiRequest } from '../../utils/api';
 import { RAI_PLUS_LOGO_URL } from '../../utils/transportEngine';
+import {
+  computeTrcAndAfrc,
+  type BiometricCaptureAuditEntry,
+  type FingerBiometricCapture,
+  type PalmAtdCapture,
+} from '../../utils/futronicScannerAdapters';
+import { BiometricScannerStudio } from './BiometricScannerStudio';
+import { CareerIntelligencePanel } from './CareerIntelligencePanel';
 import {
   computeDmitReport,
   DMIT_PATTERNS,
@@ -166,10 +181,25 @@ const RiasecRadarSvg: React.FC<{ report: DmitComputedReport }> = ({ report }) =>
 };
 
 export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token }) => {
-  const [activeView, setActiveView] = useState<'builder' | 'report' | 'vault'>('builder');
+  const [activeView, setActiveView] = useState<
+    'builder' | 'report' | 'career_explore' | 'counsellor_mode' | 'vault'
+  >('builder');
   const [input, setInput] = useState<DmitAssessmentInput>(() =>
     createBlankInput(data.user.name, `The Counsellor · ${data.activeSchool.name}`),
   );
+  const [biometricCaptures, setBiometricCaptures] = useState<
+    Partial<Record<FingerKey, FingerBiometricCapture>>
+  >({});
+  const [palmCaptures, setPalmCaptures] = useState<{
+    Left?: PalmAtdCapture;
+    Right?: PalmAtdCapture;
+  }>({});
+  const [biometricAudit, setBiometricAudit] = useState<BiometricCaptureAuditEntry[]>([]);
+  const [careerRecs, setCareerRecs] = useState<StudentCareerRecommendation[]>([]);
+  const [careerActionPlan, setCareerActionPlan] = useState<PersonalizedCareerActionPlan | null>(null);
+  const [careerExplorations, setCareerExplorations] = useState<StudentCareerExploration[]>([]);
+  const [includeBiometricObs, setIncludeBiometricObs] = useState(true);
+  const [includeCareerIntel, setIncludeCareerIntel] = useState(true);
   const [savedReports, setSavedReports] = useState<DmitReportRecord[]>([]);
   const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
   const [loadingVault, setLoadingVault] = useState(false);
@@ -179,6 +209,24 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
   const [vaultQuery, setVaultQuery] = useState('');
 
   const liveReport = useMemo(() => computeDmitReport(input), [input]);
+  const { trc: liveTrc, afrc: liveAfrc } = useMemo(
+    () => computeTrcAndAfrc(input.fingers, biometricCaptures),
+    [input.fingers, biometricCaptures],
+  );
+
+  const appendBiometricAudit = useCallback(
+    (entry: Omit<BiometricCaptureAuditEntry, 'id' | 'timestamp'>) => {
+      setBiometricAudit((prev) => [
+        {
+          ...entry,
+          id: `baud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    },
+    [],
+  );
 
   const loadReports = useCallback(async () => {
     setLoadingVault(true);
@@ -359,9 +407,11 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
         {/* Mode Switcher Tabs */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
           {[
-            { id: 'builder' as const, label: '1. 10-Finger Report Workbench', icon: Fingerprint },
-            { id: 'report' as const, label: '2. Full Life Time Report (Print / PDF)', icon: FileText },
-            { id: 'vault' as const, label: `3. Saved Reports Vault (${savedReports.length})`, icon: FolderOpen },
+            { id: 'builder' as const, label: '1. Scanner & 10-Finger Workbench', icon: Fingerprint },
+            { id: 'report' as const, label: '2. Full Life Time Report (PDF)', icon: FileText },
+            { id: 'career_explore' as const, label: '3. Explore Any Career', icon: Globe },
+            { id: 'counsellor_mode' as const, label: '4. Counsellor Compare & Action Plan', icon: Scale },
+            { id: 'vault' as const, label: `5. Saved Vault (${savedReports.length})`, icon: FolderOpen },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeView === tab.id;
@@ -409,6 +459,19 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
           VIEW 1: 10-FINGER WORKBENCH & LIVE CALCULATOR
           ==================================================================== */}
       {activeView === 'builder' && (
+        <div className="space-y-5 print:hidden">
+          {/* Futronic FS80 (Primary) + FS80H (Secondary) Scanner & Biometric Verification Studio */}
+          <BiometricScannerStudio
+            input={input}
+            onChangeInput={setInput}
+            captures={biometricCaptures}
+            onChangeCaptures={setBiometricCaptures}
+            palmCaptures={palmCaptures}
+            onChangePalmCaptures={setPalmCaptures}
+            auditHistory={biometricAudit}
+            onAppendAudit={appendBiometricAudit}
+            actorName={data.user.name}
+          />
         <form onSubmit={handleSaveAndView} className="space-y-5 print:hidden">
           {/* Live Telemetry Summary Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -822,6 +885,7 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
             </div>
           </div>
         </form>
+        </div>
       )}
 
       {/* ====================================================================
@@ -1364,6 +1428,142 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
               {input.profile.counsellorRemarks ||
                 'Schedule a 1-on-1 counselling walkthrough with Team The Counsellor to map these strengths into a 12-month study and career roadmap.'}
             </div>
+            {/* Report Section Toggles (Hidden on Print) */}
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E6DAC3] bg-[#FAF8F4] px-3 py-2 text-xs print:hidden">
+              <span className="font-extrabold text-[#142B46]">Report Sections:</span>
+              <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeBiometricObs}
+                  onChange={(e) => setIncludeBiometricObs(e.target.checked)}
+                />
+                Biometric Measurements &amp; Dermatoglyphic Observations
+              </label>
+              <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeCareerIntel}
+                  onChange={(e) => setIncludeCareerIntel(e.target.checked)}
+                />
+                Career Intelligence, Top 5 Comparison &amp; Action Plan
+              </label>
+            </div>
+
+            {/* NEW SECTION: BIOMETRIC MEASUREMENTS & DERMATOGLYPHIC OBSERVATIONS */}
+            {includeBiometricObs && (
+              <div className="rounded-xl border border-[#E6DAC3] bg-[#FAF8F4] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DAC3] pb-2">
+                  <h4 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#142B46]">
+                    BIOMETRIC MEASUREMENTS &amp; DERMATOGLYPHIC OBSERVATIONS
+                  </h4>
+                  <span className="font-mono text-xs font-bold text-[#8A6820]">
+                    TRC: {liveTrc} · AFRC: {liveAfrc} · ATD L/R: {input.atdLeftDeg}° / {input.atdRightDeg}°
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 text-[10px] text-center">
+                  {FINGER_META.map((fm) => {
+                    const f = input.fingers[fm.key];
+                    const cap = biometricCaptures[fm.key];
+                    return (
+                      <div key={fm.key} className="rounded border border-[#E6DAC3] bg-white p-1.5">
+                        <div className="font-extrabold text-[#142B46]">{fm.key}</div>
+                        <div className="font-mono font-bold text-[#8A6820]">{f.pattern}</div>
+                        <div className="font-mono text-slate-600">RC {f.ridgeCount}</div>
+                        <div className="text-[9px] text-emerald-700 font-semibold">
+                          {cap?.expertVerified ? 'Verified' : 'Recorded'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Note: Dermatoglyphic observations (patterns, ridge counts, TRC, AFRC, ATD angles) are recorded strictly as descriptive biometric measurements and are kept separate from career recommendations.
+                </p>
+              </div>
+            )}
+
+            {/* NEW SECTION: CAREER INTELLIGENCE & TOP 5 COMPARISON + ACTION PLAN */}
+            {includeCareerIntel && (
+              <div className="rounded-xl border border-[#E6DAC3] bg-white p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DAC3] pb-2">
+                  <h4 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#142B46]">
+                    CAREER INTELLIGENCE OVERVIEW &amp; EXPLORATION PATHWAYS (NON-BIOMETRIC)
+                  </h4>
+                  <span className="text-[10px] font-bold text-[#2F7A57]">
+                    Evidence-Based · India &amp; International Markets
+                  </span>
+                </div>
+                {careerRecs.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[10.5px] border-collapse">
+                      <thead>
+                        <tr className="bg-[#142B46] text-white">
+                          <th className="px-2 py-1.5 text-left">Career</th>
+                          <th className="px-1.5 py-1.5 text-center">India</th>
+                          <th className="px-1.5 py-1.5 text-center">Intl</th>
+                          <th className="px-1.5 py-1.5 text-center">Duration</th>
+                          <th className="px-1.5 py-1.5 text-center">Est. Cost</th>
+                          <th className="px-1.5 py-1.5 text-left">Entry Salary</th>
+                          <th className="px-1.5 py-1.5 text-left">Competition</th>
+                          <th className="px-1.5 py-1.5 text-left">Outlook</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {careerRecs.map((rec) => (
+                          <tr key={rec.careerName} className="border-b border-slate-100">
+                            <td className="px-2 py-1 font-bold text-[#142B46]">{rec.careerName}</td>
+                            <td className="px-1.5 py-1 text-center">{rec.comparisonSnapshot.indiaDemand}</td>
+                            <td className="px-1.5 py-1 text-center">{rec.comparisonSnapshot.internationalDemand}</td>
+                            <td className="px-1.5 py-1 text-center font-mono">{rec.comparisonSnapshot.educationDuration}</td>
+                            <td className="px-1.5 py-1 text-center font-mono">{rec.comparisonSnapshot.estimatedCostInr}</td>
+                            <td className="px-1.5 py-1 font-mono">{rec.comparisonSnapshot.entrySalaryInr}</td>
+                            <td className="px-1.5 py-1">{rec.comparisonSnapshot.competition}</td>
+                            <td className="px-1.5 py-1">{rec.comparisonSnapshot.futureOutlook}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Open Tab 3 (Explore Any Career) to generate the 5 evidence-based career pathways and attach them to this report.
+                  </p>
+                )}
+
+                {careerActionPlan && (
+                  <div className="rounded-lg bg-[#FAF8F4] border border-[#E6DAC3] p-3 text-xs space-y-1.5">
+                    <div className="font-extrabold text-[#142B46]">Personalized 6 &amp; 12-Month Action Plan</div>
+                    <div>
+                      <strong>Subjects:</strong> {careerActionPlan.recommendedSubjects.join(', ')} ·{' '}
+                      <strong>Exams:</strong> {careerActionPlan.entranceExaminations.join(', ')}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div>
+                        <strong>6-Month Milestones:</strong>
+                        <ul className="list-disc pl-4">
+                          {careerActionPlan.sixMonthMilestones.map((m, i) => (
+                            <li key={i}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <strong>12-Month Milestones:</strong>
+                        <ul className="list-disc pl-4">
+                          {careerActionPlan.twelveMonthMilestones.map((m, i) => (
+                            <li key={i}>{m}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[10px] text-slate-500 border-t border-slate-100 pt-2">
+                  <strong>Sources &amp; Scientific Limitations:</strong> Benchmarks reference National Career Service (NCS), AISHE, U.S. BLS, O*NET &amp; WEF Future of Jobs. Career pathways are exploratory guides derived from academic performance, validated assessments &amp; student interests — never fixed predictions or guaranteed income/ROI.
+                </p>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-4 pt-6 text-xs text-slate-700">
               <div className="border-t border-slate-400 pt-1.5">Date: <strong>{input.profile.reportDate}</strong></div>
               <div className="border-t border-slate-400 pt-1.5">Counsellor: <strong>{input.profile.counsellorName}</strong></div>
@@ -1377,7 +1577,44 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
       )}
 
       {/* ====================================================================
-          VIEW 3: SAVED DMIT REPORTS VAULT
+          VIEW 3 & 4: CAREER INTELLIGENCE (EXPLORE ANY CAREER & COUNSELLOR MODE)
+          ==================================================================== */}
+      {activeView === 'career_explore' && (
+        <div className="print:hidden">
+          <CareerIntelligencePanel
+            token={token}
+            mode="explore"
+            studentId={input.profile.studentId}
+            studentName={input.profile.fullName || 'Student'}
+            recommendations={careerRecs}
+            onChangeRecommendations={setCareerRecs}
+            actionPlan={careerActionPlan}
+            onChangeActionPlan={setCareerActionPlan}
+            explorations={careerExplorations}
+            onChangeExplorations={setCareerExplorations}
+          />
+        </div>
+      )}
+
+      {activeView === 'counsellor_mode' && (
+        <div className="print:hidden">
+          <CareerIntelligencePanel
+            token={token}
+            mode="counsellor_compare"
+            studentId={input.profile.studentId}
+            studentName={input.profile.fullName || 'Student'}
+            recommendations={careerRecs}
+            onChangeRecommendations={setCareerRecs}
+            actionPlan={careerActionPlan}
+            onChangeActionPlan={setCareerActionPlan}
+            explorations={careerExplorations}
+            onChangeExplorations={setCareerExplorations}
+          />
+        </div>
+      )}
+
+      {/* ====================================================================
+          VIEW 5: SAVED DMIT REPORTS VAULT
           ==================================================================== */}
       {activeView === 'vault' && (
         <div className="rounded-2xl border border-[#E6DAC3] bg-white p-5 space-y-4 print:hidden">

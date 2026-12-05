@@ -67,6 +67,7 @@ import {
   ensureMarksMasterInitialized,
   registerMarksMasterRoutes,
 } from './server/marksMasterRoutes.ts';
+import { registerCareerIntelligenceRoutes } from './server/careerIntelligenceRoutes.ts';
 import {
   buildInteractiveLearningOverviewForRole,
   ensureInteractiveLearningInitialized,
@@ -8866,6 +8867,7 @@ async function startServer() {
   registerEventsAndPlansRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerMarksRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerMarksMasterRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerCareerIntelligenceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerInteractiveLearningRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCampusAdminRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerDefaulterNotificationRoutes(app, { requireAuth, requireRoles, appendAuditLog });

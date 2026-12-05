@@ -279,6 +279,9 @@ export interface DatabaseState {
     string,
     import('../src/types/careerIntelligence').CareerIntelligenceSchoolStore
   >;
+  // Real-Time School Cash + Bank Treasury & Rai Plus Platform Income/Expense Finance
+  schoolTreasuryBySchool?: Record<string, import('./treasuryAndPlatformFinanceRoutes').TreasuryLedgerStore>;
+  raiPlusPlatformFinance?: import('./treasuryAndPlatformFinanceRoutes').TreasuryLedgerStore;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

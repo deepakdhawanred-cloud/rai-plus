@@ -43,6 +43,10 @@ import { MonthlyExpenseBreakdownChart } from '../MonthlyExpenseBreakdownChart';
 import { PrintableFeeReceiptModal } from '../PrintableFeeReceiptModal';
 import { FeeReminderCalendar } from '../FeeReminderCalendar';
 import { FeeCommitmentsPanel } from '../FeeCommitmentsPanel';
+import {
+  LiveAmountInHandStrip,
+  TreasuryAndPlatformFinancePanel,
+} from '../TreasuryAndPlatformFinancePanel';
 import { SchoolFeeStructureManager } from '../SchoolFeeStructureManager';
 import {
   StudentPaymentMiniTimeline,
@@ -135,9 +139,10 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
     'coordinator',
   ].includes(user.role);
 
-  const [financeView, setFinanceView] = useState<'accounting' | 'fees' | 'commitments' | 'structure'>(
-    user.role === 'accountant' ? 'accounting' : 'fees',
-  );
+  const [financeView, setFinanceView] = useState<
+    'accounting' | 'fees' | 'commitments' | 'structure' | 'treasury' | 'raiplus_finance'
+  >(user.role === 'accountant' ? 'accounting' : 'fees');
+  const [treasuryRefreshTick, setTreasuryRefreshTick] = useState(0);
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [siblingTab, setSiblingTab] = useState<SiblingTab>('Alert');
@@ -950,6 +955,32 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
             </button>
             <button
               type="button"
+              data-testid="finance-tab-treasury"
+              onClick={() => setFinanceView('treasury')}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                financeView === 'treasury'
+                  ? 'bg-[#142B46] text-[#D6B66D] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Cash &amp; Bank in Hand
+            </button>
+            {user.role === 'super_admin' && (
+              <button
+                type="button"
+                data-testid="finance-tab-raiplus-platform"
+                onClick={() => setFinanceView('raiplus_finance')}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                  financeView === 'raiplus_finance'
+                    ? 'bg-[#2F7A57] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Rai Plus Income &amp; Expense
+              </button>
+            )}
+            <button
+              type="button"
               data-testid="finance-tab-fee-structure"
               onClick={() => setFinanceView('structure')}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
@@ -986,7 +1017,44 @@ export const FinancialDashboardModule: React.FC<FinancialDashboardModuleProps> =
         </div>
       </div>
 
-      {financeView === 'structure' ? (
+      {/* Real-Time School Total Amount in Hand (Cash + Bank) Strip */}
+      {canMutateFinance && financeView !== 'raiplus_finance' && (
+        <LiveAmountInHandStrip
+          token={token}
+          schoolName={activeSchool.name}
+          refreshTrigger={
+            treasuryRefreshTick +
+            (data.feeReceipts?.length || 0) +
+            (data.accountingEntries?.length || 0)
+          }
+          isSuperAdmin={user.role === 'super_admin'}
+          onOpenTreasury={() => setFinanceView('treasury')}
+          onOpenRaiPlusFinance={() => setFinanceView('raiplus_finance')}
+        />
+      )}
+
+      {financeView === 'treasury' ? (
+        <TreasuryAndPlatformFinancePanel
+          token={token}
+          scope="school"
+          title={`${activeSchool.name} — Real-Time Cash & Bank Treasury`}
+          subtitle="Automatically combines opening balances, live Cash vs UPI/Bank student fee receipts, accounting expenses, and Cash ↔ Bank contra transfers."
+          onUpdated={async () => {
+            setTreasuryRefreshTick((t) => t + 1);
+            await onRefresh();
+          }}
+        />
+      ) : financeView === 'raiplus_finance' && user.role === 'super_admin' ? (
+        <TreasuryAndPlatformFinancePanel
+          token={token}
+          scope="raiplus_platform"
+          title="Rai Plus Platform — Company Income, Expense & Cash/Bank in Hand"
+          subtitle="Tracks Rai Plus SaaS school subscriptions, DMIT/Career/Study IQ revenue, operational expenses, and real-time company Cash + Bank balances (strictly isolated from school ledgers)."
+          onUpdated={async () => {
+            setTreasuryRefreshTick((t) => t + 1);
+          }}
+        />
+      ) : financeView === 'structure' ? (
         <SchoolFeeStructureManager
           school={activeSchool}
           feeStructure={feeStructure}

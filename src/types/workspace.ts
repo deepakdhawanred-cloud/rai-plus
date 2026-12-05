@@ -201,12 +201,17 @@ export interface WorkspaceData {
   academicCalendar?: import('./controlRoomCalendar').AcademicCalendarState;
   // Centralized Smart Marks Master
   marksMaster?: import('./marksMaster').MarksMasterState;
+  // Centralized RBAC Effective Permissions & Policy Version (for live cache invalidation)
+  rbacPolicyVersion?: number;
+  effectiveRbacRole?: string;
+  effectivePermissions?: string[];
 }
 
 export type WorkspaceTab =
   | 'feature_allotment'
   | 'website_studio'
   | 'user_management'
+  | 'rbac_security'
   | 'flagship_products'
   | 'study_iq_admin'
   | 'counselling_hub_admin'
@@ -238,6 +243,7 @@ export type WorkspaceTab =
   | 'notebook'
   | 'students'
   | 'marks_report_card'
+  | 'academic_reset'
   | 'remedials'
   | 'games'
   | 'assessments'

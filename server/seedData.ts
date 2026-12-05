@@ -287,6 +287,10 @@ export interface DatabaseState {
     string,
     Record<string, import('../src/utils/threePositionFingerprintEngine').ThreePositionBiometricSession>
   >;
+  // Centralized Granular RBAC Governance Policy, Snapshots & Audit Log
+  rbacGovernance?: import('../src/utils/rbacPermissionEngine').RbacGovernanceState;
+  // Principal Academic Data Reset Backups & Audit History per School
+  academicResetBackupsBySchool?: Record<string, import('./academicResetRoutes').AcademicResetBackupRecord[]>;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

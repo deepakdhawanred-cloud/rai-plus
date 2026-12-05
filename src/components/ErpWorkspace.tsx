@@ -225,6 +225,17 @@ const UserManagementModule = lazy(() =>
     default: m.UserManagementModule,
   })),
 );
+const RbacGovernanceModule = lazy(() =>
+  import('./modules/RbacGovernanceModule').then((m) => ({
+    default: m.RbacGovernanceModule,
+  })),
+);
+const AcademicDataResetPanel = lazy(() =>
+  import('./AcademicDataResetPanel').then((m) => ({
+    default: m.AcademicDataResetPanel,
+  })),
+);
+import { canUserAccessWorkspaceTab } from '../utils/rbacPermissionEngine';
 import {
   buildUnifiedWorkspaceAlerts,
   computeAlertCenterCounts,
@@ -329,6 +340,13 @@ const NAV_ITEMS: Array<{
     section: 'School Operations',
     icon: ShieldCheck,
     roles: ['super_admin', 'school_admin', 'principal', 'coordinator'],
+  },
+  {
+    id: 'rbac_security',
+    label: 'Security & RBAC Matrix',
+    section: 'School Operations',
+    icon: KeyRound,
+    roles: ['super_admin'],
   },
   {
     id: 'today_workspace',
@@ -436,6 +454,13 @@ const NAV_ITEMS: Array<{
       'parent',
       'student',
     ],
+  },
+  {
+    id: 'academic_reset',
+    label: 'Academic Data Reset',
+    section: 'Daily Desk',
+    icon: RefreshCw,
+    roles: ['super_admin', 'principal', 'school_admin'],
   },
   {
     id: 'timetable_leave',
@@ -950,10 +975,14 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         (n) =>
           n.id === requested &&
           n.roles.includes(data.user.role) &&
-          isWorkspaceTabEnabledForSchool(data.activeSchool, n.id),
+          canUserAccessWorkspaceTab(data.user, n.id, data.effectivePermissions) &&
+          (isSuperAdmin || isWorkspaceTabEnabledForSchool(data.activeSchool, n.id)),
       );
       if (isAllowed && requested !== activeTab) {
         setActiveTab(requested);
+      } else if (!isAllowed) {
+        pushToast('Access restricted: you are not authorized to open that module.', 'error');
+        window.history.replaceState({ tab: activeTab }, '', `#/app/${activeTab}`);
       }
     };
     window.addEventListener('hashchange', onHashChange);
@@ -1074,20 +1103,22 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
 
   const allowedNav = NAV_ITEMS.filter((item) => {
     if (!item.roles.includes(data.user.role)) return false;
+    // NON-NEGOTIABLE DEFAULT-DENY RBAC ENFORCEMENT (fixes COO leakage & all profile scope leaks!)
+    if (!canUserAccessWorkspaceTab(data.user, item.id, data.effectivePermissions)) {
+      return false;
+    }
     if (isSuperAdmin) {
+      // Platform-level tabs permitted for Super Admin / COO (subject to granular RBAC permissions above!)
       return (
         item.id === 'feature_allotment' ||
         item.id === 'website_studio' ||
         item.id === 'user_management' ||
+        item.id === 'rbac_security' ||
         item.id === 'flagship_products' ||
         item.id === 'study_iq_admin' ||
         item.id === 'counselling_hub_admin' ||
         item.id === 'payment_config' ||
-        item.id === 'ai_school_intelligence' ||
-        item.id === 'staff_management_os' ||
-        item.id === 'ai_admission_strategist' ||
-        item.id === 'scholarship_series' ||
-        item.id === 'id_cards'
+        item.id === 'academic_reset'
       );
     }
     if (item.id === 'website_studio') {
@@ -1189,7 +1220,11 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         ? 'StudyIQ AI Planner'
         : activeTab === 'counselling_hub_admin'
           ? 'Counselling & Student Hub'
-          : activeTab === 'payment_config'
+          : activeTab === 'rbac_security'
+            ? 'Security & RBAC Matrix'
+            : activeTab === 'academic_reset'
+              ? 'Academic Data Reset'
+              : activeTab === 'payment_config'
             ? 'Payment Setup & UPI'
             : 'Plan & Feature Allotment'
     : activeTab === 'today_workspace' && todayFocusRequest.mode === 'attendance'
@@ -2336,6 +2371,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   <CounsellingAndHubAdminModule token={token} userRole={data.user.role} />
                 ) : activeTab === 'user_management' ? (
                   <UserManagementModule data={data} token={token} />
+                ) : activeTab === 'rbac_security' ? (
+                  <RbacGovernanceModule token={token} onRefreshWorkspace={onRefresh} />
+                ) : activeTab === 'academic_reset' ? (
+                  <AcademicDataResetPanel token={token} onRefreshWorkspace={onRefresh} />
                 ) : activeTab === 'payment_config' ? (
                   <PaymentConfigModule
                     token={token}
@@ -2480,6 +2519,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   initialStudentId={selectedStudentId || undefined}
                 />
               )}
+              {activeTab === 'academic_reset' &&
+                canUserAccessWorkspaceTab(data.user, 'academic_reset', data.effectivePermissions) && (
+                  <AcademicDataResetPanel token={token} onRefreshWorkspace={onRefresh} />
+                )}
               {activeTab === 'students' && (
                 <Student360Module
                   data={data}

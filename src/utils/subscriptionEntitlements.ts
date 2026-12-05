@@ -86,7 +86,7 @@ export const PLATFORM_FEATURES: PlatformFeatureSpec[] = [
     category: 'Core ERP',
     description: 'Class Test, UT & Semester exam marks entry with parent-visible skill report cards.',
     includedInPlans: ['Starter ERP', 'Growth ERP', 'Premium Campus', 'Enterprise 360°'],
-    governedTabs: ['marks_report_card'],
+    governedTabs: ['marks_report_card', 'academic_reset'],
     isCore: true,
   },
   {
@@ -386,7 +386,7 @@ export function countCustomOverridesForSchool(
  * Maps a workspace tab to its governing platform feature key (returns null for always-available Overview/Alerts/Allotment).
  */
 export function getFeatureKeyForWorkspaceTab(tab: WorkspaceTab): PlatformFeatureKey | null {
-  if (tab === 'overview' || tab === 'alerts' || tab === 'feature_allotment' || tab === 'user_management') return null;
+  if (tab === 'overview' || tab === 'alerts' || tab === 'feature_allotment' || tab === 'user_management' || tab === 'rbac_security') return null;
   const spec = PLATFORM_FEATURES.find((f) => f.governedTabs.includes(tab));
   return spec ? spec.key : null;
 }

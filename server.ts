@@ -70,6 +70,16 @@ import {
 import { registerCareerIntelligenceRoutes } from './server/careerIntelligenceRoutes.ts';
 import { registerTreasuryAndPlatformFinanceRoutes } from './server/treasuryAndPlatformFinanceRoutes.ts';
 import {
+  ensureRbacGovernanceInitialized,
+  registerRbacGovernanceRoutes,
+  requirePermission,
+} from './server/rbacGovernanceRoutes.ts';
+import { registerAcademicResetRoutes } from './server/academicResetRoutes.ts';
+import {
+  getEffectivePermissionsForUser,
+  resolveRbacRoleKey,
+} from './src/utils/rbacPermissionEngine.ts';
+import {
   buildInteractiveLearningOverviewForRole,
   ensureInteractiveLearningInitialized,
   registerInteractiveLearningRoutes,
@@ -1891,6 +1901,14 @@ async function startServer() {
           };
         }
         return rawMaster;
+      })(),
+      ...(() => {
+        const rbacPolicy = ensureRbacGovernanceInitialized(db);
+        return {
+          rbacPolicyVersion: rbacPolicy.version,
+          effectiveRbacRole: resolveRbacRoleKey(user),
+          effectivePermissions: Array.from(getEffectivePermissionsForUser(user, rbacPolicy)).sort(),
+        };
       })(),
       substituteRuleConfig: isLeadership ? db.substituteRuleConfigs?.[schoolId] : undefined,
       teacherCapabilityProfiles: isLeadership
@@ -8858,6 +8876,13 @@ async function startServer() {
     },
   );
 
+  // Centralized Backend RBAC Route-Prefix Guards (MUST be registered before route handlers!)
+  app.use('/api/ai-strategist', requireAuth, requirePermission('admission_strategy.view'));
+  app.use('/api/finance/school-treasury', requireAuth, requirePermission('fees.view'));
+  app.use('/api/finance/raiplus-platform', requireAuth, requirePermission('platform.finance'));
+  app.use('/api/clinical', requireAuth, requirePermission('clinical.view'));
+  app.use('/api/marks-master', requireAuth, requirePermission('exams.view'));
+
   registerIntelligenceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerPsychometricRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerSsbAndComputerSkillRoutes(app, { requireAuth, requireRoles, appendAuditLog });
@@ -8869,6 +8894,8 @@ async function startServer() {
   registerMarksRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerMarksMasterRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCareerIntelligenceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
+  registerRbacGovernanceRoutes(app, { requireAuth, appendAuditLog });
+  registerAcademicResetRoutes(app, { requireAuth, appendAuditLog });
   registerTreasuryAndPlatformFinanceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerInteractiveLearningRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCampusAdminRoutes(app, { requireAuth, requireRoles, appendAuditLog });

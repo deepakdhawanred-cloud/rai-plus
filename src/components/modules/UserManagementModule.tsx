@@ -34,6 +34,50 @@ interface ManagedUserRow extends UserAccount {
   activeSessionCount: number;
 }
 
+interface UsersPerSchoolRow {
+  schoolId: string;
+  schoolName: string;
+  code: string;
+  city: string;
+  totalUsers: number;
+  activeUsers: number;
+  suspendedUsers: number;
+  studentLogins: number;
+  parentLogins: number;
+  teacherLogins: number;
+  leadershipLogins: number;
+  otherStaffLogins: number;
+  customRoleUsers: number;
+  enrolledStudentsCount: number;
+}
+
+interface CustomRbacRoleOption {
+  key: string;
+  label: string;
+  description: string;
+}
+
+interface BulkClassRow {
+  classSection: string;
+  totalStudents: number;
+  studentsWithLogin: number;
+  studentsMissingLogin: number;
+  parentsWithLogin: number;
+  parentsMissingLogin: number;
+}
+
+interface BulkCredentialRow {
+  userId: string;
+  studentId: string;
+  studentName: string;
+  classSection: string;
+  rollNo: string;
+  role: 'student' | 'parent';
+  username: string;
+  email: string;
+  temporaryPassword: string;
+}
+
 interface UsersApiResponse {
   users: ManagedUserRow[];
   summary: {
@@ -43,6 +87,8 @@ interface UsersApiResponse {
     suspended: number;
     liveSessions: number;
   };
+  usersPerSchool?: UsersPerSchoolRow[];
+  customRbacRoles?: CustomRbacRoleOption[];
   permissions: UserManagementRolePermissions;
   authorizedSchools: Array<{
     id: string;
@@ -86,8 +132,22 @@ const CONFIGURABLE_ADMIN_ROLES: UserRole[] = [
 ];
 
 export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data, token }) => {
-  const [subTab, setSubTab] = useState<'directory' | 'role_permissions'>('directory');
+  const [subTab, setSubTab] = useState<'directory' | 'per_school' | 'bulk_student_ids' | 'role_permissions'>('directory');
   const [users, setUsers] = useState<ManagedUserRow[]>([]);
+  const [usersPerSchool, setUsersPerSchool] = useState<UsersPerSchoolRow[]>([]);
+  const [customRbacRoles, setCustomRbacRoles] = useState<CustomRbacRoleOption[]>([]);
+  const [editCustomRbacRoleKey, setEditCustomRbacRoleKey] = useState('');
+
+  // Bulk Class Student/Parent ID Creation State (Principal / School Admin / Super Admin)
+  const canBulkCreateStudentIds = ['super_admin', 'school_admin', 'principal'].includes(data.user.role);
+  const [bulkSchoolId, setBulkSchoolId] = useState(data.activeSchool.id);
+  const [bulkClasses, setBulkClasses] = useState<BulkClassRow[]>([]);
+  const [bulkSelectedClass, setBulkSelectedClass] = useState('ALL');
+  const [bulkCreateFor, setBulkCreateFor] = useState<'student' | 'parent' | 'both'>('student');
+  const [bulkCustomPassword, setBulkCustomPassword] = useState('');
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkCreatedCreds, setBulkCreatedCreds] = useState<BulkCredentialRow[]>([]);
   const [summary, setSummary] = useState<UsersApiResponse['summary']>({
     total: 0,
     active: 0,
@@ -187,6 +247,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
       );
       setUsers(res.users);
       setSummary(res.summary);
+      setUsersPerSchool(res.usersPerSchool || []);
+      setCustomRbacRoles(res.customRbacRoles || []);
       setPermissions(res.permissions);
       setAuthorizedSchools(res.authorizedSchools);
     } catch (err) {
@@ -214,11 +276,85 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
     }
   }, [data.user.role, token]);
 
+  const loadBulkClasses = useCallback(async () => {
+    if (!canBulkCreateStudentIds) return;
+    setBulkLoading(true);
+    try {
+      const res = await apiRequest<{ classes: BulkClassRow[] }>(
+        `/api/user-management/bulk-student-ids/classes?schoolId=${encodeURIComponent(bulkSchoolId)}`,
+        {},
+        token,
+      );
+      setBulkClasses(res.classes || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load class roster summary.');
+    } finally {
+      setBulkLoading(false);
+    }
+  }, [canBulkCreateStudentIds, bulkSchoolId, token]);
+
   useEffect(() => {
     if (subTab === 'role_permissions') {
       void loadRolePermissions();
+    } else if (subTab === 'bulk_student_ids') {
+      void loadBulkClasses();
     }
-  }, [subTab, loadRolePermissions]);
+  }, [subTab, loadRolePermissions, loadBulkClasses]);
+
+  async function handleRunBulkStudentIdCreation() {
+    setBulkRunning(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{
+        createdCount: number;
+        skippedExistingCount: number;
+        credentials: BulkCredentialRow[];
+      }>(
+        '/api/user-management/bulk-student-ids',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            schoolId: bulkSchoolId,
+            classSection: bulkSelectedClass,
+            createFor: bulkCreateFor,
+            defaultPassword: bulkCustomPassword.trim() || undefined,
+          }),
+        },
+        token,
+      );
+      setBulkCreatedCreds(res.credentials || []);
+      setNotice(
+        `Bulk ID Creation complete: ${res.createdCount} new login ID(s) created for Class ${bulkSelectedClass} (${res.skippedExistingCount} already provisioned skipped).`,
+      );
+      await loadBulkClasses();
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Bulk student ID creation failed.');
+    } finally {
+      setBulkRunning(false);
+    }
+  }
+
+  function downloadBulkCredentialsCsv() {
+    if (bulkCreatedCreds.length === 0) return;
+    const header = ['Class', 'Roll No', 'Student Name', 'Role', 'Login ID', 'Email', 'Temporary Password'];
+    const lines = [
+      header.join(','),
+      ...bulkCreatedCreds.map((c) =>
+        [c.classSection, c.rollNo, c.studentName, c.role, c.username, c.email, c.temporaryPassword]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rai-plus-class-${bulkSelectedClass}-credentials.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const uniqueBranches = useMemo(
     () => Array.from(new Set(users.map((u) => u.branch).filter(Boolean) as string[])).sort(),
@@ -389,6 +525,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
     setEditTeacherCadre(target.teacherCadre || '');
     setEditClassTeacherOf(target.classTeacherOf || '');
     setEditRole(target.role);
+    setEditCustomRbacRoleKey(target.customRbacRoleKey || '');
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -412,6 +549,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
             teacherCadre: editTeacherCadre,
             classTeacherOf: editClassTeacherOf.trim(),
             role: editRole,
+            customRbacRoleKey: editCustomRbacRoleKey || null,
           }),
         },
         token,
@@ -468,17 +606,40 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {data.user.role === 'super_admin' && (
-            <div className="inline-flex rounded-xl bg-white/10 p-1 text-xs">
+          <div className="inline-flex flex-wrap rounded-xl bg-white/10 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setSubTab('directory')}
+              className={`rounded-lg px-3 py-1.5 font-bold ${
+                subTab === 'directory' ? 'bg-white text-[#142B46]' : 'text-slate-200'
+              }`}
+            >
+              User Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('per_school')}
+              className={`rounded-lg px-3 py-1.5 font-bold ${
+                subTab === 'per_school' ? 'bg-white text-[#142B46]' : 'text-slate-200'
+              }`}
+            >
+              Users Per School ({usersPerSchool.length})
+            </button>
+            {canBulkCreateStudentIds && (
               <button
                 type="button"
-                onClick={() => setSubTab('directory')}
+                onClick={() => {
+                  setBulkSchoolId(authorizedSchools[0]?.id || data.activeSchool.id);
+                  setSubTab('bulk_student_ids');
+                }}
                 className={`rounded-lg px-3 py-1.5 font-bold ${
-                  subTab === 'directory' ? 'bg-white text-[#142B46]' : 'text-slate-200'
+                  subTab === 'bulk_student_ids' ? 'bg-white text-[#142B46]' : 'text-slate-200'
                 }`}
               >
-                User Directory
+                Bulk Class Student IDs
               </button>
+            )}
+            {data.user.role === 'super_admin' && (
               <button
                 type="button"
                 onClick={() => setSubTab('role_permissions')}
@@ -488,8 +649,8 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
               >
                 Role Permissions
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {permissions?.canCreateUsers && (
             <button
@@ -573,7 +734,278 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
         </div>
       )}
 
-      {subTab === 'role_permissions' && data.user.role === 'super_admin' ? (
+      {subTab === 'per_school' ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-extrabold text-[#142B46]">
+                Users Per School — Live Tenant Breakdown
+              </h3>
+              <p className="text-xs text-slate-500">
+                Inspect total accounts, student/parent login coverage, teachers, leadership & custom RBAC role assignments per school.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadUsers()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {usersPerSchool.map((sc) => (
+              <div key={sc.schoolId} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-extrabold text-[#142B46]">{sc.schoolName}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {sc.code} · {sc.city}
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#142B46] px-2.5 py-1 text-xs font-extrabold text-[#D6B66D]">
+                    {sc.totalUsers} Users
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-emerald-700">{sc.activeUsers}</div>
+                    <div className="text-slate-500">Active</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-blue-700">
+                      {sc.studentLogins}/{sc.enrolledStudentsCount}
+                    </div>
+                    <div className="text-slate-500">Student IDs</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-indigo-700">{sc.parentLogins}</div>
+                    <div className="text-slate-500">Parent IDs</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-slate-800">{sc.teacherLogins}</div>
+                    <div className="text-slate-500">Teachers</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-amber-700">{sc.leadershipLogins}</div>
+                    <div className="text-slate-500">Leadership</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2 border border-slate-100">
+                    <div className="font-extrabold text-purple-700">{sc.customRoleUsers}</div>
+                    <div className="text-slate-500">Custom RBAC</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterSchoolId(sc.schoolId);
+                      setSubTab('directory');
+                    }}
+                    className="flex-1 rounded-xl bg-[#142B46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3B5C]"
+                  >
+                    View School Users
+                  </button>
+                  {canBulkCreateStudentIds && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBulkSchoolId(sc.schoolId);
+                        setSubTab('bulk_student_ids');
+                      }}
+                      className="rounded-xl border border-[#D6B66D] bg-amber-50 px-3 py-1.5 text-xs font-bold text-[#142B46] hover:bg-amber-100"
+                    >
+                      Bulk Student IDs
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : subTab === 'bulk_student_ids' && canBulkCreateStudentIds ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-extrabold text-[#142B46]">
+                Class-Wise Bulk Student &amp; Parent Login ID Creation
+              </h3>
+              <p className="text-xs text-slate-500">
+                Managed by Principal, School Admin &amp; Super Admin. Automatically skips already-provisioned students (zero duplicates) and links each login strictly to its student profile.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {authorizedSchools.length > 1 && (
+                <select
+                  value={bulkSchoolId}
+                  onChange={(e) => {
+                    setBulkSchoolId(e.target.value);
+                    setBulkSelectedClass('ALL');
+                    setBulkCreatedCreds([]);
+                  }}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#142B46]"
+                >
+                  {authorizedSchools.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={() => void loadBulkClasses()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh Classes
+              </button>
+            </div>
+          </div>
+
+          {/* Controls */}
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-4">
+            <label className="text-xs font-bold text-slate-700">
+              Target Class / Section
+              <select
+                value={bulkSelectedClass}
+                onChange={(e) => setBulkSelectedClass(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+              >
+                <option value="ALL">ALL Classes in School</option>
+                {bulkClasses.map((c) => (
+                  <option key={c.classSection} value={c.classSection}>
+                    Class {c.classSection} ({c.studentsMissingLogin} student IDs missing)
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-xs font-bold text-slate-700">
+              Accounts to Generate
+              <select
+                value={bulkCreateFor}
+                onChange={(e) => setBulkCreateFor(e.target.value as 'student' | 'parent' | 'both')}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+              >
+                <option value="student">Student Login IDs Only</option>
+                <option value="parent">Parent Login IDs Only</option>
+                <option value="both">Both Student &amp; Parent IDs</option>
+              </select>
+            </label>
+
+            <label className="text-xs font-bold text-slate-700">
+              Initial Password (Optional)
+              <input
+                type="text"
+                value={bulkCustomPassword}
+                onChange={(e) => setBulkCustomPassword(e.target.value)}
+                placeholder="Blank = unique auto password"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              />
+            </label>
+
+            <div className="flex items-end">
+              <button
+                type="button"
+                disabled={bulkRunning || bulkLoading}
+                onClick={() => void handleRunBulkStudentIdCreation()}
+                className="w-full rounded-xl bg-[#142B46] px-4 py-2 text-xs font-extrabold text-[#D6B66D] hover:bg-[#1E3B5C] disabled:opacity-40"
+              >
+                {bulkRunning ? 'Generating IDs...' : `Create Missing IDs (${bulkSelectedClass})`}
+              </button>
+            </div>
+          </div>
+
+          {/* Class-wise Coverage Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th className="py-2.5 px-3 font-bold">Class / Section</th>
+                  <th className="py-2.5 px-3 font-bold text-center">Enrolled Students</th>
+                  <th className="py-2.5 px-3 font-bold text-center">Student IDs Ready</th>
+                  <th className="py-2.5 px-3 font-bold text-center">Student IDs Missing</th>
+                  <th className="py-2.5 px-3 font-bold text-center">Parent IDs Ready</th>
+                  <th className="py-2.5 px-3 font-bold text-center">Parent IDs Missing</th>
+                  <th className="py-2.5 px-3 font-bold text-right">Quick Select</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {bulkClasses.map((c) => (
+                  <tr key={c.classSection} className="hover:bg-slate-50/70">
+                    <td className="py-2 px-3 font-bold text-[#142B46]">Class {c.classSection}</td>
+                    <td className="py-2 px-3 text-center font-semibold">{c.totalStudents}</td>
+                    <td className="py-2 px-3 text-center text-emerald-700 font-bold">{c.studentsWithLogin}</td>
+                    <td className="py-2 px-3 text-center">
+                      <span className={`rounded-full px-2 py-0.5 font-bold ${c.studentsMissingLogin > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                        {c.studentsMissingLogin}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 text-center text-indigo-700 font-bold">{c.parentsWithLogin}</td>
+                    <td className="py-2 px-3 text-center">
+                      <span className={`rounded-full px-2 py-0.5 font-bold ${c.parentsMissingLogin > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                        {c.parentsMissingLogin}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setBulkSelectedClass(c.classSection)}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-[#142B46] hover:bg-slate-100"
+                      >
+                        Select Class
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Newly Generated Credentials Table + CSV Export */}
+          {bulkCreatedCreds.length > 0 && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-emerald-900">
+                  Generated Credentials ({bulkCreatedCreds.length} new accounts — download now; temporary passwords are shown once!)
+                </div>
+                <button
+                  type="button"
+                  onClick={downloadBulkCredentialsCsv}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Download Credentials CSV
+                </button>
+              </div>
+              <div className="max-h-64 overflow-y-auto rounded-xl border border-emerald-200 bg-white">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="sticky top-0 bg-emerald-50 text-emerald-900">
+                    <tr>
+                      <th className="py-2 px-2.5">Class</th>
+                      <th className="py-2 px-2.5">Student</th>
+                      <th className="py-2 px-2.5">Role</th>
+                      <th className="py-2 px-2.5">Login ID</th>
+                      <th className="py-2 px-2.5">Temporary Password</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {bulkCreatedCreds.map((cr) => (
+                      <tr key={cr.userId}>
+                        <td className="py-1.5 px-2.5 font-semibold">{cr.classSection}</td>
+                        <td className="py-1.5 px-2.5">{cr.studentName}</td>
+                        <td className="py-1.5 px-2.5 uppercase font-bold text-slate-600">{cr.role}</td>
+                        <td className="py-1.5 px-2.5 font-mono font-bold text-[#142B46]">{cr.username}</td>
+                        <td className="py-1.5 px-2.5 font-mono font-bold text-emerald-800">{cr.temporaryPassword}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : subTab === 'role_permissions' && data.user.role === 'super_admin' ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
           <div>
             <h3 className="font-display text-base font-extrabold text-[#142B46]">
@@ -1113,6 +1545,23 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({ data
               <label className="font-bold text-slate-700">Department<input type="text" value={editDepartment} onChange={(e) => setEditDepartment(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
               <label className="font-bold text-slate-700">Branch<input type="text" value={editBranch} onChange={(e) => setEditBranch(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
               <label className="font-bold text-slate-700">Designation<input type="text" value={editDesignation} onChange={(e) => setEditDesignation(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+              {['super_admin', 'school_admin', 'principal'].includes(data.user.role) && (
+                <label className="font-bold text-slate-700">
+                  Custom RBAC Role Override (Optional)
+                  <select
+                    value={editCustomRbacRoleKey}
+                    onChange={(e) => setEditCustomRbacRoleKey(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                  >
+                    <option value="">Use Built-In Role Permissions</option>
+                    {customRbacRoles.map((cr) => (
+                      <option key={cr.key} value={cr.key}>
+                        {cr.label} ({cr.key})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {(editRole === 'teacher' || editRole === 'coordinator') && (
                 <>
                   <label className="font-bold text-slate-700">

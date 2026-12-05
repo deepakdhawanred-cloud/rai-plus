@@ -176,9 +176,43 @@ export function registerUserManagementRoutes(params: {
       liveSessions: rows.reduce((acc, r) => acc + r.activeSessionCount, 0),
     };
 
+    // Per-school user breakdown across actor's authorized schools (unfiltered by search/role so counts stay authoritative)
+    const usersPerSchool = authorizedSchools.map((s) => {
+      const schoolUsers = db.users.filter((u) => {
+        if (actor.role !== 'super_admin' && u.role === 'super_admin') return false;
+        return u.schoolId === s.id;
+      });
+      return {
+        schoolId: s.id,
+        schoolName: s.name,
+        code: s.code,
+        city: s.city,
+        totalUsers: schoolUsers.length,
+        activeUsers: schoolUsers.filter((u) => getEffectiveUserStatus(u) === 'Active').length,
+        suspendedUsers: schoolUsers.filter((u) => getEffectiveUserStatus(u) === 'Suspended').length,
+        studentLogins: schoolUsers.filter((u) => u.role === 'student').length,
+        parentLogins: schoolUsers.filter((u) => u.role === 'parent').length,
+        teacherLogins: schoolUsers.filter((u) => u.role === 'teacher').length,
+        leadershipLogins: schoolUsers.filter((u) => ['principal', 'school_admin', 'coordinator'].includes(u.role)).length,
+        otherStaffLogins: schoolUsers.filter(
+          (u) => !['student', 'parent', 'teacher', 'principal', 'school_admin', 'coordinator'].includes(u.role),
+        ).length,
+        customRoleUsers: schoolUsers.filter((u) => Boolean(u.customRbacRoleKey)).length,
+        enrolledStudentsCount: db.students.filter((st) => st.schoolId === s.id).length,
+      };
+    });
+
+    const customRbacRoles = (db.rbacGovernance?.customRoles || []).map((c) => ({
+      key: c.key,
+      label: c.label,
+      description: c.description,
+    }));
+
     res.json({
       users: rows,
       summary,
+      usersPerSchool,
+      customRbacRoles,
       permissions: actorPerms,
       authorizedSchools: authorizedSchools.map((s) => ({
         id: s.id,
@@ -367,6 +401,7 @@ export function registerUserManagementRoutes(params: {
       joiningDate?: string;
       role?: UserRole;
       username?: string;
+      customRbacRoleKey?: string | null;
     };
 
     if (b.role && b.role !== target.role) {
@@ -407,6 +442,24 @@ export function registerUserManagementRoutes(params: {
         return;
       }
       target.username = nextUsername;
+    }
+    if (b.customRbacRoleKey !== undefined) {
+      const cleaned = typeof b.customRbacRoleKey === 'string' ? b.customRbacRoleKey.trim() : '';
+      if (!cleaned) {
+        target.customRbacRoleKey = undefined;
+      } else {
+        const validCustom = (db.rbacGovernance?.customRoles || []).some((c) => c.key === cleaned);
+        if (!validCustom) {
+          res.status(400).json({ error: `Custom RBAC role "${cleaned}" does not exist.` });
+          return;
+        }
+        // Only super_admin, school_admin, or principal can assign a custom RBAC role
+        if (!['super_admin', 'school_admin', 'principal'].includes(actor.role)) {
+          res.status(403).json({ error: 'Only Super Admin, School Admin, or Principal can assign custom RBAC roles.' });
+          return;
+        }
+        target.customRbacRoleKey = cleaned;
+      }
     }
 
     appendAuditLog({
@@ -797,4 +850,294 @@ export function registerUserManagementRoutes(params: {
     saveDb(db, { schoolId });
     res.status(201).json({ log: entry });
   });
+
+  // ============================================================================
+  // CLASS-WISE BULK STUDENT & PARENT LOGIN ID CREATION (Principal / Admin / Super Admin)
+  // ============================================================================
+  app.get(
+    '/api/user-management/bulk-student-ids/classes',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const actor = req.user!;
+      if (!['super_admin', 'school_admin', 'principal'].includes(actor.role)) {
+        res.status(403).json({ error: 'Only Principal, School Admin, or Super Admin can manage bulk student ID creation.' });
+        return;
+      }
+      const db = getDb();
+      const targetSchoolId =
+        String(req.query.schoolId || '').trim() || req.activeSchoolId || actor.schoolId || db.schools[0]?.id;
+      if (!targetSchoolId || !canActorAccessSchool(actor, targetSchoolId)) {
+        res.status(403).json({ error: 'Not authorized to access this school.' });
+        return;
+      }
+
+      const school = db.schools.find((s) => s.id === targetSchoolId);
+      const schoolStudents = db.students.filter((st) => st.schoolId === targetSchoolId);
+      const schoolUsers = db.users.filter((u) => u.schoolId === targetSchoolId);
+
+      const studentLoginLinkedIds = new Set<string>();
+      const parentLoginLinkedIds = new Set<string>();
+      for (const u of schoolUsers) {
+        if (u.role === 'student') {
+          for (const sid of u.linkedStudentIds || []) studentLoginLinkedIds.add(sid);
+        } else if (u.role === 'parent') {
+          for (const sid of u.linkedStudentIds || []) parentLoginLinkedIds.add(sid);
+        }
+      }
+
+      const byClass = new Map<
+        string,
+        {
+          classSection: string;
+          totalStudents: number;
+          studentsWithLogin: number;
+          studentsMissingLogin: number;
+          parentsWithLogin: number;
+          parentsMissingLogin: number;
+        }
+      >();
+
+      for (const st of schoolStudents) {
+        const cls = st.classSection || 'Unassigned';
+        if (!byClass.has(cls)) {
+          byClass.set(cls, {
+            classSection: cls,
+            totalStudents: 0,
+            studentsWithLogin: 0,
+            studentsMissingLogin: 0,
+            parentsWithLogin: 0,
+            parentsMissingLogin: 0,
+          });
+        }
+        const row = byClass.get(cls)!;
+        row.totalStudents += 1;
+        if (studentLoginLinkedIds.has(st.id)) row.studentsWithLogin += 1;
+        else row.studentsMissingLogin += 1;
+        if (parentLoginLinkedIds.has(st.id)) row.parentsWithLogin += 1;
+        else row.parentsMissingLogin += 1;
+      }
+
+      const classes = Array.from(byClass.values()).sort((a, b) =>
+        a.classSection.localeCompare(b.classSection, undefined, { numeric: true }),
+      );
+
+      res.json({
+        schoolId: targetSchoolId,
+        schoolName: school?.name || targetSchoolId,
+        schoolCode: school?.code || 'SCH',
+        totalStudents: schoolStudents.length,
+        classes,
+      });
+    },
+  );
+
+  app.post(
+    '/api/user-management/bulk-student-ids',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const actor = req.user!;
+      if (!['super_admin', 'school_admin', 'principal'].includes(actor.role)) {
+        res.status(403).json({
+          error: 'Access denied. Only Principal, School Admin, or Super Admin can run bulk student ID creation.',
+        });
+        return;
+      }
+
+      const db = getDb();
+      ensureAuthCollections(db);
+      const b = (req.body || {}) as {
+        schoolId?: string;
+        classSection?: string; // specific class like "10-A" or "ALL"
+        createFor?: 'student' | 'parent' | 'both';
+        defaultPassword?: string;
+      };
+
+      const targetSchoolId =
+        String(b.schoolId || '').trim() || req.activeSchoolId || actor.schoolId;
+      if (!targetSchoolId || !canActorAccessSchool(actor, targetSchoolId)) {
+        res.status(403).json({ error: 'Cross-school bulk creation denied.' });
+        return;
+      }
+
+      const school = db.schools.find((s) => s.id === targetSchoolId);
+      const schoolSlug = (school?.code || targetSchoolId)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 10) || 'rai';
+
+      const classSection = String(b.classSection || 'ALL').trim();
+      const createFor = b.createFor === 'parent' || b.createFor === 'both' ? b.createFor : 'student';
+      const customPwd = String(b.defaultPassword || '').trim();
+      if (customPwd && customPwd.length < 6) {
+        res.status(400).json({ error: 'Custom default password must be at least 6 characters.' });
+        return;
+      }
+
+      const targetStudents = db.students.filter(
+        (st) => st.schoolId === targetSchoolId && (classSection === 'ALL' || st.classSection === classSection),
+      );
+      if (targetStudents.length === 0) {
+        res.status(404).json({ error: `No students found for class "${classSection}" in this school.` });
+        return;
+      }
+
+      const existingUsernames = new Set(db.users.map((u) => (u.username || '').toLowerCase()).filter(Boolean));
+      const existingEmails = new Set(db.users.map((u) => u.email.toLowerCase()));
+      const existingStudentLinked = new Set<string>();
+      const existingParentLinked = new Set<string>();
+
+      for (const u of db.users) {
+        if (u.schoolId !== targetSchoolId) continue;
+        if (u.role === 'student') {
+          for (const sid of u.linkedStudentIds || []) existingStudentLinked.add(sid);
+        } else if (u.role === 'parent') {
+          for (const sid of u.linkedStudentIds || []) existingParentLinked.add(sid);
+        }
+      }
+
+      const makeUniqueUsername = (base: string) => {
+        let candidate = normalizeUsername(base, `${base}@${schoolSlug}.raiplus.in`);
+        let suffix = 1;
+        while (existingUsernames.has(candidate)) {
+          candidate = `${normalizeUsername(base, 'stu')}.${suffix++}`;
+        }
+        existingUsernames.add(candidate);
+        return candidate;
+      };
+
+      const makeUniqueEmail = (username: string) => {
+        let candidate = `${username}@${schoolSlug}.raiplus.in`.toLowerCase();
+        let suffix = 1;
+        while (existingEmails.has(candidate)) {
+          candidate = `${username}.${suffix++}@${schoolSlug}.raiplus.in`.toLowerCase();
+        }
+        existingEmails.add(candidate);
+        return candidate;
+      };
+
+      const now = new Date().toISOString();
+      const createdCredentials: Array<{
+        userId: string;
+        studentId: string;
+        studentName: string;
+        classSection: string;
+        rollNo: string;
+        role: 'student' | 'parent';
+        username: string;
+        email: string;
+        temporaryPassword: string;
+      }> = [];
+      let skippedExistingCount = 0;
+
+      for (const st of targetStudents) {
+        const clsSlug = (st.classSection || 'cls').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const nameSlug = st.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 14) || 'student';
+        const rollSlug = String(st.rollNo || st.admissionNo || st.id.slice(-4)).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        if (createFor === 'student' || createFor === 'both') {
+          if (existingStudentLinked.has(st.id)) {
+            skippedExistingCount += 1;
+          } else {
+            const username = makeUniqueUsername(`${schoolSlug}.${clsSlug}.${nameSlug}.${rollSlug}`);
+            const email = makeUniqueEmail(username);
+            const tempPwd = customPwd || generateSecureTemporaryPassword(10);
+            const userId = `usr-stu-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+
+            db.users.push({
+              id: userId,
+              name: st.name,
+              email,
+              username,
+              role: 'student',
+              schoolId: targetSchoolId,
+              designation: `Student · Class ${st.classSection}`,
+              department: `Class ${st.classSection}`,
+              linkedStudentIds: [st.id],
+              accountStatus: 'Active',
+              passwordHash: hashPassword(tempPwd),
+              mustChangePassword: true,
+              createdBy: actor.name,
+              createdAt: now,
+              lastLoginAt: null,
+            });
+            existingStudentLinked.add(st.id);
+            createdCredentials.push({
+              userId,
+              studentId: st.id,
+              studentName: st.name,
+              classSection: st.classSection,
+              rollNo: st.rollNo,
+              role: 'student',
+              username,
+              email,
+              temporaryPassword: tempPwd,
+            });
+          }
+        }
+
+        if (createFor === 'parent' || createFor === 'both') {
+          if (existingParentLinked.has(st.id)) {
+            skippedExistingCount += 1;
+          } else {
+            const parentName = st.guardianName || `Parent of ${st.name}`;
+            const username = makeUniqueUsername(`p.${schoolSlug}.${clsSlug}.${nameSlug}.${rollSlug}`);
+            const email = makeUniqueEmail(username);
+            const tempPwd = customPwd || generateSecureTemporaryPassword(10);
+            const userId = `usr-par-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+
+            db.users.push({
+              id: userId,
+              name: parentName,
+              email,
+              username,
+              role: 'parent',
+              schoolId: targetSchoolId,
+              designation: `Parent · ${st.name} (${st.classSection})`,
+              department: `Class ${st.classSection}`,
+              mobile: st.guardianPhone,
+              linkedStudentIds: [st.id],
+              accountStatus: 'Active',
+              passwordHash: hashPassword(tempPwd),
+              mustChangePassword: true,
+              createdBy: actor.name,
+              createdAt: now,
+              lastLoginAt: null,
+            });
+            existingParentLinked.add(st.id);
+            createdCredentials.push({
+              userId,
+              studentId: st.id,
+              studentName: st.name,
+              classSection: st.classSection,
+              rollNo: st.rollNo,
+              role: 'parent',
+              username,
+              email,
+              temporaryPassword: tempPwd,
+            });
+          }
+        }
+      }
+
+      appendAuditLog({
+        schoolId: targetSchoolId,
+        actor,
+        action: 'BULK_STUDENT_IDS_CREATED',
+        entityType: 'UserAccount',
+        entityId: `${targetSchoolId}:${classSection}`,
+        detail: `Bulk created ${createdCredentials.length} ${createFor} login ID(s) for Class ${classSection} (skipped ${skippedExistingCount} already provisioned).`,
+      });
+      saveDb(db, { schoolId: targetSchoolId });
+
+      res.status(201).json({
+        ok: true,
+        schoolId: targetSchoolId,
+        classSection,
+        createFor,
+        createdCount: createdCredentials.length,
+        skippedExistingCount,
+        credentials: createdCredentials,
+      });
+    },
+  );
 }

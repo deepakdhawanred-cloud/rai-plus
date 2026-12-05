@@ -221,6 +221,8 @@ export interface UserAccount {
   credentialVerified?: boolean;
   /** True exclusively for the COO of Rai Plus authorized to customize global plan pricing */
   isPlatformCoo?: boolean;
+  /** Optional custom RBAC role key created in Super Admin -> Security & RBAC Matrix */
+  customRbacRoleKey?: string;
   /** Server-only salted scrypt password hash (stripped before API responses) */
   passwordHash?: string;
   /** True while user is still using the default designation+123 password until first change */

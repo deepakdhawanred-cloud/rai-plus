@@ -75,6 +75,7 @@ import {
   requirePermission,
 } from './server/rbacGovernanceRoutes.ts';
 import { registerAcademicResetRoutes } from './server/academicResetRoutes.ts';
+import { registerEcertificateRoutes } from './server/ecertificateRoutes.ts';
 import {
   getEffectivePermissionsForUser,
   resolveRbacRoleKey,
@@ -8882,6 +8883,7 @@ async function startServer() {
   app.use('/api/finance/raiplus-platform', requireAuth, requirePermission('platform.finance'));
   app.use('/api/clinical', requireAuth, requirePermission('clinical.view'));
   app.use('/api/marks-master', requireAuth, requirePermission('exams.view'));
+  app.use('/api/ecertificates', requireAuth, requirePermission('ecertificates.view'));
 
   registerIntelligenceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerPsychometricRoutes(app, { requireAuth, requireRoles, appendAuditLog });
@@ -8896,6 +8898,7 @@ async function startServer() {
   registerCareerIntelligenceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerRbacGovernanceRoutes(app, { requireAuth, appendAuditLog });
   registerAcademicResetRoutes(app, { requireAuth, appendAuditLog });
+  registerEcertificateRoutes(app, { requireAuth, appendAuditLog });
   registerTreasuryAndPlatformFinanceRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerInteractiveLearningRoutes(app, { requireAuth, requireRoles, appendAuditLog });
   registerCampusAdminRoutes(app, { requireAuth, requireRoles, appendAuditLog });

@@ -291,6 +291,8 @@ export interface DatabaseState {
   rbacGovernance?: import('../src/utils/rbacPermissionEngine').RbacGovernanceState;
   // Principal Academic Data Reset Backups & Audit History per School
   academicResetBackupsBySchool?: Record<string, import('./academicResetRoutes').AcademicResetBackupRecord[]>;
+  // Digital E-Certificate Studio & Student Achievement Portfolio per School
+  ecertificatesBySchool?: Record<string, import('../src/types/ecertificate').SchoolCertificateStore>;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;

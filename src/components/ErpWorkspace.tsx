@@ -235,6 +235,11 @@ const AcademicDataResetPanel = lazy(() =>
     default: m.AcademicDataResetPanel,
   })),
 );
+const EcertificateStudioModule = lazy(() =>
+  import('./modules/EcertificateStudioModule').then((m) => ({
+    default: m.EcertificateStudioModule,
+  })),
+);
 import { canUserAccessWorkspaceTab } from '../utils/rbacPermissionEngine';
 import {
   buildUnifiedWorkspaceAlerts,
@@ -461,6 +466,13 @@ const NAV_ITEMS: Array<{
     section: 'Daily Desk',
     icon: RefreshCw,
     roles: ['super_admin', 'principal', 'school_admin'],
+  },
+  {
+    id: 'ecertificate_studio',
+    label: 'E-Certificate Studio',
+    section: 'Assessments & Growth',
+    icon: ShieldCheck,
+    roles: ['super_admin', 'school_admin', 'principal', 'coordinator', 'teacher', 'parent', 'student'],
   },
   {
     id: 'timetable_leave',
@@ -1118,7 +1130,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
         item.id === 'study_iq_admin' ||
         item.id === 'counselling_hub_admin' ||
         item.id === 'payment_config' ||
-        item.id === 'academic_reset'
+        item.id === 'academic_reset' ||
+        item.id === 'ecertificate_studio'
       );
     }
     if (item.id === 'website_studio') {
@@ -1144,6 +1157,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
       label = 'Home';
     } else if (item.id === 'marks_report_card' && (data.user.role === 'parent' || data.user.role === 'student')) {
       label = 'Marks & Report Card';
+    } else if (item.id === 'ecertificate_studio' && (data.user.role === 'parent' || data.user.role === 'student')) {
+      label = 'My Certificates';
     } else if (item.id === 'students' && data.user.role === 'parent') {
       label = 'Child Progress 360°';
     } else if (item.id === 'students' && data.user.role === 'student') {
@@ -2375,6 +2390,8 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
                   <RbacGovernanceModule token={token} onRefreshWorkspace={onRefresh} />
                 ) : activeTab === 'academic_reset' ? (
                   <AcademicDataResetPanel token={token} onRefreshWorkspace={onRefresh} />
+                ) : activeTab === 'ecertificate_studio' ? (
+                  <EcertificateStudioModule data={data} token={token} />
                 ) : activeTab === 'payment_config' ? (
                   <PaymentConfigModule
                     token={token}
@@ -2522,6 +2539,10 @@ export const ErpWorkspace: React.FC<ErpWorkspaceProps> = ({
               {activeTab === 'academic_reset' &&
                 canUserAccessWorkspaceTab(data.user, 'academic_reset', data.effectivePermissions) && (
                   <AcademicDataResetPanel token={token} onRefreshWorkspace={onRefresh} />
+                )}
+              {activeTab === 'ecertificate_studio' &&
+                canUserAccessWorkspaceTab(data.user, 'ecertificate_studio', data.effectivePermissions) && (
+                  <EcertificateStudioModule data={data} token={token} />
                 )}
               {activeTab === 'students' && (
                 <Student360Module

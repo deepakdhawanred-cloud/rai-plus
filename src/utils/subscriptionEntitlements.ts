@@ -386,7 +386,7 @@ export function countCustomOverridesForSchool(
  * Maps a workspace tab to its governing platform feature key (returns null for always-available Overview/Alerts/Allotment).
  */
 export function getFeatureKeyForWorkspaceTab(tab: WorkspaceTab): PlatformFeatureKey | null {
-  if (tab === 'overview' || tab === 'alerts' || tab === 'feature_allotment' || tab === 'user_management' || tab === 'rbac_security') return null;
+  if (tab === 'overview' || tab === 'alerts' || tab === 'feature_allotment' || tab === 'user_management' || tab === 'rbac_security' || tab === 'ecertificate_studio') return null;
   const spec = PLATFORM_FEATURES.find((f) => f.governedTabs.includes(tab));
   return spec ? spec.key : null;
 }

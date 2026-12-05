@@ -244,6 +244,7 @@ export type WorkspaceTab =
   | 'students'
   | 'marks_report_card'
   | 'academic_reset'
+  | 'ecertificate_studio'
   | 'remedials'
   | 'games'
   | 'assessments'

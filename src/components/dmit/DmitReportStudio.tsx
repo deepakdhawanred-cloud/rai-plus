@@ -36,6 +36,7 @@ import {
 } from '../../utils/futronicScannerAdapters';
 import { BiometricScannerStudio } from './BiometricScannerStudio';
 import { CareerIntelligencePanel } from './CareerIntelligencePanel';
+import type { ThreePositionFingerRecord } from '../../utils/threePositionFingerprintEngine';
 import {
   computeDmitReport,
   DMIT_PATTERNS,
@@ -189,6 +190,9 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
   );
   const [biometricCaptures, setBiometricCaptures] = useState<
     Partial<Record<FingerKey, FingerBiometricCapture>>
+  >({});
+  const [threePosFingers, setThreePosFingers] = useState<
+    Partial<Record<FingerKey, ThreePositionFingerRecord>>
   >({});
   const [palmCaptures, setPalmCaptures] = useState<{
     Left?: PalmAtdCapture;
@@ -462,10 +466,13 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
         <div className="space-y-5 print:hidden">
           {/* Futronic FS80 (Primary) + FS80H (Secondary) Scanner & Biometric Verification Studio */}
           <BiometricScannerStudio
+            token={token}
             input={input}
             onChangeInput={setInput}
             captures={biometricCaptures}
             onChangeCaptures={setBiometricCaptures}
+            threePosFingers={threePosFingers}
+            onChangeThreePosFingers={setThreePosFingers}
             palmCaptures={palmCaptures}
             onChangePalmCaptures={setPalmCaptures}
             auditHistory={biometricAudit}
@@ -1460,17 +1467,62 @@ export const DmitReportStudio: React.FC<DmitReportStudioProps> = ({ data, token 
                     TRC: {liveTrc} · AFRC: {liveAfrc} · ATD L/R: {input.atdLeftDeg}° / {input.atdRightDeg}°
                   </span>
                 </div>
-                <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 text-[10px] text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]">
                   {FINGER_META.map((fm) => {
                     const f = input.fingers[fm.key];
                     const cap = biometricCaptures[fm.key];
+                    const tRec = threePosFingers[fm.key];
+                    const verified = Boolean(tRec?.expertVerified || cap?.expertVerified);
                     return (
-                      <div key={fm.key} className="rounded border border-[#E6DAC3] bg-white p-1.5">
-                        <div className="font-extrabold text-[#142B46]">{fm.key}</div>
-                        <div className="font-mono font-bold text-[#8A6820]">{f.pattern}</div>
-                        <div className="font-mono text-slate-600">RC {f.ridgeCount}</div>
-                        <div className="text-[9px] text-emerald-700 font-semibold">
-                          {cap?.expertVerified ? 'Verified' : 'Recorded'}
+                      <div key={fm.key} className="rounded-lg border border-[#E6DAC3] bg-white p-2 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-[#142B46]">{fm.key}</span>
+                          <span className="font-mono font-bold text-[#8A6820]">
+                            {f.pattern} · RC {f.ridgeCount}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {(['LEFT', 'CENTRE', 'RIGHT'] as const).map((pos) => (
+                            <div
+                              key={pos}
+                              className="h-8 rounded bg-slate-900 overflow-hidden flex items-center justify-center"
+                              title={`${fm.key} ${pos}`}
+                            >
+                              {tRec?.slots[pos]?.originalImageDataUrl ? (
+                                <img
+                                  src={tRec.slots[pos]!.originalImageDataUrl}
+                                  alt={`${fm.key} ${pos}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-[7px] text-slate-400">{pos[0]}</span>
+                              )}
+                            </div>
+                          ))}
+                          <div
+                            className="h-8 rounded bg-[#142B46] overflow-hidden flex items-center justify-center"
+                            title="Validated Composite"
+                          >
+                            {tRec?.compositeImageDataUrl ? (
+                              <img
+                                src={tRec.compositeImageDataUrl}
+                                alt={`${fm.key} composite`}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[7px] text-[#D6B66D]">CMP</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span className="text-slate-500 truncate">
+                            {tRec?.validation
+                              ? `${tRec.validation.status} (${tRec.validation.confidencePct}%)`
+                              : 'Single / Manual'}
+                          </span>
+                          <span className="font-bold text-[#2F7A57]">
+                            {verified ? 'Verified' : 'Recorded'}
+                          </span>
                         </div>
                       </div>
                     );

@@ -31,13 +31,20 @@ import {
   type ScannerDeviceStatus,
   type ScannerModelId,
 } from '../../utils/futronicScannerAdapters';
+import type { ThreePositionFingerRecord } from '../../utils/threePositionFingerprintEngine';
+import { ThreePositionCapturePanel } from './ThreePositionCapturePanel';
 
 interface BiometricScannerStudioProps {
+  token: string;
   input: DmitAssessmentInput;
   onChangeInput: React.Dispatch<React.SetStateAction<DmitAssessmentInput>>;
   captures: Partial<Record<FingerKey, FingerBiometricCapture>>;
   onChangeCaptures: React.Dispatch<
     React.SetStateAction<Partial<Record<FingerKey, FingerBiometricCapture>>>
+  >;
+  threePosFingers: Partial<Record<FingerKey, ThreePositionFingerRecord>>;
+  onChangeThreePosFingers: React.Dispatch<
+    React.SetStateAction<Partial<Record<FingerKey, ThreePositionFingerRecord>>>
   >;
   palmCaptures: { Left?: PalmAtdCapture; Right?: PalmAtdCapture };
   onChangePalmCaptures: React.Dispatch<
@@ -49,10 +56,13 @@ interface BiometricScannerStudioProps {
 }
 
 export const BiometricScannerStudio: React.FC<BiometricScannerStudioProps> = ({
+  token,
   input,
   onChangeInput,
   captures,
   onChangeCaptures,
+  threePosFingers,
+  onChangeThreePosFingers,
   palmCaptures,
   onChangePalmCaptures,
   auditHistory,
@@ -378,6 +388,17 @@ export const BiometricScannerStudio: React.FC<BiometricScannerStudioProps> = ({
           </div>
         )}
       </div>
+
+      {/* 1.5 Three-Position Guided Capture (30 Slots: Left · Centre · Right × 10 Fingers) */}
+      <ThreePositionCapturePanel
+        token={token}
+        activeScannerId={activeScannerId}
+        input={input}
+        onChangeInput={onChangeInput}
+        threePosFingers={threePosFingers}
+        onChangeThreePosFingers={onChangeThreePosFingers}
+        actorName={actorName}
+      />
 
       {/* 2. 10-Finger Gallery, Core/Delta Visualization, TRC/AFRC & Expert Verification */}
       <div className="rounded-2xl border border-[#E6DAC3] bg-white p-4 space-y-3">

@@ -883,4 +883,51 @@ export function registerCareerIntelligenceRoutes(app: Express, deps: RouteDeps):
       res.json({ actionPlan: plan });
     },
   );
+
+  // 6. Three-Position (30-Slot) Biometric Session Persistence (Resume Incomplete Sessions)
+  app.get(
+    '/api/dmit/biometric-sessions/:sessionKey',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const db = getDb();
+      const schoolId = req.activeSchoolId!;
+      const key = slugify(String(req.params.sessionKey || 'default'));
+      const session = db.dmitBiometricSessionsBySchool?.[schoolId]?.[key] || null;
+      res.json({ session });
+    },
+  );
+
+  app.post(
+    '/api/dmit/biometric-sessions/:sessionKey',
+    requireAuth,
+    (req: AuthedRequest, res: Response) => {
+      const db = getDb();
+      const schoolId = req.activeSchoolId!;
+      const key = slugify(String(req.params.sessionKey || 'default'));
+      const body = req.body as Record<string, unknown>;
+      if (!body || typeof body !== 'object') {
+        res.status(400).json({ error: 'Valid biometric session payload required.' });
+        return;
+      }
+      if (!db.dmitBiometricSessionsBySchool) db.dmitBiometricSessionsBySchool = {};
+      if (!db.dmitBiometricSessionsBySchool[schoolId]) db.dmitBiometricSessionsBySchool[schoolId] = {};
+      const record = {
+        ...body,
+        sessionId: key,
+        updatedBy: req.user!.name,
+        updatedAt: new Date().toISOString(),
+      } as import('../src/utils/threePositionFingerprintEngine').ThreePositionBiometricSession;
+      db.dmitBiometricSessionsBySchool[schoolId][key] = record;
+      appendAuditLog({
+        schoolId,
+        actor: req.user!,
+        action: 'SAVED_3POS_BIOMETRIC_SESSION',
+        entityType: 'ThreePositionBiometricSession',
+        entityId: key,
+        detail: `Saved 3-position (Left/Centre/Right) biometric capture session for ${String(record.studentName || key)}.`,
+      });
+      saveDb();
+      res.json({ ok: true, session: record });
+    },
+  );
 }

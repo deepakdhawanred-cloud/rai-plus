@@ -282,6 +282,11 @@ export interface DatabaseState {
   // Real-Time School Cash + Bank Treasury & Rai Plus Platform Income/Expense Finance
   schoolTreasuryBySchool?: Record<string, import('./treasuryAndPlatformFinanceRoutes').TreasuryLedgerStore>;
   raiPlusPlatformFinance?: import('./treasuryAndPlatformFinanceRoutes').TreasuryLedgerStore;
+  // 30-Slot Three-Position Fingerprint Capture Sessions (preserves original images separately from composites)
+  dmitBiometricSessionsBySchool?: Record<
+    string,
+    Record<string, import('../src/utils/threePositionFingerprintEngine').ThreePositionBiometricSession>
+  >;
   // Additive Virat 360° Intelligence Collections
   thinkingQuestionBank: ThinkingQuestionItem[];
   thinkingScoringConfigs: Record<string, ThinkingScoringConfig>;
